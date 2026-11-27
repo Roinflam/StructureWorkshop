@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "id": "${mod_id}",
+  "version": "${mod_version}",
+  "name": "${mod_name}",
+  "description": "Select a build with the selection wand, save it as a structure, and set its chance, biomes and height so that it generates naturally in new chunks. The structure library offers a simple mode, an advanced mode and a 3D preview. Vanilla and modded structures can also be edited, structure spacing can be scaled, and the terrain around structures can be blended. Forge Config API Port by Fuzss is bundled unmodified as a separate jar-in-jar file to read the config files. It is licensed under MPL-2.0, its classes taken from Forge are licensed under LGPL-2.1-only, and the Night Config library it includes, by TheElectronWill, is licensed under LGPL-3.0. Source: https://github.com/Fuzss/forgeconfigapiport. / 结构工坊：用选区杖框选建筑并保存为结构，设定出现概率、群系和高度后，结构会在新生成的区块中自然出现。结构库提供简易模式、专业模式和 3D 预览，也可以编辑原版和其他模组的结构、统一调整结构间距，并让结构周围的地形自然衔接。本模组内嵌 Forge Config API Port，未作修改，以独立 jar-in-jar 形式提供，用于读取配置文件。它由 Fuzss 编写，采用 MPL-2.0 许可，其中取自 Forge 的类采用 LGPL-2.1-only 许可，其附带的 Night Config 由 TheElectronWill 编写，采用 LGPL-3.0 许可。源码：https://github.com/Fuzss/forgeconfigapiport 。",
+  "authors": ["${mod_authors}"],
+  "contributors": ["xiao700"],
+  "contact": {
+    "homepage": "https://modrinth.com/mod/structureworkshop",
+    "sources": "https://github.com/Roinflam/StructureWorkshop",
+    "issues": "https://github.com/Roinflam/StructureWorkshop/issues"
+  },
+  "license": "${mod_license}",
+  "icon": "structworkshop_logo.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["pers.roinflam.structworkshop.fabric.StructWorkshopFabric"],
+    "client": ["pers.roinflam.structworkshop.fabric.client.StructWorkshopFabricClient"]
+  },
+  "mixins": [
+    "structworkshop.mixins.json",
+    "structworkshop.fabric.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=${fabric_loader_version}",
+    "fabric-api": "*",
+    "forgeconfigapiport": ">=${fcap_version}",
+    "minecraft": "~${minecraft_version}",
+    "java": ">=21"
+  },
+  "suggests": {
+    "fabric-permissions-api-v0": "*"
+  }
+}

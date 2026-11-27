@@ -1,0 +1,82 @@
+plugins {
+    id 'fabric-loom'
+}
+
+apply from: rootProject.file('gradle/loader.gradle')
+
+def modId = rootProject.mod_id
+def fcapVersion = rootProject.forge_config_api_port_version
+
+repositories {
+    maven { url 'https://raw.githubusercontent.com/Fuzss/modresources/main/maven/' } // Forge Config API Port
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${rootProject.minecraft_version}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${rootProject.fabric_loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${rootProject.fabric_api_version}"
+    // common 和本模块的 @Nullable；Forge 自带这个库，Fabric 的类路径上没有
+    compileOnly 'com.google.code.findbugs:jsr305:3.0.2'
+
+    // 提供和 NeoForge 同名的 net.neoforged.neoforge.common.ModConfigSpec，配置文件格式和 NeoForge 版一样；
+    // jar-in-jar 打进去，玩家不用另装，装了别的版本由 Fabric Loader 取高的
+    modImplementation("fuzs.forgeconfigapiport:forgeconfigapiport-fabric:${fcapVersion}") {
+        exclude group: 'net.fabricmc.fabric-api'
+    }
+    include "fuzs.forgeconfigapiport:forgeconfigapiport-fabric:${fcapVersion}"
+}
+
+loom {
+    mixin {
+        // 静态重映射：remapJar 时把 mixin 注解里的名字直接改成 intermediary，不出 refmap
+        useLegacyMixinAp = false
+    }
+    // 测试另起一个只在开发运行时存在的模组：测试入口点写进主模组的 fabric.mod.json 会进发布 jar，正式环境加载时找不到类
+    mods {
+        "${modId}" {
+            sourceSet sourceSets.main
+        }
+        "${modId}_gametest" {
+            sourceSet sourceSets.gametest
+        }
+    }
+    runs {
+        client {
+            runDir 'run/client'
+        }
+        server {
+            runDir 'run/server'
+            programArgs '--nogui'
+        }
+        // 目录名和 loader.gradle 里 prepareGametestRun 拷配置的目录一致
+        gametest {
+            inherit server
+            name 'Game Test'
+            source sourceSets.gametest
+            runDir 'run-gametest'
+            // 不写堆上限时取物理内存的四分之一；Forge 的测试服同样跑在 3 GB 里
+            vmArgs '-Xmx3g', '-Dfabric-api.gametest',
+                    "-Dfabric-api.gametest.report-file=${project.layout.buildDirectory.get().asFile}/gametest-report.xml"
+        }
+    }
+}
+
+processResources {
+    def props = [mod_id: modId, mod_name: rootProject.mod_name, mod_version: project.version,
+                 mod_authors: rootProject.mod_authors, mod_license: rootProject.mod_license,
+                 minecraft_version: rootProject.minecraft_version,
+                 fabric_loader_version: rootProject.fabric_loader_version,
+                 fabric_api_version: rootProject.fabric_api_version,
+                 fcap_version: fcapVersion]
+    inputs.properties props
+    filteringCharset = 'UTF-8'
+    filesMatching('fabric.mod.json') { expand props }
+}
+
+processGametestResources {
+    def props = [mod_id: modId, mod_name: rootProject.mod_name, mod_version: project.version]
+    inputs.properties props
+    filteringCharset = 'UTF-8'
+    filesMatching('fabric.mod.json') { expand props }
+}

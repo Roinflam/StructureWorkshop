@@ -1,0 +1,85 @@
+plugins {
+    // neoFormVersion：类路径上只有 Mojang 名的原版，加载器的类写进 common 就编译不过
+    id 'net.neoforged.moddev'
+}
+
+repositories {
+    maven { url 'https://raw.githubusercontent.com/Fuzss/modresources/main/maven/' } // Forge Config API Port
+}
+
+// 要写在 neoForge {} 前面
+sourceSets {
+    gametest {
+        compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output
+        runtimeClasspath += sourceSets.main.runtimeClasspath + sourceSets.main.output
+    }
+}
+
+neoForge {
+    neoFormVersion = rootProject.neo_form_version
+}
+
+dependencies {
+    compileOnly "org.spongepowered:mixin:${rootProject.mixin_version}"
+    compileOnly 'com.google.code.findbugs:jsr305:3.0.2'
+    // 配置规格类 ModConfigSpec（common 里唯一允许的加载器类型）；NeoForge 自带，Fabric 版由内嵌的 Forge Config API Port 提供
+    compileOnly "fuzs.forgeconfigapiport:forgeconfigapiport-common-neoforgeapi:${rootProject.forge_config_api_port_version}"
+}
+
+// 配置库的 common 工件里不止规格类，还带着别的加载器类，编译挡不住，所以单独查：
+// 正式代码里加载器的包只许出现 ModConfigSpec，而且只在定义配置的四个文件里（测试源码集不查）
+def mainSrc = file('src/main/java')
+def checkLoaderImports = tasks.register('checkLoaderImports') {
+    inputs.dir(mainSrc).withPathSensitivity(PathSensitivity.RELATIVE)
+    doLast {
+        def specFiles = ['core/SwConfig.java', 'core/SwClientConfig.java', 'terrainfit/TerrainFitConfig.java', 'worldgen/WgSettings.java']
+        def bad = []
+        fileTree(mainSrc).matching { include '**/*.java' }.each { f ->
+            def rel = mainSrc.toURI().relativize(f.toURI()).path
+            def allowSpec = specFiles.any { rel.endsWith('/structworkshop/' + it) }
+            f.readLines('UTF-8').eachWithIndex { line, i ->
+                (line =~ /\bnet\.(minecraftforge|neoforged|fabricmc)\.[\w.]*/).each { m ->
+                    def ref = m[0]
+                    if (!(allowSpec && (ref == 'net.neoforged.neoforge.common.ModConfigSpec' || ref.startsWith('net.neoforged.neoforge.common.ModConfigSpec.')))) {
+                        bad << "${rel}:${i + 1}: ${ref}"
+                    }
+                }
+            }
+        }
+        if (bad) {
+            throw new GradleException("loader classes in common:\n  " + bad.join('\n  '))
+        }
+    }
+}
+tasks.named('check') { dependsOn checkLoaderImports }
+
+// 测试类都要登记进 GameTestCatalog，漏了就失败
+def gametestSrc = file('src/gametest/java')
+def checkGametestCatalog = tasks.register('checkGametestCatalog') {
+    inputs.dir(gametestSrc).withPathSensitivity(PathSensitivity.RELATIVE)
+    doLast {
+        def catalog = fileTree(gametestSrc).matching { include '**/GameTestCatalog.java' }.singleFile.getText('UTF-8')
+        def missing = fileTree(gametestSrc).matching { include '**/*.java' }
+                .findAll { it.getText('UTF-8') =~ /(?m)^\s*@GameTest\b/ }
+                .collect { it.name - '.java' }
+                .findAll { !(catalog =~ /\b${it}\.class\b/) }
+        if (missing) {
+            throw new GradleException("not in GameTestCatalog: ${missing}")
+        }
+    }
+}
+tasks.named('check') { dependsOn checkGametestCatalog }
+
+configurations {
+    commonJava { canBeResolved = false; canBeConsumed = true }
+    commonResources { canBeResolved = false; canBeConsumed = true }
+    commonGametestJava { canBeResolved = false; canBeConsumed = true }
+    commonGametestResources { canBeResolved = false; canBeConsumed = true }
+}
+
+artifacts {
+    commonJava sourceSets.main.java.sourceDirectories.singleFile
+    commonResources sourceSets.main.resources.sourceDirectories.singleFile
+    commonGametestJava sourceSets.gametest.java.sourceDirectories.singleFile
+    commonGametestResources sourceSets.gametest.resources.sourceDirectories.singleFile
+}

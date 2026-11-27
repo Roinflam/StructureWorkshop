@@ -1,0 +1,4 @@
+{
+  "structworkshop.config.reset_whole": "The configuration file %s could not be parsed and was reset to its defaults by NeoForge. The original file was backed up as %s. Correct it with reference to the backup, then run /sw reload.",
+  "structworkshop.config.reset_values": "%2$s setting(s) in the configuration file %1$s were invalid and were corrected by NeoForge (out-of-range numbers were clamped, others reset to their defaults): %3$s. The original file was backed up as %4$s. Correct it with reference to the backup, then run /sw reload."
+}

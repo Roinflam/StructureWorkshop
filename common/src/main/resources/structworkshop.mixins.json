@@ -1,0 +1,17 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "pers.roinflam.structworkshop.overrides.access.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "ConcentricRingsPlacementAccessor",
+    "JigsawStructureAccessor",
+    "RandomSpreadPlacementAccessor",
+    "ServerLevelAccessor",
+    "StructureCheckAccessor",
+    "StructurePlacementAccessor",
+    "StructureSetAccessor",
+    "StructureStateAccessor",
+    "TemplatePoolAccessor"
+  ]
+}

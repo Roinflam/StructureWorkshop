@@ -1,0 +1,9 @@
+{
+  "type": "structworkshop:workshop",
+  "stage": "normal",
+  "substitute": true,
+  "biomes": [],
+  "spawn_overrides": {},
+  "step": "surface_structures",
+  "terrain_adaptation": "beard_thin"
+}

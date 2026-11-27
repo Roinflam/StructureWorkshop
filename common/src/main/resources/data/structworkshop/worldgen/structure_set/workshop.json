@@ -1,0 +1,10 @@
+{
+  "structures": [
+    { "structure": "structworkshop:normal", "weight": 1 },
+    { "structure": "structworkshop:late", "weight": 1 }
+  ],
+  "placement": {
+    "type": "structworkshop:workshop",
+    "salt": 1938261447
+  }
+}

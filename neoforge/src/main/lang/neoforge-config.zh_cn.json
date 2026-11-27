@@ -1,0 +1,4 @@
+{
+  "structworkshop.config.reset_whole": "配置文件 %s 无法解析，已被 NeoForge 整份改回默认设置。改动前的原文件已备份为 %s，请参照备份改正后执行 /sw reload。",
+  "structworkshop.config.reset_values": "配置文件 %s 中有 %s 项设置不符合要求，已被 NeoForge 自动改正（超出范围的数值改为边界值，其余改回默认值）：%s。改动前的原文件已备份为 %s，请参照备份改正后执行 /sw reload。"
+}

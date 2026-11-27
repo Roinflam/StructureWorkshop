@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    {"id": "minecraft:mansion", "required": false},
+    {"id": "cataclysm:cursed_pyramid", "required": false}
+  ]
+}

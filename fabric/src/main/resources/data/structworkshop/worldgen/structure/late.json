@@ -1,0 +1,8 @@
+{
+  "type": "structworkshop:workshop",
+  "stage": "late",
+  "biomes": [],
+  "spawn_overrides": {},
+  "step": "top_layer_modification",
+  "terrain_adaptation": "beard_thin"
+}

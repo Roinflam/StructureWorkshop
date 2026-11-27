@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "${mod_id}_gametest",
+  "version": "${mod_version}",
+  "name": "${mod_name} GameTest",
+  "environment": "*",
+  "entrypoints": {
+    "fabric-gametest": ["pers.roinflam.structworkshop.fabric.gametest.FabricGameTests"]
+  },
+  "depends": {
+    "${mod_id}": "*",
+    "fabric-gametest-api-v1": "*"
+  }
+}

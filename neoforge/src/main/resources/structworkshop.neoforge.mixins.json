@@ -1,0 +1,9 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "pers.roinflam.structworkshop.platform.neoforge.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "ModifiableStructureInfoAccessor"
+  ]
+}
