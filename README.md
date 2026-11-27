@@ -1,3 +1,5 @@
+<p align="center"><img src="https://cdn.modrinth.com/data/cached_images/ea7f2bbed7ebb15b31b1681c6af539bd73fa62d6.jpg" alt="Structure Workshop" width="900"></p>
+
 # Structure Workshop (结构工坊)
 
 Structure Workshop lets you select a build with the selection wand, save it as a structure, and set its chance, biomes, height and other conditions so that it generates naturally in new chunks. The structure library offers a simple mode, an advanced mode and a 3D preview. Vanilla and modded structures can also be edited, structure spacing can be scaled, and the terrain around structures can be blended.
