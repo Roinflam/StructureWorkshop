@@ -1,0 +1,185 @@
+
+[permissions]
+	#OP level for structworkshop.view (open the library, preview, locate, estimate).
+	#Range: 0 ~ 4
+	view = 2
+	#Let the owner of a singleplayer world use every function even with cheats off.
+	#Other players who join through Open to LAN, and every player on a dedicated server,
+	#still go by the OP levels above. Set to false to require cheats in singleplayer too.
+	singleplayerOwnerAlwaysAllowed = true
+	#OP level for structworkshop.edit (select, save, change settings, import/export).
+	#Range: 0 ~ 4
+	edit = 2
+	#OP level for structworkshop.place (test placement, undo).
+	#Range: 0 ~ 4
+	place = 2
+	#OP level for structworkshop.admin (purge trash, reload, cache prune, debug).
+	#Range: 0 ~ 4
+	admin = 3
+
+[library]
+	#Always show the five built-in categories (house, ruin, dungeon, tower, decor).
+	#When off, a built-in category is shown only while some structure uses it.
+	presetCategories = true
+
+[terrainFit]
+	#Master switch. When on, structures get the overhanging ground around and below them
+	#filled in as they generate; with cutEnabled on, ground rising above their base next to them
+	#is also cut back into a slope. Changes apply to newly generated chunks only.
+	enabled = true
+	#Dimensions where terrain is never filled in. Dimensions with a ceiling
+	#(such as the Nether) are always skipped.
+	dimensionBlacklist = ["minecraft:the_nether", "minecraft:the_end", "aether:the_aether"]
+	#Structures to fill around even if skipped by default.
+	#Entries: "modid:path", "modid:*" or "#namespace:tag".
+	include = []
+	#Structures never to fill around, written as for include.
+	#An entry here wins over the same structure in include.
+	#The built-in skip list is the structure tag structworkshop:terrain_fit_skip.
+	exclude = []
+	#How far out from a structure's edges the added slope may reach. The slope always
+	#meets the surrounding ground before this limit and never leaves a step taller than two
+	#blocks; a structure is never given a slope wider than its own footprint. 0 fills directly
+	#beneath only.
+	#Range: 0 ~ 16
+	skirtWidth = 16
+	#Structures floating higher than this above the terrain are left alone,
+	#and no single column is filled deeper than this.
+	#Range: 4 ~ 48
+	maxDepth = 24
+	#Columns under more water than this are left alone.
+	#Range: 0 ~ 32
+	waterMaxDepth = 10
+	#Also lower ground that stands above a structure's base right next to it, shaping it
+	#into a slope that rises back to the surrounding terrain. Applies to the same structures as
+	#filling and is also governed by the master switch and the per-structure settings.
+	#Off by default.
+	cutEnabled = false
+	#How far out from a structure's edges ground may be cut down. The slope rises one block
+	#for every two outward, so a structure can sink at most half this far below the surrounding ground
+	#and still meet it with a slope. 0 disables cutting.
+	#Range: 0 ~ 8
+	cutWidth = 8
+	#At most this many blocks are removed from any column. Columns that would need more,
+	#such as those against a cliff, are left untouched and the slope around them is raised to match.
+	#Range: 1 ~ 16
+	cutMaxDepth = 6
+	#Write one line of statistics to the log every 5 minutes.
+	logStats = false
+
+[worldgen]
+	#Master switch. When off, no workshop structure generates naturally.
+	enabled = true
+	#Dimensions where nothing generates, e.g. ["minecraft:the_end"].
+	dimensionBlacklist = []
+	#Write one log line per accepted start (for troubleshooting).
+	logPlacements = false
+	#In-memory template cache size in MB.
+	#Range: 32 ~ 4096
+	templateCacheMB = 256
+	#Estimates sample randomly above this many candidates.
+	#Range: 100 ~ 20000
+	estimateMaxCandidates = 2000
+	#Longest time in seconds that /locate structure and /sw native locate may search.
+	#The search is spread over server ticks, so the server keeps running while it searches.
+	#When the limit is reached, the search stops and reports that nothing was found in time.
+	#0 means no limit: /locate structure then runs exactly as in vanilla, in a single tick.
+	#Range: 0 ~ 600
+	locateTimeLimitSeconds = 10
+	#What to do when a structure replaced as a whole (/sw native replace) would overlap
+	#a nearby structure, whether from vanilla, another mod or the workshop library.
+	#ORIGINAL: generate the original structure at that location instead.
+	#SKIP: generate nothing at that location.
+	#IGNORE: place the replacement without checking for overlaps.
+	#Only overlaps that the original structure would not have caused are counted.
+	#Takes effect for newly generated chunks.
+	#Allowed Values: ORIGINAL, SKIP, IGNORE
+	substituteOverlap = "ORIGINAL"
+
+[selection]
+	#Maximum selection length along each axis.
+	#Range: 16 ~ 30000
+	axisLimit = 8192
+	#Maximum selection volume in blocks. Saving needs about 8 bytes of memory per block.
+	#Range: 1 ~ 1073741824
+	volumeLimit = 67108864
+	#Maximum number of chunks a selection may span when saving.
+	#Every chunk in the selection is loaded, or generated if it does not exist yet, before reading starts.
+	#Range: 1 ~ 1048576
+	chunkLimit = 4096
+	#Server-side limit for far-pick distance.
+	#Range: 8 ~ 4096
+	pickDistanceLimit = 1024
+
+[capture]
+	#Milliseconds per tick spent reading a selection.
+	#Range: 1 ~ 40
+	tickBudgetMs = 4
+	#How long to wait for chunks to load before giving up.
+	#Range: 5 ~ 300
+	chunkWaitSeconds = 30
+	#Maximum entities stored per structure.
+	#Range: 0 ~ 4096
+	maxEntities = 256
+	#Replace command blocks with air when saving or importing.
+	stripCommandBlocks = true
+	#Block replacements applied while saving, as "source=target".
+	remap = ["lootr:lootr_chest=minecraft:chest", "lootr:lootr_inventory=minecraft:chest", "lootr:lootr_barrel=minecraft:barrel", "lootr:lootr_trapped_chest=minecraft:trapped_chest", "lootr:lootr_shulker=minecraft:shulker_box"]
+
+[placement]
+	#Milliseconds per tick spent on test placement and undo.
+	#Range: 1 ~ 40
+	tickBudgetMs = 4
+	#Maximum distance from the player for test placement.
+	#Range: 16 ~ 1024
+	maxTestDistance = 128
+	#Undo snapshots kept per player.
+	#Range: 0 ~ 50
+	undoPerPlayer = 5
+	#Placements larger than this cannot be undone.
+	#Range: 0 ~ 67108864
+	maxUndoVolume = 8388608
+
+[storage]
+	#Old template versions kept per structure.
+	#Range: 1 ~ 100
+	historyKeep = 10
+	#Days deleted structures stay in the trash.
+	#Range: 1 ~ 3650
+	trashKeepDays = 30
+	#Reload automatically when files in config/structworkshop/structures change.
+	watchFolder = false
+
+[network]
+	#Template bytes sent to each player per tick.
+	#Range: 16384 ~ 4194304
+	previewBytesPerTick = 65536
+	#Templates larger than this are previewed as an outline only.
+	#Range: 1048576 ~ 1073741824
+	previewByteLimit = 268435456
+	#Allow players to upload template files from their computer.
+	allowUpload = true
+	#Allow players to download templates to their computer.
+	allowDownload = true
+	#Maximum size of an uploaded file.
+	#Range: 65536 ~ 268435456
+	uploadMaxBytes = 8388608
+
+[natives]
+	#Apply the changes in config/structworkshop/overrides.json to vanilla and other mods' structures.
+	#Turn off to put every game structure back to its default. Needs a restart.
+	enabled = true
+	#When the server finishes starting, change back fields that another mod changed after
+	#Structure Workshop applied its settings. Turn off to let the other mod win.
+	reconcile = true
+	#Most templates collected when listing the templates of one structure.
+	#Range: 256 ~ 65536
+	templateScanLimit = 4096
+	#Language used for command replies sent to players without Structure Workshop installed,
+	#e.g. zh_cn or en_us.
+	fallbackLanguage = "zh_cn"
+
+[command]
+	#Short alias for /structworkshop; leave empty for none. Needs a restart.
+	alias = "sw"
+

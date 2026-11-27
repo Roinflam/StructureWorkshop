@@ -1,0 +1,123 @@
+apply plugin: 'net.minecraftforge.gradle'
+// 只有改游戏内结构用的几个 accessor（overrides/access/mixin），不注入逻辑
+apply plugin: 'org.spongepowered.mixin'
+apply plugin: 'eclipse'
+apply plugin: 'idea'
+apply from: rootProject.file('gradle/loader.gradle')
+
+def modId = rootProject.mod_id
+
+// 更新器、部署脚本按这个名字找 jar，别改成带加载器的名字
+base {
+    archivesName = rootProject.name
+}
+
+minecraft {
+    mappings channel: rootProject.mapping_channel, version: rootProject.mapping_version
+    accessTransformer = file('src/main/resources/META-INF/accesstransformer.cfg')
+    copyIdeResources = true
+
+    runs {
+        configureEach {
+            workingDirectory project.file('run')
+            property 'forge.logging.markers', 'REGISTRIES'
+            property 'forge.logging.console.level', 'debug'
+            // 往 run/mods 里放的正式版模组若带 SRG 名的 refmap，开发环境要按 SRG→官方名 的表重映射
+            property 'mixin.env.remapRefMap', 'true'
+            property 'mixin.env.refMapRemappingFile', "${projectDir}/build/createSrgToMcp/output.srg"
+
+            mods {
+                "${modId}" {
+                    source sourceSets.main
+                    source sourceSets.gametest
+                }
+            }
+        }
+        client {
+            property 'forge.enabledGameTestNamespaces', modId
+            // 自动进存档（填 run/saves 下的文件夹名）：gradle runClient -PquickPlay=swtest
+            if (project.hasProperty('quickPlay')) {
+                args '--quickPlaySingleplayer', project.property('quickPlay')
+            }
+        }
+        server {
+            property 'forge.enabledGameTestNamespaces', modId
+            args '--nogui'
+        }
+        gameTestServer {
+            workingDirectory project.file('run-gametest')
+            property 'forge.enabledGameTestNamespaces', modId
+            // 导出改造前后对照的基准，不跑正常测试：gradle :forge:runGameTestServer -PswBaseline=<绝对路径>
+            if (project.hasProperty('swBaseline')) {
+                property "${modId}.baseline", project.property('swBaseline')
+            }
+        }
+    }
+}
+
+dependencies {
+    minecraft "net.minecraftforge:forge:${rootProject.minecraft_version}-${rootProject.forge_version}"
+    annotationProcessor "org.spongepowered:mixin:${rootProject.mixin_version}:processor"
+}
+
+mixin {
+    add sourceSets.main, "${modId}.refmap.json"
+    config "${modId}.mixins.json"
+    config "${modId}.forge.mixins.json"
+}
+
+tasks.named('processResources', ProcessResources).configure {
+    filteringCharset = 'UTF-8'
+    var replaceProperties = [minecraft_version   : rootProject.minecraft_version,
+                             minecraft_version_range: rootProject.minecraft_version_range,
+                             forge_version       : rootProject.forge_version,
+                             forge_version_range : rootProject.forge_version_range,
+                             loader_version_range: rootProject.loader_version_range,
+                             mod_id              : modId, mod_name: rootProject.mod_name,
+                             mod_license         : rootProject.mod_license, mod_version: rootProject.mod_version,
+                             mod_authors         : rootProject.mod_authors]
+    inputs.properties replaceProperties
+    filesMatching(['META-INF/mods.toml', 'pack.mcmeta']) {
+        expand replaceProperties + [project: project]
+    }
+    // common 的 mixin 配置三个加载器共用、不写 refmap（Fabric 是静态重映射）；Forge 正式环境靠 SRG 的 refmap 才对得上名字。
+    // 插在 compatibilityLevel 后面，和改造前的文件逐字节一样。不用 filter：它按行重写会把换行统一掉，
+    // 而且闭包里改了 Gradle 也看不出来、照样判成最新
+    def refmapName = "${modId}.refmap.json"
+    inputs.property 'mixinRefmap', refmapName
+    doLast {
+        def f = new File(destinationDir, "${modId}.mixins.json")
+        def text = f.getText('UTF-8')
+        def out = text.replaceFirst(/("compatibilityLevel"[^\r\n]*)(\r?\n)/) { all, line, eol ->
+            line + eol + '  "refmap": "' + refmapName + '",' + eol
+        }
+        if (out == text) {
+            throw new GradleException("no compatibilityLevel line in ${f}")
+        }
+        f.setText(out, 'UTF-8')
+    }
+}
+
+tasks.named('jar', Jar).configure {
+    manifest {
+        attributes(["Specification-Title"     : modId,
+                    "Specification-Vendor"    : rootProject.mod_authors,
+                    "Specification-Version"   : "1",
+                    "Implementation-Title"    : rootProject.name,
+                    "Implementation-Version"  : project.jar.archiveVersion,
+                    "Implementation-Vendor"   : rootProject.mod_authors,
+                    "MixinConfigs"            : "${modId}.mixins.json,${modId}.forge.mixins.json"])
+    }
+    finalizedBy 'reobfJar'
+}
+
+// MixinGradle 的这个任务只在注解处理器的 tsrg 已经生成时才交给 reobf，自己又不依赖编译；
+// clean 之后它先跑的话 @Accessor 不改名，正式环境里全对不上
+tasks.matching { it.name.startsWith('configureReobfTaskFor') }.configureEach {
+    dependsOn 'compileJava'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    // 增量编译时注解处理器不跑，上次的 refmap 却被当旧产物删掉，jar 里就没有 refmap
+    options.incremental = false
+}

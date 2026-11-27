@@ -1,0 +1,14 @@
+{
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "structworkshop:item/selection_wand"
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "structworkshop:complete": 1
+      },
+      "model": "structworkshop:item/selection_wand_complete"
+    }
+  ]
+}

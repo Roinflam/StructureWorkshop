@@ -1,0 +1,10 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "pers.roinflam.structworkshop.platform.forge.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "structworkshop.refmap.json",
+  "mixins": [
+    "ModifiableStructureInfoAccessor"
+  ]
+}

@@ -1,0 +1,122 @@
+// forge / fabric 共用：common 的源码和资源在本模块重新编译、打进本模块的 jar；
+// 测试源码集 gametest 同理，只进开发运行，不进发布 jar。
+configurations {
+    commonJava { canBeResolved = true; canBeConsumed = false }
+    commonResources { canBeResolved = true; canBeConsumed = false }
+    commonGametestJava { canBeResolved = true; canBeConsumed = false }
+    commonGametestResources { canBeResolved = true; canBeConsumed = false }
+}
+
+sourceSets {
+    gametest {
+        compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output
+        runtimeClasspath += sourceSets.main.runtimeClasspath + sourceSets.main.output
+    }
+}
+
+dependencies {
+    compileOnly(project(':common')) { transitive = false }
+    commonJava project(path: ':common', configuration: 'commonJava')
+    commonResources project(path: ':common', configuration: 'commonResources')
+    commonGametestJava project(path: ':common', configuration: 'commonGametestJava')
+    commonGametestResources project(path: ':common', configuration: 'commonGametestResources')
+}
+
+tasks.named('compileJava', JavaCompile) {
+    dependsOn configurations.commonJava, ':common:checkLoaderImports'
+    source configurations.commonJava
+}
+
+// 各模块的文字放在 src/main/lang/<模块>.<语言>.json（不进 jar），common 和本模块两处的片段按文件名顺序
+// 并成 assets/<modid>/lang/<语言>.json；底稿叫 _base.<语言>.json，排在最前。同一个键出现两次直接报错，免得谁悄悄盖掉谁。
+def langDirs = [rootProject.file('common/src/main/lang'), file('src/main/lang')]
+def langOut = layout.buildDirectory.dir('generated/lang')
+def mergeLang = tasks.register('mergeLang') {
+    langDirs.each { inputs.files(fileTree(it) { include '*.json' }).withPathSensitivity(PathSensitivity.RELATIVE) }
+    outputs.dir(langOut)
+    def modId = rootProject.mod_id
+    doLast {
+        def outRoot = langOut.get().asFile
+        project.delete(outRoot)
+        def outLang = new File(outRoot, "assets/${modId}/lang")
+        def seen = [:]
+        def byLoc = new TreeMap<String, List<File>>()
+        langDirs.collectMany { (it.listFiles() ?: new File[0]) as List }
+                .findAll { it.isFile() && it.name.endsWith('.json') }
+                .sort { it.name }
+                .each { f ->
+                    if (seen.containsKey(f.name)) {
+                        throw new GradleException("lang fragment in two places: ${seen[f.name]} and ${f}")
+                    }
+                    seen[f.name] = f
+                    def bits = f.name.split(/\./)
+                    if (bits.length != 3) {
+                        throw new GradleException("lang fragment should be named <module>.<locale>.json: ${f.name}")
+                    }
+                    byLoc.computeIfAbsent(bits[1]) { [] } << f
+                }
+        def slurper = new groovy.json.JsonSlurper()
+        // 语言文件是一层的键值表，照源文件的样子一行一条写（中文不转义）
+        def gen = new groovy.json.JsonGenerator.Options().disableUnicodeEscaping().build()
+        byLoc.each { loc, files ->
+            def merged = new LinkedHashMap<String, Object>()
+            files.each { f ->
+                def text = f.getText('UTF-8')
+                if (text && text.charAt(0) == (char) 0xFEFF) {
+                    text = text.substring(1)
+                }
+                (slurper.parseText(text) as Map).each { k, v ->
+                    if (merged.containsKey(k)) {
+                        throw new GradleException("lang key duplicated: ${k} (${f.name})")
+                    }
+                    merged.put(k as String, v)
+                }
+            }
+            def target = new File(outLang, "${loc}.json")
+            target.parentFile.mkdirs()
+            target.setText('{\n' + merged.collect { k, v -> '  ' + gen.toJson(k) + ': ' + gen.toJson(v) }.join(',\n') + '\n}\n', 'UTF-8')
+        }
+    }
+}
+
+tasks.named('processResources', ProcessResources) {
+    dependsOn configurations.commonResources
+    from configurations.commonResources
+    from mergeLang
+}
+
+tasks.named('compileGametestJava', JavaCompile) {
+    dependsOn configurations.commonGametestJava, ':common:checkGametestCatalog'
+    source configurations.commonGametestJava
+}
+
+tasks.named('processGametestResources', ProcessResources) {
+    dependsOn configurations.commonGametestResources
+    from configurations.commonGametestResources
+}
+
+// 每次跑测试前把仓库里的测试配置拷进运行目录（新目录第一次生成的配置权限是 3，会挂一串权限相关的测试），
+// 顺手清掉上次配置重读测试留下的备份。界面皮肤的测试按工作目录下的 tools/fixtures 找对照图，从 common/src/gametest/fixtures 一并拷过去
+def gtRunDir = file('run-gametest')
+def prepareGametestRun = tasks.register('prepareGametestRun') {
+    def base = rootProject.file('gametest-run')
+    def fixtures = rootProject.file('common/src/gametest/fixtures')
+    inputs.dir(base)
+    inputs.dir(fixtures)
+    outputs.upToDateWhen { false }
+    doLast {
+        project.delete(fileTree(gtRunDir) { include 'config/*.bak' })
+        project.delete(new File(gtRunDir, 'tools/fixtures'))
+        project.copy {
+            from base
+            into gtRunDir
+        }
+        project.copy {
+            from fixtures
+            into new File(gtRunDir, 'tools/fixtures')
+        }
+    }
+}
+tasks.matching { it.name in ['runGameTestServer', 'runGametest'] }.configureEach {
+    dependsOn prepareGametestRun
+}

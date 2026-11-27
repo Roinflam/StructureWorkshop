@@ -1,0 +1,21 @@
+{
+  "structworkshop.book.page": "Page %1$s of %2$s",
+  "structworkshop.book.tool.auto_rotate": "Auto-rotate",
+  "structworkshop.book.tool.auto_rotate.note": "Slowly rotate the model",
+  "structworkshop.book.tool.ortho.note": "Orthographic or perspective",
+  "structworkshop.book.tool.slice.note": "View layer by layer",
+  "structworkshop.book.tool.ground.note": "Show the ground line",
+  "structworkshop.book.tool.bounds.note": "Show the bounding box",
+  "structworkshop.book.tool.block_entities.note": "Show block entities (experimental)",
+  "structworkshop.book.tool.reset.note": "Restore the default view",
+  "structworkshop.book.tool.fullscreen.note": "View the preview full screen",
+  "structworkshop.book.detail.id": "ID %s",
+  "structworkshop.book.overview.count": "%s",
+  "structworkshop.book.overview.share": "%s%%",
+  "structworkshop.book.detail.blocks_containers": "%1$s blocks · %2$s containers",
+  "structworkshop.book.detail.blocks": "%s blocks",
+  "structworkshop.book.detail.preview": "Preview",
+  "structworkshop.book.detail.collapse_preview": "Hide preview",
+  "structworkshop.book.detail.expand_preview": "Show preview",
+  "structworkshop.book.biome.none": "Nothing selected; any biome qualifies"
+}
