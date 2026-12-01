@@ -1387,6 +1387,17 @@ public final class SwCommands {
     private static final int CONFIG_LINES = 12;
 
     private static void reportConfig(CommandSourceStack src, ConfigReload.Outcome o) {
+        reportConfig(src, o, "msg.config_reloaded");
+    }
+
+    /** 配置界面保存后给房主的回报，格式和 /sw reload 一样，只是开头一句不同；没有变化时不报。 */
+    public static void reportConfigSaved(CommandSourceStack src, ConfigReload.Outcome o) {
+        if (!o.ok() || !o.changes().isEmpty() || o.corrected()) {
+            reportConfig(src, o, "config.saved");
+        }
+    }
+
+    private static void reportConfig(CommandSourceStack src, ConfigReload.Outcome o, String header) {
         if (!o.ok()) {
             fail(src, tr(o.badSyntax() ? "msg.config_read_failed" : "msg.config_io_failed", o.file(), o.error()));
             return;
@@ -1394,7 +1405,7 @@ public final class SwCommands {
         if (o.changes().isEmpty()) {
             ok(src, tr("msg.config_unchanged", o.file()));
         } else {
-            ok(src, tr("msg.config_reloaded", o.file(), o.changes().size()));
+            ok(src, tr(header, o.file(), o.changes().size()));
             List<String> restart = new ArrayList<>();
             for (int i = 0; i < o.changes().size(); i++) {
                 ConfigReload.Change ch = o.changes().get(i);

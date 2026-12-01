@@ -55,8 +55,18 @@ minecraft {
     }
 }
 
+repositories {
+    maven { url = 'https://maven.shedaniel.me/' } // Cloth Config
+}
+
 dependencies {
     minecraft "net.minecraftforge:forge:${rootProject.minecraft_version}-${rootProject.forge_version}"
+    // Cloth Config：模组列表里的配置界面，以 jar-in-jar 原样内嵌，玩家不用另装；整合包里已有更高版本时 Forge 取高的
+    implementation fg.deobf("me.shedaniel.cloth:cloth-config-forge:${rootProject.cloth_config_version}")
+    jarJar(group: 'me.shedaniel.cloth', name: 'cloth-config-forge', version: "[${rootProject.cloth_config_version},12)") {
+        jarJar.pin(it, rootProject.cloth_config_version)
+        transitive = false
+    }
     annotationProcessor "org.spongepowered:mixin:${rootProject.mixin_version}:processor"
 }
 
@@ -75,8 +85,13 @@ tasks.named('processResources', ProcessResources).configure {
                              loader_version_range: rootProject.loader_version_range,
                              mod_id              : modId, mod_name: rootProject.mod_name,
                              mod_license         : rootProject.mod_license, mod_version: rootProject.mod_version,
-                             mod_authors         : rootProject.mod_authors]
+                             mod_authors         : rootProject.mod_authors,
+                             cloth_config_version: rootProject.cloth_config_version]
     inputs.properties replaceProperties
+    // 内嵌的 Cloth Config 是 LGPLv3，分发时附上 LGPLv3 和它所补充的 GPLv3 全文
+    from(rootProject.file('licenses')) {
+        into 'META-INF/licenses'
+    }
     filesMatching(['META-INF/mods.toml', 'pack.mcmeta']) {
         expand replaceProperties + [project: project]
     }
@@ -98,7 +113,21 @@ tasks.named('processResources', ProcessResources).configure {
     }
 }
 
+// 发布的 jar 是 jarJar 的产物（带内嵌的 Cloth Config），不带后缀，更新器和部署脚本按这个名字找；不含内嵌库的普通 jar 加 -slim
+jarJar.enable()
+tasks.named('jarJar') {
+    archiveClassifier = ''
+    finalizedBy 'reobfJarJar'
+}
+reobf {
+    jarJar {}
+}
+tasks.named('build') {
+    dependsOn 'jarJar'
+}
+
 tasks.named('jar', Jar).configure {
+    archiveClassifier = 'slim'
     manifest {
         attributes(["Specification-Title"     : modId,
                     "Specification-Vendor"    : rootProject.mod_authors,

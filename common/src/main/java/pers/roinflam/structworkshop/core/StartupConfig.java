@@ -4,7 +4,10 @@ import com.mojang.logging.LogUtils;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -77,6 +80,79 @@ public final class StartupConfig {
     public static boolean registerWandItem() {
         load();
         return registerWandItem;
+    }
+
+    /** 文件里现在写的值（配置界面显示用，改了还没重启时和 {@link #registerWandItem()} 不同）。 */
+    public static boolean fileValue() {
+        try {
+            Path file = Platform.get().configDir().resolve(FILE_NAME);
+            if (Files.exists(file)) {
+                return readRegisterWandItem(Files.readString(file, StandardCharsets.UTF_8));
+            }
+        } catch (Exception e) {
+            LOGGER.warn("{} is unreadable: {}", FILE_NAME, e.toString());
+        }
+        return registerWandItem();
+    }
+
+    /** 配置界面改值：只改文件，重启后才生效。 */
+    public static void write(boolean value) {
+        Path file = Platform.get().configDir().resolve(FILE_NAME);
+        try {
+            String text = Files.exists(file) ? Files.readString(file, StandardCharsets.UTF_8) : "";
+            Files.writeString(file, withRegisterWandItem(text, value), StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            LOGGER.warn("could not write {}", file, e);
+        }
+    }
+
+    /** 把 text 里顶层的 registerWandItem 换成 value，别的行和注释原样留着；文件读不懂或是空的就换成默认文本。 */
+    public static String withRegisterWandItem(String text, boolean value) {
+        String fresh = DEFAULT_TEXT.replace(KEY + " = true", KEY + " = " + value);
+        if (text == null || text.isBlank()) {
+            return fresh;
+        }
+        try {
+            parseTopLevel(text, KEY);
+            String out = replaceKey(text, value);
+            return readRegisterWandItem(out) == value ? out : fresh;
+        } catch (IllegalArgumentException e) {
+            return fresh;
+        }
+    }
+
+    private static String replaceKey(String text, boolean value) {
+        String eol = text.contains("\r\n") ? "\r\n" : "\n";
+        List<String> lines = new ArrayList<>(Arrays.asList(text.split("\r?\n", -1)));
+        int insertAt = -1;
+        for (int i = 0; i < lines.size(); i++) {
+            String line = stripComment(lines.get(i)).trim();
+            if (line.startsWith("[")) {
+                insertAt = i;
+                break;
+            }
+            int eq = indexOutsideQuotes(line, '=');
+            if (eq < 0 || !unquoteKey(line.substring(0, eq).trim(), i).equals(KEY)) {
+                continue;
+            }
+            String raw = lines.get(i);
+            int hash = indexOutsideQuotes(raw, '#');
+            String comment = hash < 0 ? "" : " " + raw.substring(hash);
+            lines.set(i, KEY + " = " + value + comment);
+            return String.join(eol, lines);
+        }
+        String entry = KEY + " = " + value;
+        if (insertAt < 0) {
+            if (!lines.isEmpty() && lines.get(lines.size() - 1).isEmpty()) {
+                lines.add(lines.size() - 1, entry);
+            } else {
+                lines.add(entry);
+            }
+        } else {
+            lines.add(insertAt, "");
+            lines.add(insertAt, entry);
+        }
+        return String.join(eol, lines);
     }
 
     /** 从文件内容取 registerWandItem。整份读不懂时抛 IllegalArgumentException，调用方按默认值 true 处理。 */

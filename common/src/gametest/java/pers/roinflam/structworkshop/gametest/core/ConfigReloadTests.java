@@ -1,12 +1,27 @@
 package pers.roinflam.structworkshop.gametest.core;
 
+import com.electronwill.nightconfig.core.UnmodifiableConfig;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.lang.reflect.Field;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraftforge.common.ForgeConfigSpec;
+import pers.roinflam.structworkshop.client.ui.theme.UiThemeId;
+import pers.roinflam.structworkshop.core.ConfigEdit;
 import pers.roinflam.structworkshop.core.ConfigReload;
 import pers.roinflam.structworkshop.core.StartupConfig;
+import pers.roinflam.structworkshop.core.SwClientConfig;
+import pers.roinflam.structworkshop.core.SwConfig;
 
 /** /sw reload 顺带重读 structworkshop-common.toml。 */
 public final class ConfigReloadTests {
@@ -69,5 +84,117 @@ public final class ConfigReloadTests {
             }
         }
         helper.succeed();
+    }
+
+    // 配置界面保存 common 那份：值写进内存和文件、照 /sw reload 重读一遍，变化列表由保存前记下
+    @GameTest(template = "empty")
+    public static void configScreenSaveMatchesReload(GameTestHelper helper) {
+        boolean before = SwConfig.WORLDGEN_LOG_PLACEMENTS.get();
+        List<String> path = List.of("worldgen", "logPlacements");
+        try {
+            ConfigReload.Outcome o = ConfigEdit.applyCommon(Map.of(path, !before), true);
+            if (!o.ok() || o.changes().size() != 1) {
+                throw new GameTestAssertException("保存结果不对：" + o);
+            }
+            ConfigReload.Change ch = o.changes().get(0);
+            if (!ch.key().equals("worldgen.logPlacements") || !ch.after().equals(String.valueOf(!before)) || ch.needsRestart()) {
+                throw new GameTestAssertException("变化记录不对：" + ch);
+            }
+            // 重读的是文件：文件没写进去的话，这里会被读回原值
+            if (SwConfig.WORLDGEN_LOG_PLACEMENTS.get() == before) {
+                throw new GameTestAssertException("重读后值又变回去了，文件没写进去");
+            }
+            if (!ConfigEdit.applyCommon(Map.of(path, !before), true).changes().isEmpty()) {
+                throw new GameTestAssertException("值没变却报了变化");
+            }
+        } finally {
+            ConfigEdit.applyCommon(Map.of(path, before), true);
+        }
+        if (SwConfig.WORLDGEN_LOG_PLACEMENTS.get() != before) {
+            throw new GameTestAssertException("没能改回原值");
+        }
+        helper.succeed();
+    }
+
+    // 配置界面改启动项只改那一行，别的行和注释原样留着；读不懂的文件换成默认文本
+    @GameTest(template = "empty")
+    public static void startupConfigWrite(GameTestHelper helper) {
+        Object[][] cases = {
+                {"empty", "", false},
+                {"replace", "# head\nregisterWandItem = true # keep\nother = 1\n", false},
+                {"crlf", "registerWandItem = false\r\n", true},
+                {"missing", "# only comment\n", false},
+                {"before_table", "x = 1\n[t]\nregisterWandItem = true\n", false},
+                {"broken", "registerWandItem = = true\n", false},
+        };
+        for (Object[] c : cases) {
+            String in = (String) c[1];
+            boolean v = (Boolean) c[2];
+            String out = StartupConfig.withRegisterWandItem(in, v);
+            if (StartupConfig.readRegisterWandItem(out) != v) {
+                throw new GameTestAssertException(c[0] + "：写回后读到的不是 " + v + "：" + out);
+            }
+            if (c[0].equals("replace") && !(out.contains("# head") && out.contains("# keep") && out.contains("other = 1"))) {
+                throw new GameTestAssertException("replace：别的行或注释丢了：" + out);
+            }
+            if (c[0].equals("crlf") && out.contains("\n") && !out.contains("\r\n")) {
+                throw new GameTestAssertException("crlf：换行被改了");
+            }
+            if (c[0].equals("before_table") && !out.contains("[t]\nregisterWandItem = true")) {
+                throw new GameTestAssertException("before_table：表里的同名键不该动：" + out);
+            }
+        }
+        helper.succeed();
+    }
+
+    // 配置界面每一项都要有中英文名称和说明，枚举的每个取值都要有名字
+    @GameTest(template = "empty")
+    public static void configScreenLangComplete(GameTestHelper helper) {
+        List<String> keys = new ArrayList<>();
+        collectKeys(SwClientConfig.SPEC.getSpec(), "structworkshop.config.client", keys);
+        collectKeys(SwConfig.SPEC.getSpec(), "structworkshop.config.common", keys);
+        keys.add("structworkshop.config.startup." + StartupConfig.KEY);
+        keys.add("structworkshop.config.startup." + StartupConfig.KEY + ".tooltip");
+        if (keys.size() < 130) {
+            throw new GameTestAssertException("配置项少得不对：" + keys.size());
+        }
+        for (String lang : List.of("zh_cn", "en_us")) {
+            JsonObject json = lang(lang);
+            List<String> missing = keys.stream().filter(k -> !json.has(k)).toList();
+            if (!missing.isEmpty()) {
+                throw new GameTestAssertException(lang + " 缺 " + missing.size() + " 个键：" + missing);
+            }
+        }
+        helper.succeed();
+    }
+
+    private static void collectKeys(UnmodifiableConfig spec, String prefix, List<String> out) {
+        for (Map.Entry<String, Object> e : spec.valueMap().entrySet()) {
+            String key = prefix + "." + e.getKey();
+            if (e.getValue() instanceof UnmodifiableConfig sub) {
+                out.add(key);
+                collectKeys(sub, key, out);
+            } else if (e.getValue() instanceof ForgeConfigSpec.ValueSpec vs) {
+                out.add(key);
+                out.add(key + ".tooltip");
+                if (vs.getDefault() instanceof Enum<?> def && !(def instanceof UiThemeId)) {
+                    for (Object c : def.getDeclaringClass().getEnumConstants()) {
+                        out.add(key + "." + ((Enum<?>) c).name().toLowerCase(Locale.ROOT));
+                    }
+                }
+            }
+        }
+    }
+
+    private static JsonObject lang(String name) {
+        String res = "/assets/structworkshop/lang/" + name + ".json";
+        try (InputStream in = ConfigReloadTests.class.getResourceAsStream(res)) {
+            if (in == null) {
+                throw new GameTestAssertException("找不到 " + res);
+            }
+            return JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
+        } catch (java.io.IOException e) {
+            throw new GameTestAssertException("读不了 " + res + "：" + e);
+        }
     }
 }
