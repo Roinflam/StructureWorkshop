@@ -161,7 +161,8 @@ public final class AccessTests {
         });
     }
 
-    // mixin 版是原地改：Holder、注册表里一直是原对象，内容换成 next 的；传回原对象时还原
+    // mixin 版是原地改：Holder、注册表里一直是原对象，内容换成 next 的；传回原对象时还原。
+    // 列表只比内容：Structurify 包了 structures()，每次返回拷贝
     @GameTest(template = EMPTY)
     public static void swapSetWritesInPlace(GameTestHelper helper) {
         run(helper, () -> {
@@ -179,7 +180,7 @@ public final class AccessTests {
             try {
                 a.swapSet(reg, holder, next, null);
                 check(holder.value() == original && reg.get(id) == original, "应还是原对象");
-                check(original.structures() == heavier, "原对象应读到新权重");
+                check(original.structures().equals(heavier), "原对象应读到新权重");
                 check(original.placement() == placement0, "摆放对象不应变");
                 check(id.equals(reg.getKey(original)) && reg.getId(original) == index, "注册表的键和序号不应变");
                 check(reg.getKey(next) == null, "next 不应进注册表");
@@ -187,12 +188,12 @@ public final class AccessTests {
                 List<StructureSet.StructureSelectionEntry> one = List.of(heavier.get(0));
                 StructureSet next2 = new StructureSet(one, placement0);
                 a.swapSet(reg, holder, next2, next);
-                check(original.structures() == one, "第二次改应读到第二次的列表");
+                check(original.structures().equals(one), "第二次改应读到第二次的列表");
             } finally {
                 a.swapSet(reg, holder, original, null);
             }
             check(holder.value() == original, "恢复后应是原对象");
-            check(original.structures() == list0 && original.placement() == placement0, "传回原对象后应还原开服时的内容");
+            check(original.structures().equals(list0) && original.placement() == placement0, "传回原对象后应还原开服时的内容");
         });
     }
 

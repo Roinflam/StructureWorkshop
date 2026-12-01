@@ -172,14 +172,15 @@ final class MixinAccess implements VanillaAccess {
         return ok && c.distance() == 40 && c.spread() == 5 && c.count() == 64;
     }
 
-    // 临时 new 一个结构集，换掉两项再读回，不碰注册表
+    // 临时 new 一个结构集，换掉两项再读回，不碰注册表。字段按身份核；structures() 只核内容，
+    // 包了这个方法的模组（Structurify）返回的是拷贝，按身份比会误判成不可用
     private boolean trialSwap() {
         RandomSpreadStructurePlacement p0 = new RandomSpreadStructurePlacement(10, 4, RandomSpreadType.LINEAR, 1);
         RandomSpreadStructurePlacement p1 = new RandomSpreadStructurePlacement(12, 5, RandomSpreadType.LINEAR, 2);
         List<StructureSet.StructureSelectionEntry> l1 = new ArrayList<>();
         StructureSet set = new StructureSet(new ArrayList<>(), p0);
         writeSet(set, l1, p1);
-        return set.structures() == l1 && set.placement() == p1;
+        return rawStructures(set) == l1 && set.structures().equals(l1) && set.placement() == p1;
     }
 
     @Override
@@ -339,11 +340,13 @@ final class MixinAccess implements VanillaAccess {
         Structure.StructureSettings cur = wg.structureSettings(s);
         wg.setStructureSettings(s,
                 new Structure.StructureSettings(biomes, cur.spawnOverrides(), cur.step(), cur.terrainAdaptation()));
+        StructurifyCompat.pinBiomes(s, biomes);
     }
 
     @Override
     public void restoreSettings(Structure s, Structure.StructureSettings original) {
         PlatformWorldgen.get().setStructureSettings(s, original);
+        StructurifyCompat.unpinBiomes(s);
     }
 
     // 不换对象、不动注册表：把 next 的两项抄进 Holder 现在绑着的那个对象，拿着它的地方（注册表、别的集的排除区、
@@ -359,7 +362,7 @@ final class MixinAccess implements VanillaAccess {
             }
             return;
         }
-        originals.computeIfAbsent(live, k -> new Original(k.structures(), k.placement()));
+        originals.computeIfAbsent(live, k -> new Original(rawStructures(k), k.placement()));
         writeSet(live, next.structures(), next.placement());
     }
 
@@ -370,9 +373,18 @@ final class MixinAccess implements VanillaAccess {
             if (set.placement() != placement) {
                 a.structworkshop$setPlacement(placement);
             }
-            if (set.structures() != structures) {
+            if (a.structworkshop$getStructures() != structures) {
                 a.structworkshop$setStructures(structures);
             }
+        } catch (ClassCastException | LinkageError e) {
+            throw new AccessException("structureSet", e);
+        }
+    }
+
+    // 记原值、核写入都用字段本身：structures() 拿到的可能是别的模组改过权重的拷贝，存下来再写回会叠两遍
+    private static List<StructureSet.StructureSelectionEntry> rawStructures(StructureSet set) {
+        try {
+            return ((StructureSetAccessor) (Object) set).structworkshop$getStructures();
         } catch (ClassCastException | LinkageError e) {
             throw new AccessException("structureSet", e);
         }

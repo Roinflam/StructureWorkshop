@@ -16,6 +16,7 @@ import pers.roinflam.structworkshop.library.FileLayout;
 import pers.roinflam.structworkshop.library.IoExecutor;
 import pers.roinflam.structworkshop.library.Library;
 import pers.roinflam.structworkshop.library.LibraryModule;
+import pers.roinflam.structworkshop.overrides.access.StructurifyCompat;
 import pers.roinflam.structworkshop.overrides.access.VanillaAccess;
 import pers.roinflam.structworkshop.platform.Platform;
 import pers.roinflam.structworkshop.service.OverridesApi;
@@ -202,6 +203,7 @@ public final class OverridesModule {
         if (rt == null || rt.tables == null || rt.applier == null || !rt.available) {
             return;
         }
+        StructurifyCompat.resync();
         try {
             rt.tables.onLevelLoad(level, rt.store.snapshot());
         } catch (RuntimeException ex) {
