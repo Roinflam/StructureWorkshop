@@ -35,6 +35,7 @@ import pers.roinflam.structworkshop.overrides.EffectiveValues.Member;
 import pers.roinflam.structworkshop.overrides.EffectiveValues.SetTarget;
 import pers.roinflam.structworkshop.overrides.EffectiveValues.StructureTarget;
 import pers.roinflam.structworkshop.overrides.OverridesSnapshot.StructureRecord;
+import pers.roinflam.structworkshop.overrides.access.StructurifyCompat;
 import pers.roinflam.structworkshop.overrides.access.VanillaAccess;
 import pers.roinflam.structworkshop.platform.PlatformWorldgen;
 
@@ -46,6 +47,7 @@ public final class Applier {
     private static final Logger LOGGER = LogUtils.getLogger();
     // 一次判定里读间距、读间隔之间停顿不会超过 1 秒，隔 20 tick 足够把跨两步的读排除掉
     public static final int STEP_TICKS = 20;
+    private static final int FOREIGN_RESYNC_TICKS = 100;
 
     private final RegistryAccess access;
     private final VanillaAccess va;
@@ -59,6 +61,7 @@ public final class Applier {
 
     private boolean started;
     private boolean ringsScaled;
+    private int foreignTicks;
     private final Map<ResourceLocation, SetTarget> applied = new HashMap<>();
     // 写过群系的结构（含承载结构）→ 写进去的 ID 列表
     private final Map<ResourceLocation, List<ResourceLocation>> appliedBiomes = new HashMap<>();
@@ -277,6 +280,12 @@ public final class Applier {
                 swapped = true;
             }
         }
+        StructurePlacement live = holder.value().placement();
+        if (t.managedSpacing() || t.spread() != null || t.salt() != null || t.frequency() != null) {
+            StructurifyCompat.detach(live);
+        } else {
+            StructurifyCompat.attach(live);
+        }
         applied.put(b.id(), t);
         return swapped;
     }
@@ -308,7 +317,9 @@ public final class Applier {
                     h = ch.get();
                 }
             }
-            out.add(StructureSet.entry(h, Math.max(1, m.weight())));
+            StructureSet.StructureSelectionEntry entry = StructureSet.entry(h, Math.max(1, m.weight()));
+            StructurifyCompat.detach(entry);
+            out.add(entry);
         }
         return out;
     }
@@ -396,6 +407,10 @@ public final class Applier {
     public void tick() {
         if (reconcileIn > 0 && --reconcileIn == 0) {
             reconcile();
+        }
+        if (++foreignTicks >= FOREIGN_RESYNC_TICKS) {
+            foreignTicks = 0;
+            StructurifyCompat.resync();
         }
         if (goals.isEmpty()) {
             return;
@@ -563,6 +578,7 @@ public final class Applier {
         external.clear();
         externalSettings.clear();
         warnings.clear();
+        StructurifyCompat.clear();
         started = false;
     }
 
