@@ -6,9 +6,12 @@ apply from: rootProject.file('gradle/loader.gradle')
 
 def modId = rootProject.mod_id
 def fcapVersion = rootProject.forge_config_api_port_version
+def clothVersion = rootProject.cloth_config_version
 
 repositories {
     maven { url 'https://raw.githubusercontent.com/Fuzss/modresources/main/maven/' } // Forge Config API Port
+    maven { url 'https://maven.shedaniel.me/' } // Cloth Config
+    maven { url 'https://maven.terraformersmc.com/releases/' } // Mod Menu
 }
 
 dependencies {
@@ -25,6 +28,18 @@ dependencies {
         exclude group: 'net.fabricmc.fabric-api'
     }
     include "fuzs.forgeconfigapiport:forgeconfigapiport-fabric:${fcapVersion}"
+
+    // Cloth Config：配置界面，jar-in-jar 内嵌
+    modImplementation("me.shedaniel.cloth:cloth-config-fabric:${clothVersion}") {
+        exclude group: 'net.fabricmc.fabric-api'
+    }
+    include "me.shedaniel.cloth:cloth-config-fabric:${clothVersion}"
+
+    // Mod Menu 是可选的，只编译用；开发环境要带上它试配置按钮时加 -PwithModMenu
+    modCompileOnly("com.terraformersmc:modmenu:${rootProject.modmenu_version}") { transitive = false }
+    if (project.hasProperty('withModMenu')) {
+        modLocalRuntime("com.terraformersmc:modmenu:${rootProject.modmenu_version}") { transitive = false }
+    }
 }
 
 loom {
@@ -68,10 +83,14 @@ processResources {
                  minecraft_version: rootProject.minecraft_version,
                  fabric_loader_version: rootProject.fabric_loader_version,
                  fabric_api_version: rootProject.fabric_api_version,
-                 fcap_version: fcapVersion]
+                 fcap_version: fcapVersion, cloth_version: clothVersion]
     inputs.properties props
     filteringCharset = 'UTF-8'
     filesMatching('fabric.mod.json') { expand props }
+    // Cloth Config 是 LGPLv3，附上 LGPLv3 和它所补充的 GPLv3 全文（和 neoforge jar 一样）
+    from(rootProject.file('licenses')) {
+        into 'META-INF/licenses'
+    }
 }
 
 processGametestResources {

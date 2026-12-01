@@ -7,7 +7,7 @@ modId="${mod_id}"
 version="${mod_version}"
 displayName="${mod_name}"
 authors="${mod_authors}"
-credits="贡献者：xiao700 / Contributor: xiao700"
+credits="贡献者：xiao700。内嵌 shedaniel 的 Cloth Config API（GNU LGPLv3），未作修改，以独立 jar-in-jar 形式提供，用于配置界面。 / Contributor: xiao700. Cloth Config API by shedaniel (GNU LGPLv3) is bundled unmodified as a separate jar-in-jar library for the config screen."
 logoFile="structworkshop_logo.png"
 logoBlur=false
 description='''
@@ -36,3 +36,10 @@ config="${mod_id}.neoforge.mixins.json"
     versionRange="${minecraft_version_range}"
     ordering="NONE"
     side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="cloth_config"
+    type="optional"
+    versionRange="[${cloth_config_version},)"
+    ordering="AFTER"
+    side="CLIENT"

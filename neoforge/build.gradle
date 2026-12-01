@@ -50,6 +50,20 @@ neoForge {
     }
 }
 
+repositories {
+    maven { url 'https://maven.shedaniel.me/' } // Cloth Config
+}
+
+dependencies {
+    // Cloth Config：模组列表里的配置界面，以 jar-in-jar 原样内嵌，玩家不用另装；整合包里已有更高版本时取高的
+    jarJar(api("me.shedaniel.cloth:cloth-config-neoforge:${rootProject.cloth_config_version}")) {
+        version {
+            strictly "[${rootProject.cloth_config_version},)"
+            prefer rootProject.cloth_config_version
+        }
+    }
+}
+
 tasks.named('processResources', ProcessResources).configure {
     filteringCharset = 'UTF-8'
     def props = [mod_id                 : modId, mod_name: rootProject.mod_name,
@@ -57,8 +71,13 @@ tasks.named('processResources', ProcessResources).configure {
                  mod_authors            : rootProject.mod_authors,
                  minecraft_version_range: rootProject.minecraft_version_range,
                  neo_version_range      : rootProject.neo_version_range,
-                 loader_version_range   : rootProject.neo_loader_version_range]
+                 loader_version_range   : rootProject.neo_loader_version_range,
+                 cloth_config_version   : rootProject.cloth_config_version]
     inputs.properties props
+    // 内嵌的 Cloth Config 是 LGPLv3，分发时附上 LGPLv3 和它所补充的 GPLv3 全文
+    from(rootProject.file('licenses')) {
+        into 'META-INF/licenses'
+    }
     filesMatching(['META-INF/neoforge.mods.toml', 'pack.mcmeta']) {
         expand props + [project: project]
     }

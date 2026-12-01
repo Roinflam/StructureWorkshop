@@ -4,6 +4,7 @@ import com.mojang.brigadier.CommandDispatcher;
 import java.util.function.Consumer;
 import java.util.function.DoublePredicate;
 import net.minecraft.commands.CommandSourceStack;
+import net.neoforged.fml.ModContainer;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
@@ -15,6 +16,7 @@ import net.neoforged.neoforge.client.event.RegisterShadersEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
+import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.bus.api.EventPriority;
@@ -22,6 +24,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import pers.roinflam.structworkshop.client.SwClientEntry;
+import pers.roinflam.structworkshop.client.config.SwConfigScreen;
 import pers.roinflam.structworkshop.core.SwClientConfig;
 import pers.roinflam.structworkshop.core.SwIds;
 import pers.roinflam.structworkshop.platform.neoforge.NeoForgeClientPlatform;
@@ -32,9 +35,10 @@ final class NeoForgeClientEvents {
     private NeoForgeClientEvents() {
     }
 
-    static void register(IEventBus modBus) {
+    static void register(IEventBus modBus, ModContainer container) {
         SwClientEntry.init();
         IEventBus bus = NeoForge.EVENT_BUS;
+        container.registerExtensionPoint(IConfigScreenFactory.class, (c, parent) -> SwConfigScreen.create(parent));
 
         for (Runnable step : SwClientEntry.CONFIG_LOADED) {
             modBus.addListener(EventPriority.NORMAL, false, ModConfigEvent.Loading.class, e -> {

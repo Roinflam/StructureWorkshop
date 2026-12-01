@@ -36,7 +36,7 @@ public final class StructWorkshopNeoForge {
         NeoForgeEvents.register(modBus);
         // 不拆成 dist = CLIENT 的第二个 @Mod 类：两个入口类谁先构造 FML 不保证，客户端这段要排在 SwEntry.init 之后
         if (FMLEnvironment.dist == Dist.CLIENT) {
-            NeoForgeClientEvents.register(modBus);
+            NeoForgeClientEvents.register(modBus, container);
         }
     }
 }

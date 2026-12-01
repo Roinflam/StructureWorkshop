@@ -5,6 +5,7 @@ plugins {
 
 repositories {
     maven { url 'https://raw.githubusercontent.com/Fuzss/modresources/main/maven/' } // Forge Config API Port
+    maven { url 'https://maven.shedaniel.me/' } // Cloth Config
 }
 
 // 要写在 neoForge {} 前面
@@ -24,15 +25,22 @@ dependencies {
     compileOnly 'com.google.code.findbugs:jsr305:3.0.2'
     // 配置规格类 ModConfigSpec（common 里唯一允许的加载器类型）；NeoForge 自带，Fabric 版由内嵌的 Forge Config API Port 提供
     compileOnly "fuzs.forgeconfigapiport:forgeconfigapiport-common-neoforgeapi:${rootProject.forge_config_api_port_version}"
+    // neoForm 模式不能重映射中间名，Cloth 的 common 构件用不了，用 NeoForge 那份（Mojang 名）；运行期由两个加载器各自内嵌
+    compileOnly("me.shedaniel.cloth:cloth-config-neoforge:${rootProject.cloth_config_version}") {
+        transitive = false
+    }
+    // 颜色选择框的签名里有 Cloth 自带的小数学库，两个加载器的 Cloth 构件里都内嵌着它
+    compileOnly 'me.shedaniel.cloth:basic-math:0.6.1'
 }
 
 // 配置库的 common 工件里不止规格类，还带着别的加载器类，编译挡不住，所以单独查：
-// 正式代码里加载器的包只许出现 ModConfigSpec，而且只在定义配置的四个文件里（测试源码集不查）
+// 正式代码里加载器的包只许出现 ModConfigSpec，而且只在定义和编辑配置的几个文件里（测试源码集不查）
 def mainSrc = file('src/main/java')
 def checkLoaderImports = tasks.register('checkLoaderImports') {
     inputs.dir(mainSrc).withPathSensitivity(PathSensitivity.RELATIVE)
     doLast {
-        def specFiles = ['core/SwConfig.java', 'core/SwClientConfig.java', 'terrainfit/TerrainFitConfig.java', 'worldgen/WgSettings.java']
+        def specFiles = ['core/SwConfig.java', 'core/SwClientConfig.java', 'terrainfit/TerrainFitConfig.java', 'worldgen/WgSettings.java',
+                         'core/ConfigEdit.java', 'client/config/SwConfigScreen.java']
         def bad = []
         fileTree(mainSrc).matching { include '**/*.java' }.each { f ->
             def rel = mainSrc.toURI().relativize(f.toURI()).path
