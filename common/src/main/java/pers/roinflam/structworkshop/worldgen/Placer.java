@@ -328,7 +328,7 @@ public final class Placer {
                         if (beTag != null) {
                             BlockEntity be = level.getBlockEntity(at);
                             if (be != null && dataFits(be, beTag, st, pal[idx])) {
-                                loadBlockEntity(be, beTag.copy(), d.loot(), overrides,
+                                loadBlockEntity(be, beTag.copy(), d, overrides,
                                         new BlockPos(loc[0], ly, loc[1]), Mix.mix(seed, lin, Mix.C_LOOT));
                                 if (live) {
                                     be.setChanged();
@@ -477,7 +477,12 @@ public final class Placer {
                 }
                 Transforms.forwardVec(info.pos().x, info.pos().z, sx, sz, rot, mir, v);
                 Vec3 at = new Vec3(origin.getX() + v[0], origin.getY() + info.pos().y, origin.getZ() + v[1]);
-                Entity e = spawnEntity(level, info.nbt(), at, rot, mir, emode == EntityMode.REFRESH,
+                CompoundTag src = info.nbt();
+                if (CreateCompat.isControlledContraption(src)) {
+                    src = src.copy();
+                    at = CreateCompat.reanchorContraption(src, info.blockPos(), info.pos(), toWorld);
+                }
+                Entity e = spawnEntity(level, src, at, rot, mir, emode == EntityMode.REFRESH,
                         d.entities().persistent(), toWorld, dim);
                 if (e != null) {
                     entities++;
@@ -554,7 +559,10 @@ public final class Placer {
                             if (beTag != null) {
                                 BlockEntity be = level.getBlockEntity(at);
                                 if (be != null) {
-                                    be.load(beTag.copy());
+                                    CompoundTag nbt = beTag.copy();
+                                    CreateCompat.beforeLoad(be, nbt);
+                                    be.load(nbt);
+                                    CreateCompat.afterLoad(be, rot, mir);
                                     if (live) {
                                         be.setChanged();
                                     }
@@ -606,7 +614,12 @@ public final class Placer {
                 }
                 Transforms.forwardVec(info.pos().x, info.pos().z, sx, sz, rot, mir, v);
                 Vec3 at = new Vec3(origin.getX() + v[0], origin.getY() + info.pos().y, origin.getZ() + v[1]);
-                Entity e = spawnEntity(level, info.nbt(), at, rot, mir, false, true, toWorld, dim);
+                CompoundTag src = info.nbt();
+                if (CreateCompat.isControlledContraption(src)) {
+                    src = src.copy();
+                    at = CreateCompat.reanchorContraption(src, info.blockPos(), info.pos(), toWorld);
+                }
+                Entity e = spawnEntity(level, src, at, rot, mir, false, true, toWorld, dim);
                 if (e != null) {
                     entities++;
                     if (spawned != null) {
@@ -709,8 +722,15 @@ public final class Placer {
      * 能用战利品表的容器：keep 保留原内容、有表的补一个确定性的种子；table 去掉物品改用战利品表；empty 去掉物品和表。
      * 只有物品的容器（熔炉、书架、模组机器……）：整体设置管不到，只有单设成 empty 时去掉物品，别的都原样。
      */
-    static void loadBlockEntity(BlockEntity be, CompoundTag nbt, StructureEntry.LootRules loot,
+    static void loadBlockEntity(BlockEntity be, CompoundTag nbt, PieceData d,
                                 Map<BlockPos, StructureEntry.LootOverride> overrides, BlockPos local, long lootSeed) {
+        CreateCompat.beforeLoad(be, nbt);
+        loadWithLoot(be, nbt, d.loot(), overrides, local, lootSeed);
+        CreateCompat.afterLoad(be, d.rotation(), d.mirror());
+    }
+
+    private static void loadWithLoot(BlockEntity be, CompoundTag nbt, StructureEntry.LootRules loot,
+                                     Map<BlockPos, StructureEntry.LootOverride> overrides, BlockPos local, long lootSeed) {
         StructureEntry.LootOverride o = overrides.get(local);
         LootMode mode = loot.modeFor(o);
         if (be instanceof RandomizableContainerBlockEntity container) {
