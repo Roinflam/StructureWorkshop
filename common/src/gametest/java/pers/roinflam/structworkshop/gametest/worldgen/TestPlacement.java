@@ -35,6 +35,7 @@ import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.TerrainAdjustment;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
@@ -964,6 +965,229 @@ public final class TestPlacement {
             CompoundTag barrel = level.getBlockEntity(o.east()).saveWithoutMetadata(level.registryAccess());
             check(barrel.getList("Items", 10).isEmpty(), "方块实体类型变了，原数据不该载入：" + barrel);
             check(level.getBlockState(o.east(2)).is(Blocks.STONE), "换成命令方块的规则应当没有：" + level.getBlockState(o.east(2)));
+        });
+    }
+
+    /** 把盒子沿长的那条边切成两块：第一格那一片和剩下的，模拟两个区块各放一趟。 */
+    private static BoundingBox[] split(BoundingBox b, boolean firstHalf) {
+        if (b.getXSpan() >= b.getZSpan()) {
+            int cut = b.minX();
+            BoundingBox lo = new BoundingBox(b.minX(), b.minY(), b.minZ(), cut, b.maxY(), b.maxZ());
+            BoundingBox hi = new BoundingBox(cut + 1, b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ());
+            return firstHalf ? new BoundingBox[]{lo, hi} : new BoundingBox[]{hi, lo};
+        }
+        int cut = b.minZ();
+        BoundingBox lo = new BoundingBox(b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), cut);
+        BoundingBox hi = new BoundingBox(b.minX(), b.minY(), cut + 1, b.maxX(), b.maxY(), b.maxZ());
+        return firstHalf ? new BoundingBox[]{lo, hi} : new BoundingBox[]{hi, lo};
+    }
+
+    @GameTest(template = XL)
+    public static void crossChunkEdgeKeepsBedsAndTorches(GameTestHelper helper) {
+        TestWorldgen.run(helper, () -> {
+            ServerLevel level = helper.getLevel();
+            SwTemplate.Builder bb = SwTemplate.builder(new Vec3i(1, 1, 2));
+            BlockState foot = Blocks.RED_BED.defaultBlockState()
+                    .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.SOUTH)
+                    .setValue(BlockStateProperties.BED_PART,
+                            net.minecraft.world.level.block.state.properties.BedPart.FOOT);
+            bb.set(0, 0, 0, foot);
+            bb.set(0, 0, 1, foot.setValue(BlockStateProperties.BED_PART,
+                    net.minecraft.world.level.block.state.properties.BedPart.HEAD));
+            SwTemplate bed = bb.build().withHash("bed00000");
+            SwTemplate.Builder tb = SwTemplate.builder(new Vec3i(2, 1, 1));
+            tb.set(0, 0, 0, Blocks.STONE.defaultBlockState());
+            tb.set(1, 0, 0, Blocks.WALL_TORCH.defaultBlockState()
+                    .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST));
+            SwTemplate torch = tb.build().withHash("torch000");
+            int i = 0;
+            for (Rotation rot : Rotation.values()) {
+                for (boolean first : new boolean[]{true, false}) {
+                    for (SwTemplate t : new SwTemplate[]{bed, torch}) {
+                        BlockPos origin = helper.absolutePos(new BlockPos(2 + (i % 8) * 5, 2, 2 + (i / 8) * 5));
+                        i++;
+                        PieceData pd = piece(t, origin, rot, Mirror.NONE, 5L, BARE, EXACT,
+                                StructureEntry.LootRules.DEFAULT);
+                        for (BoundingBox part : split(pd.box(), first)) {
+                            Placer.place(t, pd, level, part, Placer.FLAGS_LIVE, null);
+                        }
+                        BlockState[] pal = t.palette(rot, Mirror.NONE);
+                        for (int z = 0; z < t.sizeZ(); z++) {
+                            for (int x = 0; x < t.sizeX(); x++) {
+                                BlockPos at = vanilla(new BlockPos(x, 0, z), t.size(), rot, Mirror.NONE, origin);
+                                BlockState want = pal[t.indexAt(x, 0, z)];
+                                check(level.getBlockState(at) == want, t.hash() + " " + rot + " 分两趟放后 ("
+                                        + x + ",0," + z + ") 应为 " + want + "，实际 " + level.getBlockState(at));
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    @GameTest(template = XL)
+    public static void observerFacingAirDoesNotFire(GameTestHelper helper) {
+        TestWorldgen.run(helper, () -> {
+            ServerLevel level = helper.getLevel();
+            SwTemplate.Builder ob = SwTemplate.builder(new Vec3i(3, 1, 1));
+            ob.set(0, 0, 0, Blocks.STONE.defaultBlockState());
+            ob.set(1, 0, 0, Blocks.OBSERVER.defaultBlockState()
+                    .setValue(BlockStateProperties.FACING, Direction.EAST));
+            ob.set(2, 0, 0, Blocks.AIR.defaultBlockState());
+            SwTemplate t = ob.build().withHash("observ00");
+            BlockPos origin = helper.absolutePos(new BlockPos(3, 3, 3));
+            PieceData pd = piece(t, origin, Rotation.NONE, Mirror.NONE, 1L, BARE, EXACT,
+                    StructureEntry.LootRules.DEFAULT);
+            Placer.place(t, pd, level, pd.box(), Placer.FLAGS_LIVE, null);
+            BlockPos at = origin.offset(1, 0, 0);
+            check(level.getBlockState(at).is(Blocks.OBSERVER), "侦测器应该放下");
+            check(!level.getBlockTicks().hasScheduledTick(at, Blocks.OBSERVER), "朝着结构里空气的侦测器不该被触发");
+            check(!level.getBlockState(at).getValue(BlockStateProperties.POWERED), "侦测器不该处于激活状态");
+        });
+    }
+
+    @GameTest(template = XL)
+    public static void crossChunkDoubleChestPairsBack(GameTestHelper helper) {
+        TestWorldgen.run(helper, () -> {
+            ServerLevel level = helper.getLevel();
+            BlockState left = Blocks.TRAPPED_CHEST.defaultBlockState()
+                    .setValue(ChestBlock.FACING, Direction.NORTH).setValue(ChestBlock.TYPE, ChestType.LEFT);
+            SwTemplate.Builder cb = SwTemplate.builder(new Vec3i(2, 1, 1));
+            cb.set(0, 0, 0, left);
+            cb.set(1, 0, 0, left.setValue(ChestBlock.TYPE, ChestType.RIGHT));
+            SwTemplate t = cb.build().withHash("chest000");
+            int i = 0;
+            for (Rotation rot : Rotation.values()) {
+                for (boolean first : new boolean[]{true, false}) {
+                    for (boolean spoil : new boolean[]{true, false}) {
+                        BlockPos origin = helper.absolutePos(new BlockPos(2 + (i % 8) * 5, 2, 2 + (i / 8) * 5));
+                        i++;
+                        PieceData pd = piece(t, origin, rot, Mirror.NONE, 5L, BARE, EXACT,
+                                StructureEntry.LootRules.DEFAULT);
+                        BoundingBox[] parts = split(pd.box(), first);
+                        Placer.place(t, pd, level, parts[0], Placer.FLAGS_LIVE, null);
+                        if (spoil) {
+                            // 两趟之间邻块的树按「另一半还没放」更新过先放的那半，双箱成了单箱
+                            for (BlockPos p : BlockPos.betweenClosed(parts[0].minX(), parts[0].minY(), parts[0].minZ(),
+                                    parts[0].maxX(), parts[0].maxY(), parts[0].maxZ())) {
+                                BlockState s = level.getBlockState(p);
+                                if (s.is(Blocks.TRAPPED_CHEST)) {
+                                    level.setBlock(p, s.setValue(ChestBlock.TYPE, ChestType.SINGLE), 2 | 16);
+                                }
+                            }
+                        }
+                        Placer.place(t, pd, level, parts[1], Placer.FLAGS_LIVE, null);
+                        BlockState[] pal = t.palette(rot, Mirror.NONE);
+                        for (int x = 0; x < 2; x++) {
+                            BlockPos at = vanilla(new BlockPos(x, 0, 0), t.size(), rot, Mirror.NONE, origin);
+                            BlockState want = pal[t.indexAt(x, 0, 0)];
+                            check(level.getBlockState(at) == want, rot + (spoil ? " 先放那半被改成单箱" : "")
+                                    + " 分两趟放后 (" + x + ",0,0) 应为 " + want + "，实际 " + level.getBlockState(at));
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    @GameTest(template = XL)
+    public static void crossChunkLostHalfRestored(GameTestHelper helper) {
+        TestWorldgen.run(helper, () -> {
+            ServerLevel level = helper.getLevel();
+            BlockState foot = Blocks.RED_BED.defaultBlockState()
+                    .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.SOUTH)
+                    .setValue(BlockStateProperties.BED_PART,
+                            net.minecraft.world.level.block.state.properties.BedPart.FOOT);
+            SwTemplate.Builder bb = SwTemplate.builder(new Vec3i(1, 1, 2));
+            bb.set(0, 0, 0, foot);
+            bb.set(0, 0, 1, foot.setValue(BlockStateProperties.BED_PART,
+                    net.minecraft.world.level.block.state.properties.BedPart.HEAD));
+            SwTemplate bed = bb.build().withHash("bedlost0");
+            SwTemplate.Builder tb = SwTemplate.builder(new Vec3i(2, 1, 1));
+            tb.set(0, 0, 0, Blocks.STONE.defaultBlockState());
+            tb.set(1, 0, 0, Blocks.WALL_TORCH.defaultBlockState()
+                    .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST));
+            SwTemplate torch = tb.build().withHash("torchlst");
+            int i = 0;
+            for (Rotation rot : Rotation.values()) {
+                for (boolean first : new boolean[]{true, false}) {
+                    for (SwTemplate t : new SwTemplate[]{bed, torch}) {
+                        for (boolean neighbourDone : new boolean[]{true, false}) {
+                            BlockPos origin = helper.absolutePos(new BlockPos(2 + (i % 8) * 5, 2, 2 + (i / 8) * 5));
+                            i++;
+                            PieceData pd = piece(t, origin, rot, Mirror.NONE, 5L, BARE, EXACT,
+                                    StructureEntry.LootRules.DEFAULT);
+                            BoundingBox[] parts = split(pd.box(), first);
+                            BoundingBox done = parts[0];
+                            Placer.PlacedThere firstOnly = (x, z) -> done.isInside(x, done.minY(), z);
+                            Placer.place(t, pd, level, parts[0], Placer.FLAGS_LIVE, null, null, firstOnly);
+                            // 两趟之间：邻块的树叶长进后放那半的位置，先放那半的床头 / 火把跟着被拆成空气
+                            List<BlockPos> torn = new ArrayList<>();
+                            for (BlockPos p : BlockPos.betweenClosed(parts[1].minX(), parts[1].minY(),
+                                    parts[1].minZ(), parts[1].maxX(), parts[1].maxY(), parts[1].maxZ())) {
+                                level.setBlock(p, Blocks.OAK_LEAVES.defaultBlockState(), 2 | 16);
+                            }
+                            for (BlockPos p : BlockPos.betweenClosed(done.minX(), done.minY(), done.minZ(),
+                                    done.maxX(), done.maxY(), done.maxZ())) {
+                                BlockState s = level.getBlockState(p);
+                                if (s.is(Blocks.RED_BED) || s.is(Blocks.WALL_TORCH)) {
+                                    torn.add(p.immutable());
+                                    level.setBlock(p, Blocks.AIR.defaultBlockState(), 2 | 16);
+                                }
+                            }
+                            Placer.place(t, pd, level, parts[1], Placer.FLAGS_LIVE, null, null,
+                                    neighbourDone ? firstOnly : (x, z) -> false);
+                            if (!neighbourDone) {
+                                for (BlockPos p : torn) {
+                                    check(level.getBlockState(p).isAir(), t.hash() + " " + rot
+                                            + " 对面区块还没放过，不该往那边补：" + p + " 是 " + level.getBlockState(p));
+                                }
+                                continue;
+                            }
+                            BlockState[] pal = t.palette(rot, Mirror.NONE);
+                            for (int z = 0; z < t.sizeZ(); z++) {
+                                for (int x = 0; x < t.sizeX(); x++) {
+                                    BlockPos at = vanilla(new BlockPos(x, 0, z), t.size(), rot, Mirror.NONE, origin);
+                                    BlockState want = pal[t.indexAt(x, 0, z)];
+                                    check(level.getBlockState(at) == want, t.hash() + " " + rot
+                                            + " 先放那半被拆后，第二趟应补回 (" + x + ",0," + z + ") 为 " + want
+                                            + "，实际 " + level.getBlockState(at));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    @GameTest(template = XL)
+    public static void crossChunkIntactObserverStaysQuiet(GameTestHelper helper) {
+        TestWorldgen.run(helper, () -> {
+            ServerLevel level = helper.getLevel();
+            SwTemplate.Builder b = SwTemplate.builder(new Vec3i(1, 1, 2));
+            b.set(0, 0, 0, Blocks.OBSERVER.defaultBlockState().setValue(BlockStateProperties.FACING, Direction.SOUTH));
+            b.set(0, 0, 1, Blocks.SLIME_BLOCK.defaultBlockState());
+            SwTemplate t = b.build().withHash("obsquiet");
+            int i = 0;
+            for (Rotation rot : Rotation.values()) {
+                for (boolean first : new boolean[]{true, false}) {
+                    BlockPos origin = helper.absolutePos(new BlockPos(2 + (i % 8) * 5, 2, 2 + (i / 8) * 5));
+                    i++;
+                    PieceData pd = piece(t, origin, rot, Mirror.NONE, 5L, BARE, EXACT,
+                            StructureEntry.LootRules.DEFAULT);
+                    BoundingBox[] parts = split(pd.box(), first);
+                    BoundingBox done = parts[0];
+                    Placer.PlacedThere firstOnly = (x, z) -> done.isInside(x, done.minY(), z);
+                    Placer.place(t, pd, level, parts[0], Placer.FLAGS_LIVE, null, null, firstOnly);
+                    Placer.place(t, pd, level, parts[1], Placer.FLAGS_LIVE, null, null, firstOnly);
+                    BlockPos obs = vanilla(BlockPos.ZERO, t.size(), rot, Mirror.NONE, origin);
+                    check(level.getBlockState(obs).is(Blocks.OBSERVER), rot + " 侦测器没放下：" + level.getBlockState(obs));
+                    check(!level.getBlockTicks().hasScheduledTick(obs, Blocks.OBSERVER),
+                            rot + (first ? " 先放侦测器" : " 后放侦测器") + "，两边都完好时不该被叫醒");
+                }
+            }
         });
     }
 }

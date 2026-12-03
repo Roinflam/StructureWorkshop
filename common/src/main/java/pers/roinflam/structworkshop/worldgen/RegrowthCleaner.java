@@ -226,7 +226,7 @@ public final class RegrowthCleaner {
     }
 
     /** 照放置时的写法放回模板方块（方块实体先放屏障请走旧的，再 load 模板里的数据）。 */
-    private static void restore(WorldGenLevel level, BlockPos at, BlockState cur, BlockState st,
+    static void restore(WorldGenLevel level, BlockPos at, BlockState cur, BlockState st,
                                 @Nullable CompoundTag beTag, PieceData d, Map<BlockPos, StructureEntry.LootOverride> overrides,
                                 BlockPos local, int lin, int flags) {
         if (cur.hasBlockEntity()) {

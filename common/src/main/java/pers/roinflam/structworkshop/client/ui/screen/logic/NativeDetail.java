@@ -183,6 +183,11 @@ public final class NativeDetail {
         return e != null && e.isJsonPrimitive() ? e.getAsFloat() : 1f;
     }
 
+    public boolean takenOver() {
+        JsonElement e = root.get("takenOver");
+        return e != null && e.isJsonPrimitive() && e.getAsBoolean();
+    }
+
     public boolean scaleApplies() {
         JsonElement e = root.get("scaleApplies");
         return e == null || !e.isJsonPrimitive() || e.getAsBoolean();

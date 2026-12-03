@@ -109,6 +109,9 @@ public final class NativeCatalog {
         if (external(b, p, freq)) {
             flags |= NativeSetSummary.FLAG_EXTERNAL;
         }
+        if (takenOver(b.id())) {
+            flags |= NativeSetSummary.FLAG_TAKEN_OVER;
+        }
         return new NativeSetSummary(b.id(), b.kind(), b.placementType(), base[0], base[1], eff[0], eff[1], freq,
                 b.members().size(), flags);
     }
@@ -257,6 +260,11 @@ public final class NativeCatalog {
         Applier a = rt.available() ? rt.applier() : null;
         Integer v = a != null ? a.offsetAtStart(b.id()) : null;
         return v != null ? v : target;
+    }
+
+    private boolean takenOver(ResourceLocation id) {
+        LevelTables t = rt.tables();
+        return t != null && t.takenOver(id);
     }
 
     private static boolean hasSpacing(BaselineData.SetBase b) {
@@ -441,6 +449,9 @@ public final class NativeCatalog {
             members.add(mo);
         }
         o.add("members", members);
+        if (takenOver(id)) {
+            o.addProperty("takenOver", true);
+        }
         boolean applies = scaleApplies(b, r, data().global());
         o.addProperty("scale", applies ? EffectiveValues.scaleFor(b, r, data().global()) : 1f);
         o.addProperty("scaleApplies", applies);

@@ -50,6 +50,9 @@ final class NativeSpreadTab {
             return;
         }
         header(p, set, d);
+        if (d.takenOver()) {
+            p.add(new SwLabel(Names.t("native.spread.taken_over")).tone(SwLabel.Tone.WARNING));
+        }
         NativeSpreadRows r = new NativeSpreadRows(rows);
         PlacementKind kind = d.placement();
         List<NativeGroups.Group> groups = new ArrayList<>();

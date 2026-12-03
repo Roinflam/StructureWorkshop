@@ -42,6 +42,7 @@ import pers.roinflam.structworkshop.data.WorkshopStage;
 import pers.roinflam.structworkshop.library.RegionCapturer;
 import pers.roinflam.structworkshop.platform.Platform;
 import pers.roinflam.structworkshop.template.EntityCoords;
+import pers.roinflam.structworkshop.template.EntityTimes;
 import pers.roinflam.structworkshop.template.SwTemplate;
 import pers.roinflam.structworkshop.worldgen.Placer;
 import pers.roinflam.structworkshop.worldgen.Transforms;
@@ -480,6 +481,59 @@ public final class LibraryEntityCoordTests {
                 LbKit.cleanup(env);
             }
         });
+    }
+
+    /** 村民睡觉、补货这类时间按抓取时刻记成差值：放进游戏时间更小的世界，不会被当成刚睡过。 */
+    @GameTest(template = XL, timeoutTicks = 200)
+    public static void villagerTimesFollowWorldClock(GameTestHelper helper) {
+        BlockPos rel = new BlockPos(20, 2, 14);
+        waitEntities(helper, rel, () -> LbKit.run(helper, () -> {
+            ServerLevel level = helper.getLevel();
+            long captured = level.getGameTime() + 1_000_000L;
+            CompoundTag villager = mob("minecraft:villager");
+            CompoundTag slept = new CompoundTag();
+            slept.putLong("value", captured - 30_000L);
+            CompoundTag memories = new CompoundTag();
+            memories.put("minecraft:last_slept", slept);
+            CompoundTag brain = new CompoundTag();
+            brain.put("memories", memories);
+            villager.put("Brain", brain);
+            villager.putLong("LastRestock", captured - 5_000L);
+            CompoundTag cart = riding(mob("minecraft:minecart"), villager);
+
+            CompoundTag legacy = cart.copy();
+            check(EntityTimes.toWorld(legacy, 123L) == 0 && legacy.equals(cart), "没有标记的旧模板不该改");
+            check(EntityTimes.toRelative(cart, captured) == 2, "乘客的两处时间应改成相对值");
+            CompoundTag rider = cart.getList("Passengers", Tag.TAG_COMPOUND).getCompound(0);
+            check(rider.getCompound("Brain").getCompound("memories").getCompound("minecraft:last_slept")
+                    .getLong("value") == -30_000L, "上次睡觉应记成抓取前 30000 刻");
+
+            SwTemplate.Builder b = SwTemplate.builder(new Vec3i(3, 2, 1));
+            for (int x = 0; x < 3; x++) {
+                b.set(x, 0, 0, Blocks.STONE.defaultBlockState());
+            }
+            b.entity(new SwTemplate.EntityInfo(new Vec3(1.5, 1, 0.5), new BlockPos(1, 1, 0), cart));
+            SwTemplate t = b.build().withHash("vtime000");
+            PieceData pd = pieceAt(t, helper.absolutePos(rel), EntityMode.KEEP);
+            List<Entity> placed = new ArrayList<>();
+            try {
+                Placer.place(t, pd, level, pd.box(), Placer.FLAGS_LIVE, placed::add);
+                long now = level.getGameTime();
+                net.minecraft.world.entity.npc.Villager v = placed.stream()
+                        .filter(e -> e instanceof net.minecraft.world.entity.npc.Villager)
+                        .map(e -> (net.minecraft.world.entity.npc.Villager) e).findFirst().orElse(null);
+                check(v != null && v.isPassenger(), "村民应该坐在矿车里放出来");
+                long last = v.getBrain().getMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.LAST_SLEPT)
+                        .orElse(Long.MIN_VALUE);
+                check(last == now - 30_000L, "上次睡觉应为放置时刻前 30000 刻，实际差 " + (now - last));
+                CompoundTag out = new CompoundTag();
+                v.saveWithoutId(out);
+                check(out.getLong("LastRestock") == now - 5_000L, "上次补货应为放置时刻前 5000 刻");
+                check(!out.contains(EntityTimes.MARK), "放下后不该留着标记");
+            } finally {
+                placed.forEach(Entity::discard);
+            }
+        }));
     }
 
     private static CompoundTag mob(String id) {

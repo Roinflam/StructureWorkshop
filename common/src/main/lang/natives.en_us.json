@@ -119,6 +119,7 @@
   "structworkshop.native.spread.own_hint": "This placement stores its spacing in its own data; changes to spacing, separation and spread type take effect after a server restart.",
   "structworkshop.native.spread.other_hint": "The placement type %s is defined by a mod. Changes to the source below take effect after a server restart.",
   "structworkshop.native.spread.exclusion": "Must be at least %2$s chunks from the structure set %1$s (a vanilla exclusion zone; can't be changed)",
+  "structworkshop.native.spread.taken_over": "The placement and weights of this structure set are managed by another mod and cannot be changed here",
   "structworkshop.native.spread.legacy_every": "In practice: 1 in every %s candidate positions",
   "structworkshop.native.spread.actual": "Actual after ×%1$s: %2$s",
   "structworkshop.native.spread.json_error": "Invalid JSON: %s",

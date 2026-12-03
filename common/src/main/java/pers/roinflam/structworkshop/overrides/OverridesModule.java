@@ -162,6 +162,7 @@ public final class OverridesModule {
         applier.setTables(tables);
         applier.setReconcile(SwConfig.NATIVES_RECONCILE.get());
         rt.store.setRestartPolicy(applier::restart);
+        rt.store.setLockedSets(tables::takenOver);
         rt.tables = tables;
         try {
             applier.applyAtStart(rt.store.snapshot());
@@ -209,29 +210,7 @@ public final class OverridesModule {
         } catch (RuntimeException ex) {
             LOGGER.error("structworkshop: cannot adjust structure tables of {}", level.dimension().location(), ex);
         }
-        if (rt.tables.unkeyedDetected()) {
-            LOGGER.error("structworkshop: the overworld structure sets have no registry keys (a hybrid server "
-                    + "replaced them), native structure overrides are disabled");
-            downgrade(rt, VanillaAccess.Check.REASON_UNKEYED_HOLDERS);
-            NativeNet.pushChanges(rt);
-            return;
-        }
         rt.applier.scheduleReconcile();
-    }
-
-    // 开服时已经写进去的改动退回基线，之后不再套用
-    private static void downgrade(Runtime rt, byte reason) {
-        Applier a = rt.applier;
-        rt.available = false;
-        rt.reason = reason;
-        rt.store.setAvailable(false);
-        if (a != null) {
-            try {
-                a.applyRuntime(OverridesSnapshot.EMPTY);
-            } catch (RuntimeException ex) {
-                LOGGER.error("structworkshop: cannot revert native structure overrides", ex);
-            }
-        }
     }
 
     private static void onTagsUpdated() {

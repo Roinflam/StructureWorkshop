@@ -924,7 +924,7 @@ public final class TestUndo {
     }
 
     /**
-     * 分片放置：第一片把另一个区块里的半个大箱子改成单箱，两片之间有人从里面拿走 4 个，第二片再把它换成模板的石头。
+     * 分片放置：大箱子两半分在两个区块、都在结构里，两片之间有人从另一半里拿走 4 个，第二片再把它换成模板的石头。
      * 这只箱子按模组容器的写法把连接状态存进 NBT。撤销两次后钻石、箱子都不多不少。
      */
     @GameTest(template = XL, timeoutTicks = 200)
@@ -948,9 +948,10 @@ public final class TestUndo {
                 PlaceJob job = PlaceJob.place(level, owner, t, pd, PlaceJob.Region.of(pd, level), store, List.of());
                 PlaceJob.runSlices(job, 1);
                 check(!job.future().isDone(), "应该还没放完");
+                // 另一半在结构里、之后会被模板盖掉，第一片不按它现在的样子更新形状
                 check(level.getBlockState(b).is(Blocks.CHEST)
-                        && level.getBlockState(b).getValue(ChestBlock.TYPE) == ChestType.SINGLE,
-                        "第一片应该把另一半改成单箱：" + level.getBlockState(b));
+                        && level.getBlockState(b).getValue(ChestBlock.TYPE) == ChestType.RIGHT,
+                        "第一片不该动结构里另一区块的那半箱子：" + level.getBlockState(b));
                 level.getBlockEntity(b).loadWithComponents(items("minecraft:diamond", 6), level.registryAccess());
                 int taken = 4;
                 PlaceOutcome out = PlaceJob.runNow(job);

@@ -2,6 +2,7 @@
   "structworkshop.valid.native.not_applicable": "%s 对这种摆放方式不起作用",
   "structworkshop.valid.native.not_member": "%s 不在结构集 %s 里",
   "structworkshop.valid.native.type_changed": "摆放参数的 type 不能改，必须是 %s",
+  "structworkshop.valid.native.taken_over": "结构集 %s 的摆放参数由其他模组接管，在此修改不会生效",
   "structworkshop.valid.native.no_entry": "结构库里没有「%s」",
   "structworkshop.valid.native.substitute_full": "同一种生成时机最多整座顶替 %s 个结构",
   "structworkshop.valid.native.bad_json": "改动内容不是有效的 JSON 对象",

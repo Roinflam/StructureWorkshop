@@ -56,6 +56,7 @@ import pers.roinflam.structworkshop.data.CaptureAir;
 import pers.roinflam.structworkshop.core.SwIds;
 import pers.roinflam.structworkshop.data.EntityFilter;
 import pers.roinflam.structworkshop.template.EntityCoords;
+import pers.roinflam.structworkshop.template.EntityTimes;
 import pers.roinflam.structworkshop.template.SwTemplate;
 import pers.roinflam.structworkshop.template.TemplateMeta;
 import pers.roinflam.structworkshop.platform.Platform;
@@ -489,6 +490,7 @@ public final class RegionCapturer {
                 tag.remove("UUID");
                 // 家、蜂巢、拴绳桩这类绝对坐标改记成相对坐标，放置时跟着结构走
                 EntityCoords.toRelative(tag, j.box, dimId);
+                EntityTimes.toRelative(tag, j.level.getGameTime());
                 list.add(new SwTemplate.EntityInfo(e.position().subtract(origin), e.blockPosition().subtract(min),
                         tag));
             }
@@ -558,13 +560,15 @@ public final class RegionCapturer {
         int n = s.states().size();
         boolean[] air = new boolean[n];
         boolean[] solid = new boolean[n];
+        boolean[] terrain = new boolean[n];
         for (int i = 1; i < n; i++) {
             BlockState st = s.states().get(i);
             air[i] = st.isAir();
             solid[i] = SmartAir.solid(st);
+            terrain[i] = solid[i] && SmartAir.terrain(st);
         }
         SmartAir.apply(s.idx(), s.sx(), s.sy(), s.sz(), air, s.opts().air());
-        int ground = SmartAir.groundLayer(s.idx(), s.sx(), s.sy(), s.sz(), solid);
+        int ground = SmartAir.groundLayer(s.idx(), s.sx(), s.sy(), s.sz(), solid, terrain);
         SwTemplate.Builder b = SwTemplate.builder(new Vec3i(s.sx(), s.sy(), s.sz()));
         int[] idx = s.idx();
         for (int i = 0; i < idx.length; i++) {
