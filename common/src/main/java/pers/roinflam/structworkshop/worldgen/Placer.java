@@ -180,9 +180,17 @@ public final class Placer {
         boolean test(int x, int z);
     }
 
-    /** 自然生成：区块跑完 FEATURES 才会到这个状态，结构在那边那一趟早放过了。 */
+    /**
+     * 自然生成：区块跑完 FEATURES 才会到这个状态，结构在那边那一趟早放过了。
+     * 生成区域按 FEATURES 取邻块会直接抛异常（不返回 null），整块区块就放不完；按 EMPTY 取一定拿得到，再看它实际到了哪一步。
+     */
     public static PlacedThere decorated(WorldGenLevel level) {
-        return (x, z) -> level.getChunk(x >> 4, z >> 4, ChunkStatus.FEATURES, false) != null;
+        return (x, z) -> {
+            int cx = x >> 4;
+            int cz = z >> 4;
+            return level.hasChunk(cx, cz)
+                    && level.getChunk(cx, cz).getPersistedStatus().isOrAfter(ChunkStatus.FEATURES);
+        };
     }
 
     /**
@@ -330,7 +338,7 @@ public final class Placer {
                         if (beTag != null) {
                             BlockEntity be = level.getBlockEntity(at);
                             if (be != null && dataFits(be, beTag, st, pal[idx])) {
-                                loadBlockEntity(be, beTag.copy(), d.loot(), overrides,
+                                loadBlockEntity(be, beTag.copy(), d, overrides,
                                         new BlockPos(loc[0], ly, loc[1]), Mix.mix(seed, lin, Mix.C_LOOT),
                                         level.registryAccess());
                                 if (live) {
@@ -480,7 +488,12 @@ public final class Placer {
                 }
                 Transforms.forwardVec(info.pos().x, info.pos().z, sx, sz, rot, mir, v);
                 Vec3 at = new Vec3(origin.getX() + v[0], origin.getY() + info.pos().y, origin.getZ() + v[1]);
-                Entity e = spawnEntity(level, info.nbt(), at, rot, mir, emode == EntityMode.REFRESH,
+                CompoundTag src = info.nbt();
+                if (CreateCompat.isControlledContraption(src)) {
+                    src = src.copy();
+                    at = CreateCompat.reanchorContraption(src, info.blockPos(), info.pos(), toWorld);
+                }
+                Entity e = spawnEntity(level, src, at, rot, mir, emode == EntityMode.REFRESH,
                         d.entities().persistent(), toWorld, dim);
                 if (e != null) {
                     entities++;
@@ -557,7 +570,10 @@ public final class Placer {
                             if (beTag != null) {
                                 BlockEntity be = level.getBlockEntity(at);
                                 if (be != null) {
-                                    be.loadWithComponents(beTag.copy(), level.registryAccess());
+                                    CompoundTag nbt = beTag.copy();
+                                    CreateCompat.beforeLoad(be, nbt);
+                                    be.loadWithComponents(nbt, level.registryAccess());
+                                    CreateCompat.afterLoad(be, rot, mir);
                                     if (live) {
                                         be.setChanged();
                                     }
@@ -609,7 +625,12 @@ public final class Placer {
                 }
                 Transforms.forwardVec(info.pos().x, info.pos().z, sx, sz, rot, mir, v);
                 Vec3 at = new Vec3(origin.getX() + v[0], origin.getY() + info.pos().y, origin.getZ() + v[1]);
-                Entity e = spawnEntity(level, info.nbt(), at, rot, mir, false, true, toWorld, dim);
+                CompoundTag src = info.nbt();
+                if (CreateCompat.isControlledContraption(src)) {
+                    src = src.copy();
+                    at = CreateCompat.reanchorContraption(src, info.blockPos(), info.pos(), toWorld);
+                }
+                Entity e = spawnEntity(level, src, at, rot, mir, false, true, toWorld, dim);
                 if (e != null) {
                     entities++;
                     if (spawned != null) {
@@ -712,9 +733,17 @@ public final class Placer {
      * 能用战利品表的容器：keep 保留原内容、有表的补一个确定性的种子；table 去掉物品改用战利品表；empty 去掉物品和表。
      * 只有物品的容器（熔炉、书架、模组机器……）：整体设置管不到，只有单设成 empty 时去掉物品，别的都原样。
      */
-    static void loadBlockEntity(BlockEntity be, CompoundTag nbt, StructureEntry.LootRules loot,
+    static void loadBlockEntity(BlockEntity be, CompoundTag nbt, PieceData d,
                                 Map<BlockPos, StructureEntry.LootOverride> overrides, BlockPos local, long lootSeed,
                                 HolderLookup.Provider registries) {
+        CreateCompat.beforeLoad(be, nbt);
+        loadWithLoot(be, nbt, d.loot(), overrides, local, lootSeed, registries);
+        CreateCompat.afterLoad(be, d.rotation(), d.mirror());
+    }
+
+    private static void loadWithLoot(BlockEntity be, CompoundTag nbt, StructureEntry.LootRules loot,
+                                     Map<BlockPos, StructureEntry.LootOverride> overrides, BlockPos local, long lootSeed,
+                                     HolderLookup.Provider registries) {
         StructureEntry.LootOverride o = overrides.get(local);
         LootMode mode = loot.modeFor(o);
         // 按接口判：1.21 的装饰陶罐能带战利品表，但不继承 RandomizableContainerBlockEntity

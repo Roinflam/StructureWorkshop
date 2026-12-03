@@ -44,6 +44,7 @@ import pers.roinflam.structworkshop.platform.Platform;
 import pers.roinflam.structworkshop.template.EntityCoords;
 import pers.roinflam.structworkshop.template.EntityTimes;
 import pers.roinflam.structworkshop.template.SwTemplate;
+import pers.roinflam.structworkshop.worldgen.CreateCompat;
 import pers.roinflam.structworkshop.worldgen.Placer;
 import pers.roinflam.structworkshop.worldgen.Transforms;
 
@@ -679,6 +680,51 @@ public final class LibraryEntityCoordTests {
             net.minecraft.world.phys.AABB box = new net.minecraft.world.phys.AABB(helper.absolutePos(rel)).inflate(3);
             check(helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, box).isEmpty(),
                     "清空战利品箱后换掉方块掉出了东西");
+        });
+    }
+
+    /**
+     * 机械动力的装置实体（轴承上的木板之类）在格子角上，按格子换算：所在格、ControllerRelative 指的控制方块、
+     * Contraption.Anchor 三者都和原版方块变换落在同一格。没有 ControllerRelative 的实体不认。
+     */
+    @GameTest(template = XL)
+    public static void createContraptionFollowsRotation(GameTestHelper helper) {
+        LbKit.run(helper, () -> {
+            Vec3i size = new Vec3i(9, 5, 7);
+            BlockPos origin = new BlockPos(1000, 70, -300);
+            BlockPos cell = new BlockPos(6, 2, 1);
+            BlockPos oldWorld = new BlockPos(30, -59, 12);
+            check(!CreateCompat.isControlledContraption(new CompoundTag()), "普通实体被当成了装置实体");
+            for (BlockPos rel : List.of(new BlockPos(0, -1, 0), new BlockPos(1, 0, 0), new BlockPos(0, 0, -2))) {
+                for (Rotation rot : Rotation.values()) {
+                    for (Mirror mir : Mirror.values()) {
+                        CompoundTag nbt = new CompoundTag();
+                        nbt.putString("id", "create:stationary_contraption");
+                        ListTag pos = new ListTag();
+                        pos.add(DoubleTag.valueOf(oldWorld.getX()));
+                        pos.add(DoubleTag.valueOf(oldWorld.getY()));
+                        pos.add(DoubleTag.valueOf(oldWorld.getZ()));
+                        nbt.put("Pos", pos);
+                        nbt.put("ControllerRelative", NbtUtils.writeBlockPos(rel));
+                        CompoundTag contraption = new CompoundTag();
+                        contraption.put("Anchor", NbtUtils.writeBlockPos(oldWorld.above()));
+                        nbt.put("Contraption", contraption);
+                        check(CreateCompat.isControlledContraption(nbt), "没认出装置实体");
+                        Vec3 at = CreateCompat.reanchorContraption(nbt, cell, Vec3.atLowerCornerOf(cell),
+                                mapper(size, rot, mir, origin));
+                        BlockPos want = vanilla(cell, size, rot, mir, origin);
+                        BlockPos wantCtrl = vanilla(cell.offset(rel), size, rot, mir, origin);
+                        BlockPos wantAnchor = vanilla(cell.above(), size, rot, mir, origin);
+                        String tag = rel + " " + rot + " " + mir;
+                        check(BlockPos.containing(at).equals(want), "装置实体所在格不对 " + tag + "：" + at + " 应在 " + want);
+                        BlockPos gotRel = NbtUtils.readBlockPos(nbt, "ControllerRelative").orElseThrow();
+                        check(BlockPos.containing(at).offset(gotRel).equals(wantCtrl),
+                                "ControllerRelative 没跟着转 " + tag + "：" + gotRel);
+                        BlockPos gotAnchor = NbtUtils.readBlockPos(nbt.getCompound("Contraption"), "Anchor").orElseThrow();
+                        check(gotAnchor.equals(wantAnchor), "Anchor 不对 " + tag + "：" + gotAnchor + " 应为 " + wantAnchor);
+                    }
+                }
+            }
         });
     }
 }

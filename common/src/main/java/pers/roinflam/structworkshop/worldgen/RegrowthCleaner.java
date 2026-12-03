@@ -240,7 +240,7 @@ public final class RegrowthCleaner {
         }
         BlockEntity be = level.getBlockEntity(at);
         if (be != null) {
-            Placer.loadBlockEntity(be, beTag.copy(), d.loot(), overrides, local, Mix.mix(d.seed(), lin, Mix.C_LOOT),
+            Placer.loadBlockEntity(be, beTag.copy(), d, overrides, local, Mix.mix(d.seed(), lin, Mix.C_LOOT),
                     level.registryAccess());
             be.setChanged();
         }
