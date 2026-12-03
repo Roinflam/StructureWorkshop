@@ -20,6 +20,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import javax.annotation.Nullable;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceLocation;
@@ -94,6 +95,7 @@ public final class OverridesStore implements OverridesApi {
     // 基线到了才分新的承载编号：之前分的话，基线里已经没有的结构也会占号，和早先按基线筛过的编号对不上
     private boolean baselineSet;
     private RestartPolicy restartPolicy = this::defaultRestart;
+    private volatile Predicate<ResourceLocation> lockedSets = id -> false;
     private Function<String, StructureEntry> entries = OverridesStore::libraryEntry;
 
     private final List<String> loadWarnings = new ArrayList<>();
@@ -331,6 +333,11 @@ public final class OverridesStore implements OverridesApi {
 
     public void setRestartPolicy(@Nullable RestartPolicy p) {
         restartPolicy = p == null ? this::defaultRestart : p;
+    }
+
+    /** 摆放参数由别的模组接管的集：玩家改这些集的摆放和权重直接拒绝（改了也到不了生成）。 */
+    public void setLockedSets(@Nullable Predicate<ResourceLocation> p) {
+        lockedSets = p == null ? id -> false : p;
     }
 
     /** 测试里不经过结构库找顶替用的条目。 */
@@ -601,6 +608,14 @@ public final class OverridesStore implements OverridesApi {
         if (kind == NativeKind.SET) {
             BaselineData.SetBase b = baseline.sets().get(id);
             if (b == null) {
+                return out;
+            }
+            if (fromPlayer && lockedSets.test(id)) {
+                for (String p : ch.keySet()) {
+                    if (!ch.get(p).isJsonNull()) {
+                        out.add(FieldError.error(p, "valid.native.taken_over", id.toString()));
+                    }
+                }
                 return out;
             }
             for (String p : ch.keySet()) {

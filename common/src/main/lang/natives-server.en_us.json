@@ -2,6 +2,7 @@
   "structworkshop.valid.native.not_applicable": "%s has no effect on this kind of placement",
   "structworkshop.valid.native.not_member": "%s is not in structure set %s",
   "structworkshop.valid.native.type_changed": "The placement type cannot be changed; it must be %s",
+  "structworkshop.valid.native.taken_over": "The placement of structure set %s is managed by another mod; changes made here would have no effect",
   "structworkshop.valid.native.no_entry": "The library has no structure named \"%s\"",
   "structworkshop.valid.native.substitute_full": "At most %s structures per generation stage can be replaced",
   "structworkshop.valid.native.bad_json": "The changes are not a valid JSON object",

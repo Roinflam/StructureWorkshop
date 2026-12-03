@@ -13,6 +13,8 @@ public record NativeSetSummary(ResourceLocation id, PlacementKind placement, Res
     public static final int FLAG_MODIFIED = 1, FLAG_RESTART_PENDING = 2;
     /** 当前值和默认不同，但不是结构工坊改的（别的模组或数据包）。 */
     public static final int FLAG_EXTERNAL = 4;
+    /** 世界里用的是别的模组换进来的集对象，摆放和权重由它管。 */
+    public static final int FLAG_TAKEN_OVER = 8;
 
     public void write(FriendlyByteBuf buf) {
         buf.writeResourceLocation(id);

@@ -14,6 +14,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import javax.annotation.Nullable;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.renderer.v1.model.FabricBakedModel;
 import net.fabricmc.fabric.api.client.render.fluid.v1.FluidRenderHandler;
 import net.fabricmc.fabric.api.client.render.fluid.v1.FluidRenderHandlerRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.CoreShaderRegistrationCallback;
@@ -95,7 +96,7 @@ public final class FabricClientPlatform implements ClientPlatform {
         random.setSeed(seed);
         if (ambientOcclusion) {
             brd.renderBatched(state, pos, level, pose, consumer, true, random);
-        } else if (!model.isVanillaAdapter()) {
+        } else if (!((FabricBakedModel) model).isVanillaAdapter()) {
             // 渲染 API 的模型（连接纹理之类）只有走 tesselateBlock 才会被渲染器接管，tesselateWithoutAO 只出原版那份面；
             // 代价是这类方块的平滑光照跟着全局设置走
             brd.getModelRenderer().tesselateBlock(level, model, state, pos, pose, consumer, true, random, seed,

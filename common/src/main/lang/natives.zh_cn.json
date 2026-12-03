@@ -119,6 +119,7 @@
   "structworkshop.native.spread.own_hint": "这种摆放把间距另存在自身数据中，修改间距、最小间隔和格内分布需重启服务器后生效。",
   "structworkshop.native.spread.other_hint": "摆放类型 %s 由模组自行定义，下面的原文修改后需重启服务器生效。",
   "structworkshop.native.spread.exclusion": "须距离结构集 %1$s 至少 %2$s 个区块（原版设定的排除区，不可修改）",
+  "structworkshop.native.spread.taken_over": "此结构集的摆放参数和权重由其他模组接管，无法在此修改",
   "structworkshop.native.spread.legacy_every": "实际：每 %s 个候选位置出现 1 个",
   "structworkshop.native.spread.actual": "×%1$s 后实际为 %2$s",
   "structworkshop.native.spread.json_error": "JSON 格式有误：%s",

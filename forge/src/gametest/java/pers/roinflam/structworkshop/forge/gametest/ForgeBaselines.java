@@ -64,13 +64,26 @@ final class ForgeBaselines {
                 out.add("[" + key + "] comment=" + esc(root.getLevelComment(p)));
                 spec(root, sub, p, out);
             } else if (e.getValue() instanceof ForgeConfigSpec.ValueSpec v) {
-                ForgeConfigSpec.Range<?> range = v.getRange();
+                Object range = v.getRange();
                 out.add(key + " type=" + (v.getClazz() == null ? "?" : v.getClazz().getSimpleName())
                         + " default=" + esc(String.valueOf(v.getDefault()))
-                        + " range=" + (range == null ? "-" : range.getMin() + "~" + range.getMax())
+                        + " range=" + (range == null ? "-" : rangeText(range))
                         + " restart=" + v.needsWorldRestart()
                         + " comment=" + esc(v.getComment()));
             }
+        }
+    }
+
+    // Range 在早期的 Forge 47 里是 private 类，写成类型就编译不过
+    private static String rangeText(Object range) {
+        try {
+            Method min = range.getClass().getDeclaredMethod("getMin");
+            Method max = range.getClass().getDeclaredMethod("getMax");
+            min.setAccessible(true);
+            max.setAccessible(true);
+            return min.invoke(range) + "~" + max.invoke(range);
+        } catch (ReflectiveOperationException e) {
+            return "?";
         }
     }
 

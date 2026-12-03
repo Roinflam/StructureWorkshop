@@ -35,8 +35,8 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.chunk.ChunkStatus;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
-import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.Vec3;
@@ -52,6 +52,7 @@ import pers.roinflam.structworkshop.data.StructureEntry;
 import pers.roinflam.structworkshop.data.WaterlogMode;
 import pers.roinflam.structworkshop.library.RegionCapturer;
 import pers.roinflam.structworkshop.template.EntityCoords;
+import pers.roinflam.structworkshop.template.EntityTimes;
 import pers.roinflam.structworkshop.template.SwTemplate;
 
 /**
@@ -168,6 +169,28 @@ public final class Placer {
      */
     public static Stats place(SwTemplate t, PieceData d, WorldGenLevel level, BoundingBox area, int flags,
                               @Nullable Consumer<Entity> spawned, @Nullable Recorder rec) {
+        return place(t, d, level, area, flags, spawned, rec, null);
+    }
+
+    /** 这一列所在的区块那一趟是不是已经放过了。 */
+    @FunctionalInterface
+    public interface PlacedThere {
+        boolean test(int x, int z);
+    }
+
+    /** 自然生成：区块跑完 FEATURES 才会到这个状态，结构在那边那一趟早放过了。 */
+    public static PlacedThere decorated(WorldGenLevel level) {
+        return (x, z) -> level.getChunk(x >> 4, z >> 4, ChunkStatus.FEATURES, false) != null;
+    }
+
+    /**
+     * @param placed 不为 null 时，对面区块已经放过、模板那格却成了空气或被树、草占了，就照模板补回去再更新。
+     *               两趟之间邻块的树叶长进后放那半的位置，按「依附的方块不在」把先放那半的床头、墙上火把、活塞头拆成了空气，
+     *               只靠形状更新配不回来。试放、撤销不传：那时各区块是挨着放的，中间没有地物插进来。
+     */
+    public static Stats place(SwTemplate t, PieceData d, WorldGenLevel level, BoundingBox area, int flags,
+                              @Nullable Consumer<Entity> spawned, @Nullable Recorder rec,
+                              @Nullable PlacedThere placed) {
         BoundingBox box = d.box();
         BoundingBox clip = clip(box, area);
         if (clip == null) {
@@ -248,7 +271,12 @@ public final class Placer {
                     pos.set(wx, wy, wz);
                     BlockState cur = level.getBlockState(pos);
                     if (pr.air(idx)) {
-                        if (airMode == PlaceAir.KEEP || cur.isAir()) {
+                        if (cur.isAir()) {
+                            // 没写也算结构的格：不然边上的侦测器对着它跑一次形状更新，生成完就触发一次
+                            shape.fill(wx - clip.minX(), wy - clip.minY(), wz - clip.minZ());
+                            continue;
+                        }
+                        if (airMode == PlaceAir.KEEP) {
                             continue;
                         }
                         if (airMode == PlaceAir.KEEP_FLUIDS && !cur.getFluidState().isEmpty()) {
@@ -380,11 +408,49 @@ public final class Placer {
 
         // ---- 6 边缘形状 ----
         if (written > 0) {
-            if (rec == null) {
-                StructureTemplate.updateShapeAtEdge(level, flags, shape, clip.minX(), clip.minY(), clip.minZ());
-            } else {
-                updateShapeAtEdge(level, flags, shape, clip.minX(), clip.minY(), clip.minZ(), rec);
-            }
+            int[] nl = new int[2];
+            Filled later = (bx, by, bz) -> {
+                if (!box.isInside(bx, by, bz)) {
+                    return null;
+                }
+                Transforms.inverse(bx - origin.getX(), bz - origin.getZ(), sx, sz, rot, mir, nl);
+                int ln = t.linear(nl[0], by - origin.getY(), nl[1]);
+                int ix = t.indexAt(ln);
+                if (pr.skip(ix)) {
+                    return null;
+                }
+                if (pr.air(ix)) {
+                    return airMode != PlaceAir.KEEP ? Blocks.AIR.defaultBlockState() : null;
+                }
+                return pr.resolve(ln, ix, t.blockEntityAt(ln) != null);
+            };
+            Lost lost = placed == null ? null : (b, cur) -> {
+                if (!(cur.isAir() || cur.is(BlockTags.REPLACEABLE) || RegrowthCleaner.isTreeGrowth(cur))
+                        || !placed.test(b.getX(), b.getZ())) {
+                    return false;
+                }
+                int[] lc = new int[2];
+                BlockState[] exp = new BlockState[1];
+                CompoundTag[] be = new CompoundTag[1];
+                int[] ln = new int[1];
+                if (RegrowthCleaner.cellAt(t, d, pr, b.getX(), b.getY(), b.getZ(), lc, exp, be, ln)
+                        != RegrowthCleaner.Cell.BLOCK) {
+                    return false;
+                }
+                if (rec != null) {
+                    rec.before(b);
+                }
+                try {
+                    RegrowthCleaner.restore(level, b, cur, pr.waterlogged(exp[0], cur), be[0], d, overrides,
+                            new BlockPos(lc[0], b.getY() - origin.getY(), lc[1]), ln[0], flags);
+                } finally {
+                    if (rec != null) {
+                        rec.after(b);
+                    }
+                }
+                return level.getBlockState(b).is(exp[0].getBlock());
+            };
+            updateShapeAtEdge(level, flags, shape, clip, later, lost, rec);
         }
 
         // ---- 7 实体 ----
@@ -468,6 +534,7 @@ public final class Placer {
                     BlockState cur = level.getBlockState(pos);
                     CompoundTag beTag = st == voidState ? null : t.blockEntityAt(lin);
                     if (cur == st && beTag == null && !cur.hasBlockEntity()) {
+                        shape.fill(wx - clip.minX(), wy - clip.minY(), wz - clip.minZ());
                         continue;
                     }
                     BlockPos at = pos.immutable();
@@ -503,11 +570,20 @@ public final class Placer {
             }
         }
         if (written > 0) {
-            if (rec == null) {
-                StructureTemplate.updateShapeAtEdge(level, flags, shape, clip.minX(), clip.minY(), clip.minZ());
-            } else {
-                updateShapeAtEdge(level, flags, shape, clip.minX(), clip.minY(), clip.minZ(), rec);
-            }
+            BoundingBox box = d.box();
+            int[] nl = new int[2];
+            Filled later = (bx, by, bz) -> {
+                if (!box.isInside(bx, by, bz)) {
+                    return null;
+                }
+                Transforms.inverse(bx - origin.getX(), bz - origin.getZ(), sx, sz, rot, mir, nl);
+                int ix = t.indexAt(t.linear(nl[0], by - origin.getY(), nl[1]));
+                if (ix == SwTemplate.VOID || t.state(ix).is(Blocks.STRUCTURE_VOID)) {
+                    return voidState;
+                }
+                return t.missing(ix) ? null : pal[ix];
+            };
+            updateShapeAtEdge(level, flags, shape, clip, later, null, rec);
         }
         int entities = 0;
         if (!t.entities().isEmpty()) {
@@ -542,33 +618,82 @@ public final class Placer {
         return new Stats(written, 0, 0, entities);
     }
 
-    /** 照抄 StructureTemplate.updateShapeAtEdge，只是每次改方块前后报给 rec。 */
-    private static void updateShapeAtEdge(WorldGenLevel level, int flags, BitSetDiscreteVoxelShape shape, int x, int y,
-                                          int z, Recorder rec) {
+    /** 世界坐标这一格由别的区块那一趟放下的方块；不归结构管的格返回 null。 */
+    @FunctionalInterface
+    interface Filled {
+        @Nullable
+        BlockState at(int x, int y, int z);
+    }
+
+    /** 区域外那格该有却没了的模板方块：补回去了返回 true。 */
+    @FunctionalInterface
+    interface Lost {
+        boolean restore(BlockPos b, BlockState cur);
+    }
+
+    /**
+     * 照 StructureTemplate.updateShapeAtEdge，多两点：rec 不为 null 时每次改方块前后报给它；
+     * 对面那格在本次区域外、模板那一格还没由别的区块放下时跳过这一面。区域是按区块裁的，裁出来的边不是结构的外沿，
+     * 按邻块现在的样子更新，跨界的床、伸出的活塞头、墙上的火把就会被拆掉。
+     * 对面已经放过（先放的是那个区块）就照常两边都更新：先放那半在两趟之间可能被邻块的地物（树）按「这边还没东西」
+     * 改过，跨界的双箱会变成单箱，要靠后放的这一趟配回去；被拆成空气的交给 lost 补。
+     */
+    static void updateShapeAtEdge(WorldGenLevel level, int flags, BitSetDiscreteVoxelShape shape, BoundingBox clip,
+                                  Filled later, @Nullable Lost lost, @Nullable Recorder rec) {
+        int x = clip.minX();
+        int y = clip.minY();
+        int z = clip.minZ();
         shape.forAllFaces((dir, fx, fy, fz) -> {
             BlockPos a = new BlockPos(x + fx, y + fy, z + fz);
             BlockPos b = a.relative(dir);
             BlockState sa = level.getBlockState(a);
+            if (!clip.isInside(b)) {
+                BlockState want = later.at(b.getX(), b.getY(), b.getZ());
+                if (want != null) {
+                    BlockState cur = level.getBlockState(b);
+                    if (!cur.is(want.getBlock()) && (lost == null || want.isAir() || !lost.restore(b, cur))) {
+                        return;
+                    }
+                    // 两边都和模板一致就不用配；照样更新会叫醒侦测器、让悬空的沙子掉下来
+                    BlockState wantA = later.at(a.getX(), a.getY(), a.getZ());
+                    if (sameState(level.getBlockState(b), want) && (wantA == null ? sa.isAir() : sameState(sa, wantA))) {
+                        return;
+                    }
+                }
+            }
             BlockState sb = level.getBlockState(b);
             BlockState na = sa.updateShape(dir, sb, level, a, b);
             if (sa != na) {
-                rec.beforeShape(a);
-                try {
-                    edgeSet(level, a, sa, na, flags & -2);
-                } finally {
-                    rec.after(a);
-                }
+                shapeSet(level, a, sa, na, flags & -2, rec);
             }
             BlockState nb = sb.updateShape(dir.getOpposite(), na, level, b, a);
             if (sb != nb) {
-                rec.beforeShape(b);
-                try {
-                    edgeSet(level, b, sb, nb, flags & -2);
-                } finally {
-                    rec.after(b);
-                }
+                shapeSet(level, b, sb, nb, flags & -2, rec);
             }
         });
+    }
+
+    // 放的时候会按原地有没有水改含水，比的时候不算这一项
+    private static boolean sameState(BlockState s, BlockState want) {
+        if (s == want) {
+            return true;
+        }
+        return s.hasProperty(BlockStateProperties.WATERLOGGED) && want.hasProperty(BlockStateProperties.WATERLOGGED)
+                && s.setValue(BlockStateProperties.WATERLOGGED, want.getValue(BlockStateProperties.WATERLOGGED)) == want;
+    }
+
+    private static void shapeSet(WorldGenLevel level, BlockPos p, BlockState from, BlockState to, int flags,
+                                 @Nullable Recorder rec) {
+        if (rec == null) {
+            level.setBlock(p, to, flags);
+            return;
+        }
+        rec.beforeShape(p);
+        try {
+            edgeSet(level, p, from, to, flags);
+        } finally {
+            rec.after(p);
+        }
     }
 
     // 形状更新把方块换成了别的（挂墙的容器没了支撑之类）：先清掉方块实体，不然 onRemove 把东西掉一地，撤销又从快照还原一份
@@ -670,6 +795,7 @@ public final class Placer {
                                       String dim) {
         CompoundTag nbt = src.copy();
         EntityCoords.toWorld(nbt, toWorld, dim);
+        EntityTimes.toWorld(nbt, level.getLevel().getGameTime());
         resetRider(nbt, at, 0);
         Entity e;
         try {

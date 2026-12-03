@@ -432,7 +432,7 @@ public final class WorldgenServiceImpl implements WorldgenService {
             return;
         }
         try {
-            Placer.place(t, d, level, chunkBox, Placer.FLAGS_WORLDGEN, null);
+            Placer.place(t, d, level, chunkBox, Placer.FLAGS_WORLDGEN, null, null, Placer.decorated(level));
         } catch (RuntimeException e) {
             // 放置出错只丢这一块，不把整个区块生成带崩
             LOGGER.error("structworkshop: placing {} in chunk {} failed", d.sid(), chunkPos, e);

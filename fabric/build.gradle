@@ -83,6 +83,8 @@ processResources {
                  minecraft_version: rootProject.minecraft_version,
                  fabric_loader_version: rootProject.fabric_loader_version,
                  fabric_api_version: rootProject.fabric_api_version,
+                 fabric_loader_min_version: rootProject.fabric_loader_min_version,
+                 fabric_api_min_version: rootProject.fabric_api_min_version,
                  fcap_version: fcapVersion, cloth_version: clothVersion]
     inputs.properties props
     filteringCharset = 'UTF-8'

@@ -36,6 +36,7 @@ import pers.roinflam.structworkshop.library.RegionCapturer;
 import pers.roinflam.structworkshop.library.SaveService;
 import pers.roinflam.structworkshop.library.SwCommands;
 import pers.roinflam.structworkshop.platform.Platform;
+import pers.roinflam.structworkshop.library.SmartAir;
 import pers.roinflam.structworkshop.template.SwTemplate;
 import pers.roinflam.structworkshop.template.SwTemplateIO;
 
@@ -121,6 +122,32 @@ public final class LibraryCaptureTests {
             } finally {
                 LbKit.cleanup(env);
             }
+        });
+    }
+
+    /** 自动嵌入层数只算以天然地形为主的底层：刷铁塔的平滑石地板、砖砌地基和实心平台不算埋在地里。 */
+    @GameTest(template = XL)
+    public static void groundLayerCountsOnlyTerrain(GameTestHelper helper) {
+        LbKit.run(helper, () -> {
+            SwTemplate.Builder tower = SwTemplate.builder(new net.minecraft.core.Vec3i(5, 6, 5));
+            SwTemplate.Builder house = SwTemplate.builder(new net.minecraft.core.Vec3i(5, 6, 5));
+            for (int x = 0; x < 5; x++) {
+                for (int z = 0; z < 5; z++) {
+                    tower.set(x, 0, z, Blocks.SMOOTH_STONE.defaultBlockState());
+                    house.set(x, 0, z, Blocks.STONE.defaultBlockState());
+                    house.set(x, 1, z, Blocks.DIRT.defaultBlockState());
+                    for (int y = 1; y < 5; y++) {
+                        tower.set(x, y, z, Blocks.STONE_BRICKS.defaultBlockState());
+                    }
+                    // 房子的地板层：圆石地板占了一大半，泥土不到一半，不算地面以下
+                    house.set(x, 2, z, x == 0 || z == 0 ? Blocks.DIRT.defaultBlockState()
+                            : Blocks.COBBLESTONE.defaultBlockState());
+                }
+            }
+            int t = SmartAir.groundLayer(tower.build());
+            check(t == 0, "塔底的平滑石和石砖不该算地面以下，实际 " + t);
+            int h = SmartAir.groundLayer(house.build());
+            check(h == 2, "房子底下的石头、泥土两层算地面以下，地板层不算，实际 " + h);
         });
     }
 

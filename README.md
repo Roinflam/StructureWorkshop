@@ -19,9 +19,9 @@ Releases for every supported version are published on:
 | Minecraft | Loader | Requires |
 | --- | --- | --- |
 | 1.20.1 | Forge 47+ | — |
-| 1.20.1 | Fabric | Fabric API; Mod Menu (optional, for the config screen) |
-| 1.21.1 | NeoForge 21.1.265+ | — |
-| 1.21.1 | Fabric | Fabric API; Mod Menu (optional, for the config screen) |
+| 1.20.1 | Fabric Loader 0.15.0+ | Fabric API 0.83.0+; Mod Menu (optional, for the config screen) |
+| 1.21.1 | NeoForge 21.1.1+ | — |
+| 1.21.1 | Fabric Loader 0.16.1+ | Fabric API 0.107.0+; Mod Menu (optional, for the config screen) |
 
 ## Branches
 
@@ -55,8 +55,8 @@ Use `--no-build-cache` when building release jars.
 
 | Task | Output |
 | --- | --- |
-| `:forge:build` | `forge/build/libs/StructureWorkshop-1.0.2.jar` |
-| `:fabric:build` | `fabric/build/libs/StructureWorkshop-fabric-1.20.1-1.0.2.jar` |
+| `:forge:build` | `forge/build/libs/StructureWorkshop-1.0.3.jar` |
+| `:fabric:build` | `fabric/build/libs/StructureWorkshop-fabric-1.20.1-1.0.3.jar` |
 
 ## Tests
 

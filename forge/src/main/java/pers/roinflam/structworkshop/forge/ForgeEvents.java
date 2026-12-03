@@ -1,5 +1,6 @@
 package pers.roinflam.structworkshop.forge;
 
+import java.lang.reflect.Method;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -42,6 +43,8 @@ import pers.roinflam.structworkshop.terrainfit.TerrainFitFeature;
  * 同一事件的各项按列表先后登记（同一优先级内先登记先调），整个模组在总线上的监听和改成入口之前一一对应。
  */
 final class ForgeEvents {
+    private static final Method CLICK_ACTION = clickAction();
+
     private ForgeEvents() {
     }
 
@@ -104,8 +107,7 @@ final class ForgeEvents {
         bus.addListener(EventPriority.NORMAL, false, PermissionGatherEvent.Nodes.class,
                 ForgePermissions::onGatherNodes);
         bus.addListener(EventPriority.NORMAL, false, PlayerInteractEvent.LeftClickBlock.class, e -> {
-            boolean start = e.getAction() == PlayerInteractEvent.LeftClickBlock.Action.START;
-            if (SwEntry.leftClickBlock(e.getEntity(), e.getHand(), e.getPos(), start)) {
+            if (SwEntry.leftClickBlock(e.getEntity(), e.getHand(), e.getPos(), isClickStart(e))) {
                 e.setCanceled(true);
             }
         });
@@ -143,6 +145,26 @@ final class ForgeEvents {
         e.register(Registries.FEATURE, TerrainFitFeature.ID, TerrainFitFeature::new);
         e.register(ForgeRegistries.Keys.BIOME_MODIFIER_SERIALIZERS, TerrainFitFeature.ID,
                 () -> TerrainFitBiomeModifier.CODEC);
+    }
+
+    // getAction() 从 Forge 47.1.32 才有，走反射好让更早的 47 也能装；那些版本服务端只在开始挖时发这个事件，当开始算
+    private static boolean isClickStart(PlayerInteractEvent.LeftClickBlock e) {
+        if (CLICK_ACTION == null) {
+            return true;
+        }
+        try {
+            return ((Enum<?>) CLICK_ACTION.invoke(e)).name().equals("START");
+        } catch (ReflectiveOperationException ex) {
+            return true;
+        }
+    }
+
+    private static Method clickAction() {
+        try {
+            return PlayerInteractEvent.LeftClickBlock.class.getMethod("getAction");
+        } catch (NoSuchMethodException ex) {
+            return null;
+        }
     }
 
     private static ServerLevel serverLevel(LevelEvent e) {

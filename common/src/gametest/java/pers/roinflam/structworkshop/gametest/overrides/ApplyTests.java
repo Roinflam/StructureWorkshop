@@ -359,6 +359,60 @@ public final class ApplyTests {
         });
     }
 
+    @GameTest(template = EMPTY)
+    public static void unkeyedHoldersKeepEditing(GameTestHelper helper) {
+        run(helper, env -> {
+            VanillaAccess va = VanillaAccess.get();
+            VanillaAccess.Check c = va.selfCheck();
+            LevelTables tables = new LevelTables(va, c, env.access().registryOrThrow(Registries.STRUCTURE_SET));
+            env.store().setLockedSets(tables::takenOver);
+            ChunkGeneratorStructureState st = overworldState(env.access());
+            ResourceLocation igloos = new ResourceLocation("minecraft", "igloos");
+            // 村庄集照 Create: Structures Arise 的做法换成新摆放的 Holder.direct；冰屋集照混合端换成同摆放的拷贝
+            List<Holder<StructureSet>> list = new ArrayList<>();
+            int villageCount = 0;
+            for (Holder<StructureSet> h : st.possibleStructureSets()) {
+                if (h.is(ResourceKey.create(Registries.STRUCTURE_SET, VILLAGES))) {
+                    list.add(Holder.direct(new StructureSet(h.value().structures(),
+                            new RandomSpreadStructurePlacement(50, 20, RandomSpreadType.LINEAR, 10387312))));
+                    villageCount++;
+                } else if (h.is(ResourceKey.create(Registries.STRUCTURE_SET, igloos))) {
+                    list.add(Holder.direct(new StructureSet(h.value().structures(), h.value().placement())));
+                } else {
+                    list.add(h);
+                }
+            }
+            check(villageCount == 1, "主世界列表里应有村庄集");
+            va.replacePossibleSets(st, list);
+            check(tables.trackForTest(Level.OVERWORLD.location(), st, overworldBiomes(env.access())), "应能登记世界");
+            check(tables.takenOver(VILLAGES), "换了摆放的村庄集应认成被接管");
+            check(!tables.takenOver(igloos), "摆放没换的冰屋集不算接管");
+            check(tables.inAnyBase(VILLAGES), "认出来的村庄集应算在列表里");
+
+            tables.rebuildForTest(st, env.store().snapshot(), true);
+            int villages = 0;
+            boolean iglooKeyed = false;
+            for (Holder<StructureSet> h : st.possibleStructureSets()) {
+                for (StructureSet.StructureSelectionEntry e : h.value().structures()) {
+                    if (e.structure().is(ResourceKey.create(Registries.STRUCTURE, PLAINS))) {
+                        villages++;
+                    }
+                }
+                iglooKeyed |= h.is(ResourceKey.create(Registries.STRUCTURE_SET, igloos));
+            }
+            check(villages == 1, "补表时不该再加一份注册表里的村庄集：" + villages);
+            check(iglooKeyed, "同摆放同成员的拷贝应换回注册表的 Holder");
+
+            EditResult locked = env.store().submit(null, NativeKind.SET, VILLAGES, 0, true, ch("spacing", 40));
+            check(locked.status() == NativeEditStatus.INVALID, "被接管的集改间距应拒绝：" + locked.status());
+            EditResult ok = env.store().submit(null, NativeKind.SET, PYRAMIDS, 0, true, ch("spacing", 40));
+            check(ok.status() == NativeEditStatus.OK, "别的集照常能改：" + ok.status() + " " + ok.errors());
+            EditResult biome = env.store().submit(null, NativeKind.STRUCTURE, PLAINS, 0, true,
+                    ch("enabled", false));
+            check(biome.status() == NativeEditStatus.OK, "被接管的集里的结构照常能改：" + biome.status());
+        });
+    }
+
     private static Holder<StructureSet> find(ChunkGeneratorStructureState st, ResourceLocation setId) {
         for (Holder<StructureSet> h : st.possibleStructureSets()) {
             if (h.unwrapKey().map(k -> k.location().equals(setId)).orElse(false)) {

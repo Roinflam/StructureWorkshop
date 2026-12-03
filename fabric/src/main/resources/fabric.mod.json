@@ -24,8 +24,8 @@
     "structworkshop.fabric.mixins.json"
   ],
   "depends": {
-    "fabricloader": ">=${fabric_loader_version}",
-    "fabric-api": "*",
+    "fabricloader": ">=${fabric_loader_min_version}",
+    "fabric-api": ">=${fabric_api_min_version}",
     "forgeconfigapiport": ">=${fcap_version}",
     "cloth-config": ">=${cloth_version}",
     "minecraft": "~${minecraft_version}",

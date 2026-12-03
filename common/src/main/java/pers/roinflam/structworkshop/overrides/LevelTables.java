@@ -3,12 +3,16 @@ package pers.roinflam.structworkshop.overrides;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import javax.annotation.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
@@ -16,7 +20,6 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
@@ -35,6 +38,7 @@ import pers.roinflam.structworkshop.overrides.access.VanillaAccess;
  * 再按这个世界的维度排除算出实际放进去的列表；部分排除的集换成不进注册表的 Holder。定位表照原版同样的条件从列表推出来。
  */
 public final class LevelTables {
+    private static final Logger LOGGER = LoggerFactory.getLogger("structworkshop");
     private final VanillaAccess va;
     private final VanillaAccess.Check check;
     private final Registry<StructureSet> setReg;
@@ -44,6 +48,8 @@ public final class LevelTables {
         final ChunkGeneratorStructureState state;
         final BiomeSource biomes;
         final List<Holder<StructureSet>> base;
+        // 没有键的 Holder 认出来的集 ID；认不出的不在表里
+        final Map<Holder<StructureSet>, ResourceLocation> ids = new IdentityHashMap<>();
         // 上一次放进去的排除表；变了才重建
         Map<ResourceLocation, Set<ResourceLocation>> excluded = Map.of();
         boolean touched;
@@ -60,7 +66,7 @@ public final class LevelTables {
     private final Map<ChunkGeneratorStructureState, LevelState> levels = new LinkedHashMap<>();
     private final Map<ChunkGeneratorStructureState, ServerLevel> serverLevels = new HashMap<>();
     private @Nullable MinecraftServer server;
-    private boolean unkeyed;
+    private final Set<ResourceLocation> takenOver = new LinkedHashSet<>();
 
     public LevelTables(VanillaAccess va, VanillaAccess.Check check, Registry<StructureSet> setReg) {
         this.va = va;
@@ -72,9 +78,16 @@ public final class LevelTables {
         return check.dimensionExclude();
     }
 
-    /** 主世界列表里出现了没有键的 Holder（带 injectSpigot 的混合端），整项功能要降成不可用。 */
-    public boolean unkeyedDetected() {
-        return unkeyed;
+    /**
+     * 摆放参数由别的模组接管的集：世界列表里放的是没有键的新集对象，摆放对象也换了（Create: Structures Arise、
+     * 带 injectSpigot 的混合端），注册表里那个集的摆放和权重改了也到不了生成。
+     */
+    public boolean takenOver(ResourceLocation setId) {
+        return takenOver.contains(setId);
+    }
+
+    public Set<ResourceLocation> takenOverSets() {
+        return Set.copyOf(takenOver);
     }
 
     public void setServer(@Nullable MinecraftServer s) {
@@ -91,10 +104,6 @@ public final class LevelTables {
         LevelState ls = track(level.dimension().location(), st,
                 level.getChunkSource().getGenerator().getBiomeSource());
         if (ls == null) {
-            return false;
-        }
-        if (level.dimension() == Level.OVERWORLD && ls.base.stream().anyMatch(h -> h.unwrapKey().isEmpty())) {
-            unkeyed = true;
             return false;
         }
         if (!usable()) {
@@ -128,9 +137,99 @@ public final class LevelTables {
             }
             st.ensureStructuresGenerated();
             ls = new LevelState(dim, st, biomes, va.possibleSets(st));
+            identify(ls);
             levels.put(st, ls);
         }
         return ls;
+    }
+
+    /**
+     * 别的模组换进来的没键 Holder 先认键：摆放对象和注册表里某个集是同一个，就是那个集；
+     * 摆放换了就按成员结构认，认出来的记成接管。集对象换了但摆放、成员都没动的换回注册表的 Holder，改权重才到得了生成。
+     */
+    private void identify(LevelState ls) {
+        List<String> taken = new ArrayList<>();
+        List<String> unknown = new ArrayList<>();
+        Map<StructurePlacement, Holder.Reference<StructureSet>> byPlacement = null;
+        for (int i = 0; i < ls.base.size(); i++) {
+            Holder<StructureSet> h = ls.base.get(i);
+            if (h.unwrapKey().isPresent()) {
+                continue;
+            }
+            if (byPlacement == null) {
+                byPlacement = new IdentityHashMap<>();
+                for (Holder.Reference<StructureSet> r : setReg.holders().toList()) {
+                    byPlacement.putIfAbsent(r.value().placement(), r);
+                }
+            }
+            StructureSet v = h.value();
+            Holder.Reference<StructureSet> same = byPlacement.get(v.placement());
+            if (same != null) {
+                if (sameMembers(v, same.value()) && ls.base.stream().noneMatch(x -> x == same)) {
+                    ls.base.set(i, same);
+                } else {
+                    ls.ids.put(h, same.key().location());
+                }
+                continue;
+            }
+            Holder.Reference<StructureSet> ref = byMembers(v);
+            if (ref == null) {
+                unknown.add(v.structures().size() + " structure(s), " + v.placement().getClass().getSimpleName());
+                continue;
+            }
+            ResourceLocation id = ref.key().location();
+            ls.ids.put(h, id);
+            takenOver.add(id);
+            taken.add(id.toString());
+        }
+        if (!taken.isEmpty()) {
+            LOGGER.warn("structworkshop: another mod replaced these structure sets in {} with its own copies, their "
+                    + "placement and weights cannot be edited here: {}", ls.dim, String.join(", ", taken));
+        }
+        if (!unknown.isEmpty()) {
+            LOGGER.warn("structworkshop: {} structure set(s) in {} have no registry name and match no registered set, "
+                    + "left as they are: {}", unknown.size(), ls.dim, String.join("; ", unknown));
+        }
+    }
+
+    private @Nullable Holder.Reference<StructureSet> byMembers(StructureSet v) {
+        if (v.structures().isEmpty()) {
+            return null;
+        }
+        for (Holder.Reference<StructureSet> r : setReg.holders().toList()) {
+            if (sameStructures(v, r.value())) {
+                return r;
+            }
+        }
+        return null;
+    }
+
+    private static boolean sameStructures(StructureSet a, StructureSet b) {
+        Set<Structure> sa = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
+        Set<Structure> sb = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
+        a.structures().forEach(e -> sa.add(e.structure().value()));
+        b.structures().forEach(e -> sb.add(e.structure().value()));
+        return sa.equals(sb);
+    }
+
+    private static boolean sameMembers(StructureSet a, StructureSet b) {
+        List<StructureSet.StructureSelectionEntry> la = a.structures();
+        List<StructureSet.StructureSelectionEntry> lb = b.structures();
+        if (la.size() != lb.size()) {
+            return false;
+        }
+        for (int i = 0; i < la.size(); i++) {
+            if (la.get(i).structure().value() != lb.get(i).structure().value()
+                    || la.get(i).weight() != lb.get(i).weight()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static @Nullable ResourceLocation idOf(LevelState ls, Holder<StructureSet> h) {
+        Optional<ResourceKey<StructureSet>> k = h.unwrapKey();
+        return k.isPresent() ? k.get().location() : ls.ids.get(h);
     }
 
     /** 运行中改了群系、换了结构集对象：每个世界补表、重建排除用的 Holder、清定位缓存。 */
@@ -178,7 +277,7 @@ public final class LevelTables {
     public boolean inAnyBase(ResourceLocation setId) {
         for (LevelState ls : levels.values()) {
             for (Holder<StructureSet> h : ls.base) {
-                if (h.unwrapKey().map(k -> k.location().equals(setId)).orElse(false)) {
+                if (setId.equals(idOf(ls, h))) {
                     return true;
                 }
             }
@@ -198,7 +297,12 @@ public final class LevelTables {
         Set<Holder<Biome>> possible = ls.biomes.possibleBiomes();
         if (widen) {
             Set<ResourceLocation> have = new HashSet<>();
-            ls.base.forEach(h -> h.unwrapKey().ifPresent(k -> have.add(k.location())));
+            for (Holder<StructureSet> h : ls.base) {
+                ResourceLocation id = idOf(ls, h);
+                if (id != null) {
+                    have.add(id);
+                }
+            }
             for (Holder.Reference<StructureSet> h : setReg.holders().toList()) {
                 ResourceLocation id = h.key().location();
                 if (have.contains(id) || h.value().placement() instanceof ConcentricRingsStructurePlacement) {
@@ -313,6 +417,6 @@ public final class LevelTables {
     public void clear() {
         levels.clear();
         serverLevels.clear();
-        unkeyed = false;
+        takenOver.clear();
     }
 }
