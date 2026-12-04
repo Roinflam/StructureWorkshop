@@ -830,6 +830,7 @@ public final class Placer {
                                       boolean refresh, boolean persistent, EntityCoords.Mapper toWorld,
                                       String dim) {
         CompoundTag nbt = src.copy();
+        CreateCompat.turnContraptions(nbt, rot, mir, level.registryAccess());
         EntityCoords.toWorld(nbt, toWorld, dim);
         EntityTimes.toWorld(nbt, level.getLevel().getGameTime());
         resetRider(nbt, at, 0);
