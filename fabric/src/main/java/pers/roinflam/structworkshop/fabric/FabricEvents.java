@@ -7,6 +7,7 @@ import net.fabricmc.fabric.api.biome.v1.BiomeSelectors;
 import net.fabricmc.fabric.api.biome.v1.ModificationPhase;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.entity.event.v1.ServerEntityWorldChangeEvents;
+import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.lifecycle.v1.CommonLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -16,6 +17,8 @@ import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.networking.v1.S2CPlayChannelEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
@@ -84,6 +87,15 @@ final class FabricEvents {
         CommonLifecycleEvents.TAGS_LOADED.register((registries, client) -> {
             if (!client) {
                 SwEntry.tagsLoaded(registries);
+            }
+        });
+        // Structurify 在这个事件里按结构当时的群系记默认值，之后 biomes() 一律返回它记下的那份；承载结构到 SERVER_STARTING
+        // 才放宽，它记下的就是空表，自存结构一座都不会生成。所以排在它前面先放宽
+        ResourceLocation beforeOthers = SwIds.id("widen_hosts");
+        CommonLifecycleEvents.TAGS_LOADED.addPhaseOrdering(beforeOthers, Event.DEFAULT_PHASE);
+        CommonLifecycleEvents.TAGS_LOADED.register(beforeOthers, (registries, client) -> {
+            if (!client && FabricLoader.getInstance().isModLoaded("structurify")) {
+                FabricPlatformWorldgen.widenHostBiomes(registries);
             }
         });
         CommandRegistrationCallback.EVENT.register((dispatcher, context, environment) ->
