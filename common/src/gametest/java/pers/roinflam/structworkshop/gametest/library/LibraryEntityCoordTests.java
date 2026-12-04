@@ -4,8 +4,12 @@ import static pers.roinflam.structworkshop.gametest.library.LbKit.check;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.HolderGetter;
 import net.minecraft.core.Vec3i;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -18,12 +22,18 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LeverBlock;
 import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.ObserverBlock;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.TerrainAdjustment;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import pers.roinflam.structworkshop.core.SwIds;
 import pers.roinflam.structworkshop.data.CaptureAir;
@@ -715,5 +725,146 @@ public final class LibraryEntityCoordTests {
                 }
             }
         });
+    }
+
+    /**
+     * 装置实体里的方块列表按装置自己的坐标系存（相对锚点），结构转了要整份跟着转：方块位置和朝向、座位、胶水范围、
+     * 轴承 Facing、转轴和角度、乘客里矿车装置的起始朝向和偏航。拿几何关系核：转之前的样子整体转过去，
+     * 和转之后的数据画出来的样子一致。不转不镜像时一个字都不改。
+     */
+    @GameTest(template = XL)
+    public static void createContraptionBlocksFollowRotation(GameTestHelper helper) {
+        LbKit.run(helper, () -> {
+            HolderGetter<Block> blocks = helper.getLevel().holderLookup(Registries.BLOCK);
+            BlockState stairs = Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.EAST);
+            BlockState observer = Blocks.OBSERVER.defaultBlockState().setValue(ObserverBlock.FACING, Direction.NORTH);
+            BlockState lever = Blocks.LEVER.defaultBlockState().setValue(LeverBlock.FACING, Direction.NORTH);
+            BlockState planks = Blocks.OAK_PLANKS.defaultBlockState();
+            List<BlockPos> rels = List.of(new BlockPos(1, 0, 0), new BlockPos(0, 1, -2), BlockPos.ZERO,
+                    new BlockPos(0, 0, -1));
+            List<BlockState> states = List.of(stairs, observer, planks, lever);
+            CompoundTag root = new CompoundTag();
+            root.putString("id", "minecraft:minecart");
+            CompoundTag bearing = contraptionEntity("create:stationary_contraption", rels, states);
+            bearing.putString("Axis", "Z");
+            bearing.putFloat("Angle", 30f);
+            bearing.getCompound("Contraption").putInt("Facing", Direction.NORTH.get3DDataValue());
+            CompoundTag cart = contraptionEntity("create:contraption", List.of(new BlockPos(0, 2, 0)), List.of(stairs));
+            cart.putString("InitialOrientation", "NORTH");
+            cart.putFloat("Yaw", 150f);
+            ListTag riders = new ListTag();
+            riders.add(cart);
+            root.put("Passengers", riders);
+            CompoundTag untouched = bearing.copy();
+            CreateCompat.turnContraptions(untouched, Rotation.NONE, Mirror.NONE, blocks);
+            check(untouched.equals(bearing), "不转不镜像时装置数据被改了");
+            for (Rotation rot : Rotation.values()) {
+                for (Mirror mir : Mirror.values()) {
+                    String tag = rot + " " + mir;
+                    CompoundTag b = bearing.copy();
+                    CompoundTag r = root.copy();
+                    CreateCompat.turnContraptions(b, rot, mir, blocks);
+                    CreateCompat.turnContraptions(r, rot, mir, blocks);
+                    CompoundTag c = b.getCompound("Contraption");
+                    ListTag pal = c.getCompound("Blocks").getList("Palette", Tag.TAG_COMPOUND);
+                    ListTag list = c.getCompound("Blocks").getList("BlockList", Tag.TAG_COMPOUND);
+                    for (int i = 0; i < rels.size(); i++) {
+                        BlockPos want = StructureTemplate.transform(rels.get(i), mir, rot, BlockPos.ZERO);
+                        BlockPos got = BlockPos.of(list.getCompound(i).getLong("Pos"));
+                        check(got.equals(want), "装置里的方块位置没转 " + tag + "：" + rels.get(i) + " → " + got + " 应为 " + want);
+                        BlockState gotState = NbtUtils.readBlockState(blocks, pal.getCompound(list.getCompound(i).getInt("State")));
+                        BlockState wantState = states.get(i).mirror(mir).rotate(rot);
+                        check(gotState == wantState, "装置里的方块朝向没转 " + tag + "：" + gotState + " 应为 " + wantState);
+                    }
+                    BlockPos seat = NbtUtils.readBlockPos(c.getList("Seats", Tag.TAG_COMPOUND).getCompound(0));
+                    check(seat.equals(StructureTemplate.transform(rels.get(0), mir, rot, BlockPos.ZERO)), "座位没转 " + tag);
+                    ListTag from = c.getList("Superglue", Tag.TAG_COMPOUND).getCompound(0).getList("From", Tag.TAG_DOUBLE);
+                    ListTag to = c.getList("Superglue", Tag.TAG_COMPOUND).getCompound(0).getList("To", Tag.TAG_DOUBLE);
+                    AABB glue = new AABB(from.getDouble(0), from.getDouble(1), from.getDouble(2),
+                            to.getDouble(0), to.getDouble(1), to.getDouble(2));
+                    for (BlockPos rel : rels) {
+                        Vec3 mid = Vec3.atCenterOf(StructureTemplate.transform(rel, mir, rot, BlockPos.ZERO));
+                        check(glue.contains(mid), "胶水范围没跟着转 " + tag + "：" + glue + " 不含 " + mid);
+                    }
+                    check(glue.getXsize() * glue.getZsize() == 9 && glue.getYsize() == 2, "胶水范围大小变了 " + tag + "：" + glue);
+                    Direction facing = Direction.from3DDataValue(c.getInt("Facing"));
+                    check(facing == rot.rotate(mir.mirror(Direction.NORTH)), "轴承 Facing 没转 " + tag + "：" + facing);
+                    // 转之前绕轴转 30° 再整体转过去，和转之后绕新轴转新角度，要落在同一点
+                    Direction.Axis axis = Direction.Axis.byName(b.getString("Axis").toLowerCase(Locale.ROOT));
+                    check(axis == facing.getAxis(), "转轴没跟着 Facing " + tag + "：" + axis);
+                    Vec3 u = new Vec3(1, 0.5, -2);
+                    Vec3 before = turn(spin(u, 30, Direction.Axis.Z), rot, mir);
+                    Vec3 after = spin(turn(u, rot, mir), b.getFloat("Angle"), axis);
+                    check(before.distanceTo(after) < 1e-4, "轴承装置的角度方向不对 " + tag + "：" + before + " / " + after);
+                    CompoundTag rc = r.getList("Passengers", Tag.TAG_COMPOUND).getCompound(0);
+                    BlockPos cartBlock = BlockPos.of(rc.getCompound("Contraption").getCompound("Blocks")
+                            .getList("BlockList", Tag.TAG_COMPOUND).getCompound(0).getLong("Pos"));
+                    check(cartBlock.equals(new BlockPos(0, 2, 0)), "矿车装置正上方的方块挪了 " + tag);
+                    Direction init = Direction.byName(rc.getString("InitialOrientation").toLowerCase(Locale.ROOT));
+                    check(init == rot.rotate(mir.mirror(Direction.NORTH)), "矿车装置起始朝向没转 " + tag + "：" + init);
+                    Vec3 cartBefore = turn(spin(u, Direction.NORTH.toYRot() - 150f, Direction.Axis.Y), rot, mir);
+                    Vec3 cartAfter = spin(turn(u, rot, mir), init.toYRot() - rc.getFloat("Yaw"), Direction.Axis.Y);
+                    check(cartBefore.distanceTo(cartAfter) < 1e-4, "矿车装置偏航不对 " + tag + "：" + cartBefore + " / " + cartAfter);
+                }
+            }
+        });
+    }
+
+    private static CompoundTag contraptionEntity(String id, List<BlockPos> rels, List<BlockState> states) {
+        CompoundTag e = new CompoundTag();
+        e.putString("id", id);
+        CompoundTag c = new CompoundTag();
+        c.putString("Type", "create:bearing");
+        c.put("Anchor", NbtUtils.writeBlockPos(new BlockPos(30, -59, 12)));
+        ListTag pal = new ListTag();
+        ListTag list = new ListTag();
+        for (int i = 0; i < rels.size(); i++) {
+            pal.add(NbtUtils.writeBlockState(states.get(i)));
+            CompoundTag b = new CompoundTag();
+            b.putLong("Pos", rels.get(i).asLong());
+            b.putInt("State", i);
+            list.add(b);
+        }
+        CompoundTag blocks = new CompoundTag();
+        blocks.put("Palette", pal);
+        blocks.put("BlockList", list);
+        c.put("Blocks", blocks);
+        ListTag seats = new ListTag();
+        seats.add(NbtUtils.writeBlockPos(rels.get(0)));
+        c.put("Seats", seats);
+        CompoundTag glue = new CompoundTag();
+        glue.put("From", doubles(-1, 0, -2));
+        glue.put("To", doubles(2, 2, 1));
+        ListTag glues = new ListTag();
+        glues.add(glue);
+        c.put("Superglue", glues);
+        e.put("Contraption", c);
+        return e;
+    }
+
+    private static ListTag doubles(double... v) {
+        ListTag l = new ListTag();
+        for (double d : v) {
+            l.add(DoubleTag.valueOf(d));
+        }
+        return l;
+    }
+
+    /** 原版结构变换的线性部分（绕原点格的中心），用在格子中心的点上。 */
+    private static Vec3 turn(Vec3 v, Rotation rot, Mirror mir) {
+        Vec3 c = StructureTemplate.transform(v.add(0.5, 0, 0.5), mir, rot, BlockPos.ZERO);
+        return c.subtract(0.5, 0, 0.5);
+    }
+
+    /** 机械动力 VecHelper.rotate 的约定：三根轴都是右手。 */
+    private static Vec3 spin(Vec3 v, double deg, Direction.Axis axis) {
+        double a = Math.toRadians(deg);
+        double s = Math.sin(a);
+        double c = Math.cos(a);
+        return switch (axis) {
+            case X -> new Vec3(v.x, v.y * c - v.z * s, v.z * c + v.y * s);
+            case Y -> new Vec3(v.x * c + v.z * s, v.y, v.z * c - v.x * s);
+            case Z -> new Vec3(v.x * c - v.y * s, v.y * c + v.x * s, v.z);
+        };
     }
 }
