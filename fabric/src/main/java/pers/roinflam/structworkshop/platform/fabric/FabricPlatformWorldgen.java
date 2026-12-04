@@ -105,8 +105,15 @@ public final class FabricPlatformWorldgen implements PlatformWorldgen {
      * 建世界时原版按群系缓存的「哪些结构可能出现」才会把它们算进去。
      */
     public static void widenHostBiomes(MinecraftServer server) {
-        RegistryAccess access = server.registryAccess();
-        Registry<Structure> structures = access.registryOrThrow(Registries.STRUCTURE);
+        widenHostBiomes(server.registryAccess());
+    }
+
+    public static void widenHostBiomes(RegistryAccess access) {
+        Optional<? extends Registry<Structure>> found = access.registry(Registries.STRUCTURE);
+        if (found.isEmpty() || access.registry(Registries.BIOME).isEmpty()) {
+            return;
+        }
+        Registry<Structure> structures = found.get();
         HolderSet<Biome> all = PlatformWorldgen.get().allBiomes(access);
         for (ResourceKey<Structure> key : HOSTS) {
             Structure s = structures.get(key);
