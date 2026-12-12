@@ -1,0 +1,4 @@
+{
+  "structworkshop.config.reset_whole": "Die Datei %s war unlesbar. NeoForge hat die Standardwerte wiederhergestellt. Das Original wurde als %s gesichert. Korrigiere die Datei anhand der Sicherung und führe /sw reload aus.",
+  "structworkshop.config.reset_values": "%2$s ungültige Werte in %1$s hat NeoForge korrigiert. Zahlen wurden auf den zulässigen Bereich begrenzt, andere Werte zurückgesetzt: %3$s. Original gesichert als %4$s. Prüfe die Datei anhand der Sicherung und führe /sw reload aus."
+}

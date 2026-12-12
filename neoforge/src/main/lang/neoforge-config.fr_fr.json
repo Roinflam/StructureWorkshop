@@ -1,0 +1,4 @@
+{
+  "structworkshop.config.reset_whole": "Impossible de lire %s. NeoForge a rétabli les valeurs par défaut. L’original a été sauvegardé sous %s. Corrigez le fichier à l’aide de la sauvegarde, puis lancez /sw reload.",
+  "structworkshop.config.reset_values": "%2$s paramètres incorrects dans %1$s ont été corrigés par NeoForge. Les nombres ont été ramenés aux limites autorisées et les autres valeurs réinitialisées : %3$s. Sauvegarde de l’original : %4$s. Corrigez le fichier à l’aide de la sauvegarde, puis lancez /sw reload."
+}

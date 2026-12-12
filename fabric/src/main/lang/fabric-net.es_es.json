@@ -1,0 +1,3 @@
+{
+  "structworkshop.net.protocol_mismatch": "Structure Workshop usa protocolos distintos (servidor: %s, cliente: %s). Instala la misma versión que el servidor para entrar."
+}

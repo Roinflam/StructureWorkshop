@@ -1,0 +1,4 @@
+{
+  "structworkshop.config.reset_whole": "配置檔案 %s 無法解析，已被配置庫整份改回預設設定。改動前的原檔案已備份為 %s，請參照備份改正後執行 /sw reload。",
+  "structworkshop.config.reset_values": "配置檔案 %s 中有 %s 項設定不符合要求，已被配置庫自動改正（超出範圍的數值改為邊界值，其餘改回預設值）：%s。改動前的原檔案已備份為 %s，請參照備份改正後執行 /sw reload。"
+}

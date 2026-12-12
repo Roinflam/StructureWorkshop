@@ -1,0 +1,3 @@
+{
+  "structworkshop.net.protocol_mismatch": "Les protocoles réseau de Structure Workshop diffèrent (serveur : %s, client : %s). Installez la même version que le serveur pour le rejoindre."
+}

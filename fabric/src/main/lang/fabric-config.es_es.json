@@ -1,0 +1,4 @@
+{
+  "structworkshop.config.reset_whole": "No se pudo leer %s y la biblioteca de configuración restauró los valores predeterminados. Se guardó una copia del original en %s. Corrige el archivo usando la copia y ejecuta /sw reload.",
+  "structworkshop.config.reset_values": "Se corrigieron %2$s ajustes no válidos en %1$s mediante la biblioteca de configuración. Los números se limitaron al intervalo permitido y el resto volvió a sus valores predeterminados: %3$s. Copia del original: %4$s. Corrige el archivo usando la copia y ejecuta /sw reload."
+}

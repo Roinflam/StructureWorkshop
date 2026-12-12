@@ -23,11 +23,14 @@ import java.util.function.Consumer;
 import javax.annotation.Nullable;
 import net.neoforged.fml.config.ConfigTracker;
 import net.neoforged.fml.config.ModConfig;
+import net.neoforged.fml.config.ModConfigs;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import org.slf4j.Logger;
 import pers.roinflam.structworkshop.core.ConfigReload;
 import pers.roinflam.structworkshop.core.SwConfig;
+import pers.roinflam.structworkshop.core.SwIds;
 import pers.roinflam.structworkshop.platform.ConfigReloadResult;
+import pers.roinflam.structworkshop.platform.Platform;
 import pers.roinflam.structworkshop.platform.PlatformConfig;
 
 /**
@@ -45,11 +48,17 @@ public final class FabricPlatformConfig implements PlatformConfig {
 
     @Override
     public ConfigReloadResult reloadCommon() {
-        ModConfig cfg = common;
-        if (cfg == null || cfg.getLoadedConfig() == null) {
-            return new ConfigReloadResult("structworkshop-common.toml", List.of(), false, "not loaded", false);
+        ModConfig cfg = ModConfigs.getFileMap().getOrDefault("structworkshop-common.toml", common);
+        if (cfg == null || cfg.getType() != ModConfig.Type.COMMON || !SwIds.MODID.equals(cfg.getModId())) {
+            return new ConfigReloadResult("structworkshop-common.toml", List.of(), false, "COMMON config not registered", false);
         }
-        Path path = cfg.getFullPath();
+        Path path;
+        try {
+            path = cfg.getFullPath();
+        } catch (IllegalStateException e) {
+            // 内存配置没有文件路径。只重读本模组登记的通用配置，仍由加载器校验和绑定。
+            path = Platform.get().configDir().resolve(cfg.getFileName());
+        }
         String name = path.getFileName().toString();
         // 配置库的监视线程可能已经把写坏的文件改回了默认值，这时下面读到的就是改过的，先把这件事报出来
         FabricConfigBackups.check();
@@ -120,7 +129,7 @@ public final class FabricPlatformConfig implements PlatformConfig {
             if (v instanceof UnmodifiableConfig sub) {
                 walk(sub, key + ".", out);
             } else if (v instanceof ModConfigSpec.ConfigValue<?> cv) {
-                out.put(key, cv.get());
+                out.put(key, SwConfig.SPEC.isLoaded() ? cv.get() : cv.getDefault());
             }
         }
     }

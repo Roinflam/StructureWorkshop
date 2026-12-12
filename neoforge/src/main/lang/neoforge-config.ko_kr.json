@@ -1,0 +1,4 @@
+{
+  "structworkshop.config.reset_whole": "설정 파일 %s을 해석할 수 없어 NeoForge에서 기본값으로 복구했습니다. 원본 백업은 %s입니다. 백업을 참고해 파일을 수정하고 /sw reload 명령어를 실행하세요.",
+  "structworkshop.config.reset_values": "잘못된 설정 %2$s개가 있어 %1$s 파일을 NeoForge에서 수정했습니다. 범위를 벗어난 숫자는 허용 범위로 조정하고 나머지는 기본값으로 복구했습니다: %3$s. 원본 백업은 %4$s입니다. 백업을 참고해 수정하고 /sw reload 명령어를 실행하세요."
+}

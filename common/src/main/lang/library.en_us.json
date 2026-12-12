@@ -26,7 +26,7 @@
   "structworkshop.msg.enabled": "Natural generation for \"%s\" turned on",
   "structworkshop.msg.disabled": "Natural generation for \"%s\" turned off",
   "structworkshop.msg.reseeded": "\"%s\" got new positions (new chunks only)",
-  "structworkshop.msg.reloaded": "Reloaded: %s structures, %s with problems",
+  "structworkshop.msg.reloaded": "Structure library reloaded. %s structures, %s with problems",
   "structworkshop.msg.config_reloaded": "Reloaded the config file %s; %s value(s) changed:",
   "structworkshop.msg.config_unchanged": "Reloaded the config file %s: its contents match the settings currently in effect, so nothing needed updating. If the file was edited recently, the changes may already have been loaded automatically",
   "structworkshop.msg.config_more": "  %s more change(s) not listed",

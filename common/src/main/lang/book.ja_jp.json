@@ -1,0 +1,21 @@
+{
+  "structworkshop.book.page": "%1$s / %2$sページ",
+  "structworkshop.book.tool.auto_rotate": "自動回転",
+  "structworkshop.book.tool.auto_rotate.note": "モデルをゆっくり回転させます",
+  "structworkshop.book.tool.ortho.note": "平行投影と透視投影の切り替え",
+  "structworkshop.book.tool.slice.note": "層ごとに表示",
+  "structworkshop.book.tool.ground.note": "地面の位置を表示",
+  "structworkshop.book.tool.bounds.note": "境界ボックスを表示",
+  "structworkshop.book.tool.block_entities.note": "ブロックエンティティを表示（試験機能）",
+  "structworkshop.book.tool.reset.note": "標準の視点に戻す",
+  "structworkshop.book.tool.fullscreen.note": "プレビューを全画面で表示",
+  "structworkshop.book.detail.id": "ID %s",
+  "structworkshop.book.overview.count": "%s",
+  "structworkshop.book.overview.share": "%s%%",
+  "structworkshop.book.detail.blocks_containers": "%1$sブロック・コンテナ%2$s個",
+  "structworkshop.book.detail.blocks": "%s ブロック",
+  "structworkshop.book.detail.preview": "プレビュー",
+  "structworkshop.book.detail.collapse_preview": "プレビューを隠す",
+  "structworkshop.book.detail.expand_preview": "プレビューを表示",
+  "structworkshop.book.biome.none": "未選択のため、すべてのバイオームが対象です"
+}

@@ -26,7 +26,7 @@
   "structworkshop.msg.enabled": "「%s」已开启自然生成",
   "structworkshop.msg.disabled": "「%s」已停用自然生成",
   "structworkshop.msg.reseeded": "已重新随机「%s」的生成位置（只影响新区块）",
-  "structworkshop.msg.reloaded": "重新加载完成：%s 个结构，%s 个有问题",
+  "structworkshop.msg.reloaded": "结构库已重新加载，共 %s 个结构，其中 %s 个有问题",
   "structworkshop.msg.reload_categories_kept": "重新加载期间分类表有改动，categories.json 中的手动修改未生效，文件已按当前分类表写回。",
   "structworkshop.msg.config_reloaded": "已重新读取配置文件 %s，%s 项有变化：",
   "structworkshop.msg.config_unchanged": "已重新读取配置文件 %s：文件内容与当前生效的设置一致，无需更新。如刚修改过该文件，改动可能已被自动读入并生效",

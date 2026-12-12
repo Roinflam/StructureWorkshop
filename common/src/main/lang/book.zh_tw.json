@@ -1,0 +1,21 @@
+{
+  "structworkshop.book.page": "第 %1$s 頁 / 共 %2$s 頁",
+  "structworkshop.book.tool.auto_rotate": "自動旋轉",
+  "structworkshop.book.tool.auto_rotate.note": "緩慢旋轉展示",
+  "structworkshop.book.tool.ortho.note": "切換正交與透視",
+  "structworkshop.book.tool.slice.note": "逐層剖開檢視",
+  "structworkshop.book.tool.ground.note": "顯示地面線",
+  "structworkshop.book.tool.bounds.note": "顯示包圍盒",
+  "structworkshop.book.tool.block_entities.note": "顯示方塊實體（實驗）",
+  "structworkshop.book.tool.reset.note": "恢復預設視角",
+  "structworkshop.book.tool.fullscreen.note": "全屏檢視預覽",
+  "structworkshop.book.detail.id": "ID %s",
+  "structworkshop.book.overview.count": "%s 個",
+  "structworkshop.book.overview.share": "%s%%",
+  "structworkshop.book.detail.blocks_containers": "%1$s 塊 · %2$s 個容器",
+  "structworkshop.book.detail.blocks": "%s 塊",
+  "structworkshop.book.detail.preview": "預覽",
+  "structworkshop.book.detail.collapse_preview": "收起預覽",
+  "structworkshop.book.detail.expand_preview": "展開預覽",
+  "structworkshop.book.biome.none": "尚未選擇，不限群系"
+}

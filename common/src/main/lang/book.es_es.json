@@ -1,0 +1,21 @@
+{
+  "structworkshop.book.page": "Página %1$s de %2$s",
+  "structworkshop.book.tool.auto_rotate": "Rotación automática",
+  "structworkshop.book.tool.auto_rotate.note": "Rotar lentamente el modelo",
+  "structworkshop.book.tool.ortho.note": "Orthográfica o perspectiva",
+  "structworkshop.book.tool.slice.note": "Ver capa a capa",
+  "structworkshop.book.tool.ground.note": "Mostrar la línea del suelo",
+  "structworkshop.book.tool.bounds.note": "Mostrar el cuadro delimitador",
+  "structworkshop.book.tool.block_entities.note": "Mostrar entidades de bloque (experimental)",
+  "structworkshop.book.tool.reset.note": "Restaurar la vista predeterminada",
+  "structworkshop.book.tool.fullscreen.note": "Ver la vista previa en pantalla completa",
+  "structworkshop.book.detail.id": "ID %s",
+  "structworkshop.book.overview.count": "%s",
+  "structworkshop.book.overview.share": "%s%%",
+  "structworkshop.book.detail.blocks_containers": "%1$s bloques · %2$s contenedores",
+  "structworkshop.book.detail.blocks": "%s bloques",
+  "structworkshop.book.detail.preview": "Vista previa",
+  "structworkshop.book.detail.collapse_preview": "Ocultar vista previa",
+  "structworkshop.book.detail.expand_preview": "Mostrar vista previa",
+  "structworkshop.book.biome.none": "Nada seleccionado; cualquier bioma es válido"
+}
