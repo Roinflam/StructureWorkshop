@@ -1,0 +1,3 @@
+{
+  "structworkshop.net.protocol_mismatch": "Structure Workshop の通信プロトコルが異なります（サーバー：%s、クライアント：%s）。参加するにはサーバーと同じバージョンをインストールしてください。"
+}

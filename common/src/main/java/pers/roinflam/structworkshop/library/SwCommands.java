@@ -1366,7 +1366,8 @@ public final class SwCommands {
     private static int reload(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
         Library lib = lib();
         CommandSourceStack src = c.getSource();
-        reportConfig(src, ConfigReload.reload());
+        ConfigReload.Outcome config = ConfigReload.reload();
+        reportConfig(src, config);
         String overridesError = pers.roinflam.structworkshop.overrides.OverridesModule.reload();
         if (overridesError != null) {
             fail(src, tr("native.reload.read_failed", overridesError));
@@ -1380,7 +1381,7 @@ public final class SwCommands {
                 ok(src, tr("msg.reload_import_rules_kept").withStyle(ChatFormatting.YELLOW));
             }
         });
-        return 1;
+        return config.ok() && overridesError == null ? 1 : 0;
     }
 
     // 变了的键最多列这么多行，再多的只报个数

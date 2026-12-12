@@ -7,6 +7,9 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -16,6 +19,8 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraftforge.common.ForgeConfigSpec;
+import net.minecraftforge.fml.config.ConfigTracker;
+import net.minecraftforge.fml.config.ModConfig;
 import pers.roinflam.structworkshop.client.ui.theme.UiThemeId;
 import pers.roinflam.structworkshop.core.ConfigEdit;
 import pers.roinflam.structworkshop.core.ConfigReload;
@@ -40,6 +45,34 @@ public final class ConfigReloadTests {
         }
         if (!o.file().equals("structworkshop-common.toml")) {
             throw new GameTestAssertException("文件名不对：" + o.file());
+        }
+        helper.succeed();
+    }
+
+    // 把现有文件的内容换成纯内存配置，再只改内存，重载应从原文件恢复并重新关联路径。
+    @GameTest(template = "empty")
+    public static void reloadInMemoryConfig(GameTestHelper helper) {
+        boolean before = SwConfig.WORLDGEN_LOG_PLACEMENTS.get();
+        try {
+            ModConfig cfg = ConfigTracker.INSTANCE.fileMap().get("structworkshop-common.toml");
+            Path path = cfg.getFullPath();
+            byte[] disk = Files.readAllBytes(path);
+            cfg.acceptSyncedConfig(disk);
+            SwConfig.WORLDGEN_LOG_PLACEMENTS.set(!before);
+            ConfigReload.Outcome o = ConfigReload.reload();
+            if (!o.ok() || SwConfig.WORLDGEN_LOG_PLACEMENTS.get() != before
+                    || o.changes().stream().noneMatch(c -> c.key().equals("worldgen.logPlacements"))) {
+                throw new GameTestAssertException("未从文件恢复设置：" + o);
+            }
+            if (!path.equals(cfg.getFullPath()) || !Arrays.equals(disk, Files.readAllBytes(path))) {
+                throw new GameTestAssertException("重载改变了配置路径或文件内容");
+            }
+            ConfigReload.Outcome again = ConfigReload.reload();
+            if (!again.ok() || !again.changes().isEmpty()) {
+                throw new GameTestAssertException("第二次重载结果不对：" + again);
+            }
+        } catch (java.io.IOException e) {
+            throw new GameTestAssertException("无法切换内存配置：" + e);
         }
         helper.succeed();
     }

@@ -1,5 +1,6 @@
 package pers.roinflam.structworkshop.platform.fabric;
 
+import com.electronwill.nightconfig.core.CommentedConfig;
 import com.electronwill.nightconfig.core.UnmodifiableConfig;
 import com.electronwill.nightconfig.core.file.CommentedFileConfig;
 import com.electronwill.nightconfig.core.io.ParsingException;
@@ -7,6 +8,7 @@ import com.electronwill.nightconfig.toml.TomlFormat;
 import com.mojang.logging.LogUtils;
 import fuzs.forgeconfigapiport.api.config.v2.ModConfigEvents;
 import java.io.Reader;
+import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -26,6 +28,7 @@ import pers.roinflam.structworkshop.core.ConfigReload;
 import pers.roinflam.structworkshop.core.SwConfig;
 import pers.roinflam.structworkshop.core.SwIds;
 import pers.roinflam.structworkshop.platform.ConfigReloadResult;
+import pers.roinflam.structworkshop.platform.Platform;
 import pers.roinflam.structworkshop.platform.PlatformConfig;
 
 /**
@@ -38,10 +41,11 @@ public final class FabricPlatformConfig implements PlatformConfig {
     @Override
     public ConfigReloadResult reloadCommon() {
         ModConfig cfg = find();
-        if (cfg == null || !(cfg.getConfigData() instanceof CommentedFileConfig file)) {
-            return new ConfigReloadResult("structworkshop-common.toml", List.of(), false, "not loaded", false);
+        if (cfg == null) {
+            return new ConfigReloadResult("structworkshop-common.toml", List.of(), false, "COMMON config not registered", false);
         }
-        Path path = file.getNioPath();
+        CommentedFileConfig current = cfg.getConfigData() instanceof CommentedFileConfig f ? f : null;
+        Path path = current != null ? current.getNioPath() : Platform.get().configDir().resolve(cfg.getFileName());
         String name = path.getFileName().toString();
         // 配置库的监视线程可能已经把写坏的文件改回了默认值，这时下面读到的就是改过的，先把这件事报出来
         FabricConfigBackups.check();
@@ -55,17 +59,33 @@ public final class FabricPlatformConfig implements PlatformConfig {
         }
         Map<String, Object> before = values();
         boolean corrected = false;
-        synchronized (file) {
-            file.load();
-            if (!SwConfig.SPEC.isCorrect(file)) {
-                ConfigFileTypeHandler.backUpConfig(file);
-                SwConfig.SPEC.correct(file);
-                file.save();
-                corrected = true;
-                FabricConfigBackups.accept(path);
+        try {
+            // 内存配置没有关联文件。先读盘、校验，再把文件交回原来的 ModConfig，保留后续保存和热改。
+            CommentedFileConfig file = current != null ? current : cfg.getHandler().reader(path.getParent()).apply(cfg);
+            synchronized (file) {
+                if (current != null) {
+                    file.load();
+                }
+                if (!SwConfig.SPEC.isCorrect(file)) {
+                    ConfigFileTypeHandler.backUpConfig(file);
+                    SwConfig.SPEC.correct(file);
+                    file.save();
+                    corrected = true;
+                    FabricConfigBackups.accept(path);
+                }
             }
+            if (current == null) {
+                Method bind = ModConfig.class.getDeclaredMethod("setConfigData", CommentedConfig.class);
+                bind.setAccessible(true);
+                bind.invoke(cfg, file);
+            } else {
+                SwConfig.SPEC.afterReload();
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            LOGGER.warn("structworkshop: reloading {} failed", path, e);
+            return new ConfigReloadResult(name, List.of(), false,
+                    e.getMessage() != null ? e.getMessage() : e.toString(), e instanceof ParsingException);
         }
-        SwConfig.SPEC.afterReload();
         ModConfigEvents.reloading(SwIds.MODID).invoker().onModConfigReloading(cfg);
         Map<String, Object> after = values();
         List<ConfigReloadResult.Change> changes = new ArrayList<>();
@@ -82,6 +102,10 @@ public final class FabricPlatformConfig implements PlatformConfig {
     }
 
     private static @Nullable ModConfig find() {
+        ModConfig registered = ConfigTracker.INSTANCE.fileMap().get("structworkshop-common.toml");
+        if (registered != null && registered.getType() == ModConfig.Type.COMMON && SwIds.MODID.equals(registered.getModId())) {
+            return registered;
+        }
         Set<ModConfig> set = ConfigTracker.INSTANCE.configSets().get(ModConfig.Type.COMMON);
         if (set == null) {
             return null;
@@ -110,7 +134,7 @@ public final class FabricPlatformConfig implements PlatformConfig {
             if (v instanceof UnmodifiableConfig sub) {
                 walk(sub, key + ".", out);
             } else if (v instanceof ForgeConfigSpec.ConfigValue<?> cv) {
-                out.put(key, cv.get());
+                out.put(key, SwConfig.SPEC.isLoaded() ? cv.get() : cv.getDefault());
             }
         }
     }

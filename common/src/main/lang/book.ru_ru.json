@@ -1,0 +1,21 @@
+{
+  "structworkshop.book.page": "Страница %1$s из %2$s",
+  "structworkshop.book.tool.auto_rotate": "Автовращение",
+  "structworkshop.book.tool.auto_rotate.note": "Постепенно вращайте модель",
+  "structworkshop.book.tool.ortho.note": "Ортографическое или перспективное",
+  "structworkshop.book.tool.slice.note": "Просмотр слоя за слоем",
+  "structworkshop.book.tool.ground.note": "Показать линию земли",
+  "structworkshop.book.tool.bounds.note": "Показать границу",
+  "structworkshop.book.tool.block_entities.note": "Показывать блок-объекты (экспериментально)",
+  "structworkshop.book.tool.reset.note": "Восстановить стандартный вид",
+  "structworkshop.book.tool.fullscreen.note": "Предпросмотр в полном экране",
+  "structworkshop.book.detail.id": "ID %s",
+  "structworkshop.book.overview.count": "%s",
+  "structworkshop.book.overview.share": "%s%%",
+  "structworkshop.book.detail.blocks_containers": "%1$s блоков · %2$s контейнеров",
+  "structworkshop.book.detail.blocks": "Блоков — %s",
+  "structworkshop.book.detail.preview": "Предпросмотр",
+  "structworkshop.book.detail.collapse_preview": "Скрыть предварительный просмотр",
+  "structworkshop.book.detail.expand_preview": "Показать предварительный просмотр",
+  "structworkshop.book.biome.none": "Ничего не выбрано; любой биом подходит"
+}
