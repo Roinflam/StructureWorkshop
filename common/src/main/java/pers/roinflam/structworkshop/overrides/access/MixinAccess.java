@@ -154,7 +154,7 @@ final class MixinAccess implements VanillaAccess {
         return false;
     }
 
-    // 读回同时对公开访问器核一遍：accessor 指错了字段这里就能看出来
+    // 先核对写入的字段，再由 inPlaceSpacing 独立核对间距和间隔。
     private boolean trialPlacement() {
         RandomSpreadStructurePlacement r = new RandomSpreadStructurePlacement(10, 4, RandomSpreadType.LINEAR, 1234);
         writeSpacing(r, 23);
@@ -162,8 +162,7 @@ final class MixinAccess implements VanillaAccess {
         setSpreadType(r, RandomSpreadType.TRIANGULAR);
         setSalt(r, 4321);
         setFrequency(r, 0.25F);
-        boolean ok = r.spacing() == 23 && readSpacing(r) == 23
-                && r.separation() == 7 && readSeparation(r) == 7
+        boolean ok = readSpacing(r) == 23 && readSeparation(r) == 7
                 && r.spreadType() == RandomSpreadType.TRIANGULAR
                 && readSalt(r) == 4321 && readFrequency(r) == 0.25F
                 && inPlaceSpacing(r);
@@ -192,8 +191,10 @@ final class MixinAccess implements VanillaAccess {
             return false;
         }
         try {
-            RandomSpreadPlacementAccessor a = (RandomSpreadPlacementAccessor) (Object) r;
-            return r.spacing() == a.structworkshop$getSpacing() && r.separation() == a.structworkshop$getSeparation();
+            int spacing = readSpacing(r);
+            int separation = readSeparation(r);
+            return (r.spacing() == spacing && r.separation() == separation)
+                    || StructurifyCompat.matchesOriginalSpacing(r, spacing, separation);
         } catch (Throwable t) {
             return false;
         }

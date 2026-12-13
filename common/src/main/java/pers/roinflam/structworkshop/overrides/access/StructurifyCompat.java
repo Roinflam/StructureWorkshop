@@ -15,6 +15,7 @@ import javax.annotation.Nullable;
 import net.minecraft.core.HolderSet;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement;
 import net.minecraft.world.level.levelgen.structure.placement.StructurePlacement;
 import org.slf4j.Logger;
 
@@ -28,6 +29,8 @@ public final class StructurifyCompat {
     private static final @Nullable Method GET_BIOMES;
     private static final @Nullable Method SET_SET_ID;
     private static final @Nullable Method GET_SET_ID;
+    private static final @Nullable Method ORIGINAL_SPACING;
+    private static final @Nullable Method ORIGINAL_SEPARATION;
     private static volatile boolean broken;
 
     // 弱键按身份比。值是摘掉之前挂的集名（Optional：ConcurrentMap 不收 null）
@@ -36,11 +39,14 @@ public final class StructurifyCompat {
 
     static {
         Method sb = null, gb = null, ss = null, gs = null;
+        Method spacing = null, separation = null;
         try {
             sb = find(Structure.class, "structurify$setStructureBiomes", HolderSet.class);
             gb = find(Structure.class, "structurify$getStructureBiomes");
             ss = find(StructurePlacement.class, "structurify$setStructureSetId", String.class);
             gs = find(StructurePlacement.class, "structurify$getStructureSetId");
+            spacing = find(RandomSpreadStructurePlacement.class, "structurify$getOriginalSpacing");
+            separation = find(RandomSpreadStructurePlacement.class, "structurify$getOriginalSeparation");
         } catch (Throwable t) {
             LOGGER.warn("structworkshop: Structurify api lookup failed, compatibility disabled", t);
             sb = gb = ss = gs = null;
@@ -55,6 +61,8 @@ public final class StructurifyCompat {
         GET_BIOMES = gb;
         SET_SET_ID = ss;
         GET_SET_ID = gs;
+        ORIGINAL_SPACING = spacing;
+        ORIGINAL_SEPARATION = separation;
     }
 
     private StructurifyCompat() {
@@ -85,6 +93,13 @@ public final class StructurifyCompat {
 
     public static boolean active() {
         return SET_BIOMES != null && !broken;
+    }
+
+    // 全局倍率也会作用于没有结构集名的临时摆放对象。用 Structurify 自己的原值接口交叉核对两个字段。
+    static boolean matchesOriginalSpacing(RandomSpreadStructurePlacement p, int spacing, int separation)
+            throws ReflectiveOperationException {
+        return active() && ORIGINAL_SPACING != null && ORIGINAL_SEPARATION != null
+                && (int) ORIGINAL_SPACING.invoke(p) == spacing && (int) ORIGINAL_SEPARATION.invoke(p) == separation;
     }
 
     private static void fail(Throwable t) {
