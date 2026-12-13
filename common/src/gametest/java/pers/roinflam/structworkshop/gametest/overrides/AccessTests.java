@@ -77,8 +77,11 @@ public final class AccessTests {
             a.setSalt(p, 77);
             a.setFrequency(p, 0.4F);
             a.setSpreadType(p, RandomSpreadType.TRIANGULAR);
-            check(a.readSpacing(p) == 51 && p.spacing() == 51, "间距读回不一致");
-            check(a.readSeparation(p) == 13 && p.separation() == 13, "间隔读回不一致");
+            // 开启全局倍率后，公开读数应和按目标值新建的摆放对象一致，底层字段仍是未缩放的值。
+            RandomSpreadStructurePlacement expected = new RandomSpreadStructurePlacement(51, 13, RandomSpreadType.TRIANGULAR, 77);
+            check(a.readSpacing(p) == 51 && p.spacing() == expected.spacing(), "间距读回不一致");
+            check(a.readSeparation(p) == 13 && p.separation() == expected.separation(), "间隔读回不一致");
+            check(a.inPlaceSpacing(p), "改过间距后仍应判为原地可改");
             check(a.readSalt(p) == 77, "种子读回不一致");
             check(a.readFrequency(p) == 0.4F, "概率读回不一致");
             check(p.spreadType() == RandomSpreadType.TRIANGULAR, "格内分布读回不一致");
