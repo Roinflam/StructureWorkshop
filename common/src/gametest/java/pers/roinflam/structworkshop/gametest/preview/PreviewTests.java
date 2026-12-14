@@ -54,10 +54,7 @@ import pers.roinflam.structworkshop.net.s2c.S2CTransferPart;
 import pers.roinflam.structworkshop.template.SwTemplate;
 import pers.roinflam.structworkshop.template.SwTemplateIO;
 
-/**
- * 预览模块里不碰客户端类的那部分：相机数学、分片拼装、磁盘缓存淘汰、模板接收流程、方块网格和计数、
- * 简化体素、虚影的变换和落点预估、体素射线。GameTest 服是专用服，界面和 GL 那部分要开客户端验收。
- */
+// GameTest 服是专用服，界面和 GL 那部分测不到，这里只测不依赖它们的部分。
 public final class PreviewTests {
     private static final String EMPTY = "empty";
 
@@ -102,15 +99,12 @@ public final class PreviewTests {
                 try {
                     Files.deleteIfExists(x);
                 } catch (IOException ignored) {
-                    // 测试目录，删不掉下次再说
                 }
             });
         } catch (IOException ignored) {
-            // 同上
         }
     }
 
-    /** 不对称的小模板：一层石头地板、一个箱子、一个命令方块、一块玻璃、一格水。 */
     private static SwTemplate sampleTemplate() {
         SwTemplate.Builder b = SwTemplate.builder(new Vec3i(4, 3, 5));
         for (int x = 0; x < 4; x++) {
@@ -127,7 +121,6 @@ public final class PreviewTests {
         return b.build();
     }
 
-    /** 体积任意、只在给定格子放石头的来源（测稀疏存储和简化体素用）。 */
     private static BlockSource source(int sx, int sy, int sz, long... filled) {
         java.util.Set<Long> set = new java.util.HashSet<>();
         for (long f : filled) {
@@ -181,9 +174,6 @@ public final class PreviewTests {
         };
     }
 
-    // ---- 相机 ----
-
-    /** 包围球、基准距离、near / far、缩放和俯仰的夹取、相机位置都照设计 10.6 的公式。 */
     @GameTest(template = EMPTY)
     public static void cameraMath(GameTestHelper helper) {
         run(helper, () -> {
@@ -197,7 +187,6 @@ public final class PreviewTests {
             near(cam.pitch(), 28f, 0f, "default pitch");
             Vector3f eye = PreviewCamera.eye(cam.view(0));
             near(eye.distance(5, 5, 5), d, 1e-2f, "eye distance from center");
-            // 相机在中心的上方（俯视）
             check(eye.y > 5, "camera should look down at the default pitch");
             cam.scroll(-100, 0);
             near(cam.zoom(), PreviewCamera.MAX_ZOOM, 1e-6f, "zoom clamps at 3");
@@ -215,10 +204,8 @@ public final class PreviewTests {
             cam.view(1000 + PreviewCamera.TRANSITION_MS + 1);
             near(cam.pitch(), 28f, 1e-4f, "reset pitch");
             near(cam.zoom(), 1f, 1e-6f, "reset zoom");
-            // near / far 夹住包围球
             Matrix4f proj = cam.projection(1f, 5000);
             check(proj.isFinite(), "projection finite");
-            // 自动旋转：静止 2.5 s 后才开始，渐入
             PreviewCamera auto = new PreviewCamera();
             auto.setSize(4, 4, 4);
             auto.touch(0);
@@ -233,8 +220,6 @@ public final class PreviewTests {
             near(auto.yaw(), before, 0f, "auto rotate stops when not allowed");
         });
     }
-
-    // ---- 分片拼装 ----
 
     @GameTest(template = EMPTY)
     public static void transferBufferRules(GameTestHelper helper) {
@@ -268,9 +253,6 @@ public final class PreviewTests {
         throw new GameTestAssertException("expected a failure: " + what);
     }
 
-    // ---- 磁盘缓存 ----
-
-    /** 超过上限按「最后访问」删最旧的；读一次算访问；刚写进去的不删。 */
     @GameTest(template = EMPTY)
     public static void diskCacheEviction(GameTestHelper helper) {
         run(helper, () -> {
@@ -284,7 +266,6 @@ public final class PreviewTests {
                 Files.setLastModifiedTime(dir.resolve(a + ".swt"), FileTime.fromMillis(t0));
                 Files.setLastModifiedTime(dir.resolve(b + ".swt"), FileTime.fromMillis(t0 + 1000));
                 check(cache.read(a) != null, "a readable");
-                // 读过 a 以后它最新，b 最旧
                 cache.write(c, new byte[1000], 2500);
                 check(Files.exists(dir.resolve(a + ".swt")), "a was used recently and stays");
                 check(!Files.exists(dir.resolve(b + ".swt")), "b is the oldest and goes");
@@ -298,9 +279,6 @@ public final class PreviewTests {
         });
     }
 
-    // ---- 模板接收流程 ----
-
-    /** 分片收齐 → 进内存、存磁盘；OUTLINE_ONLY 只记尺寸；序号乱了整个作废；内存清掉后从磁盘读回；联机导出存进 export/。 */
     @GameTest(template = EMPTY)
     public static void templateCacheReceive(GameTestHelper helper) {
         run(helper, () -> {
@@ -326,7 +304,6 @@ public final class PreviewTests {
                 CompletableFuture<SwTemplate> hit = cache.request("x", w.hash());
                 check(hit.isDone() && hit.get() == got, "memory hit completes at once");
 
-                // 清掉内存，从磁盘读回（离线：磁盘没有就失败）
                 cache.clear();
                 check(cache.getNow(w.hash()) == null, "memory cleared");
                 CompletableFuture<SwTemplate> disk = cache.request("x", w.hash());
@@ -334,7 +311,6 @@ public final class PreviewTests {
                 CompletableFuture<SwTemplate> missing = cache.request("x", "0123456789abcdef");
                 check(missing.isCompletedExceptionally(), "offline and not on disk fails");
 
-                // 只发外框
                 String big = "fedcba9876543210";
                 cache.onBegin(new S2CTransferBegin(8, 0, big, TransferKind.OUTLINE_ONLY, "", 0, 0, 300, 200, 300));
                 check(cache.outlineOnly(big), "outline only recorded");
@@ -347,14 +323,12 @@ public final class PreviewTests {
                     check(e.getCause() instanceof ClientTemplateCache.OutlineOnlyException, "outline exception type");
                 }
 
-                // 序号乱了：整个传输作废，之后的分片不再收
                 String bad = "1111111111111111";
                 cache.onBegin(new S2CTransferBegin(9, 0, bad, TransferKind.TEMPLATE, "", 10, 2, 1, 1, 1));
                 cache.onPart(new S2CTransferPart(9, 1, new byte[5]));
                 check(cache.getNow(bad) == null && cache.progress(bad) == 0f, "broken transfer dropped");
                 cache.onAbort(new S2CTransferAbort(9, Component.literal("gone")));
 
-                // 联机导出
                 byte[] export = {1, 2, 3, 4, 5};
                 cache.onBegin(new S2CTransferBegin(10, 3, "", TransferKind.EXPORT_FILE, "../海边小屋.schem",
                         export.length, 1, 0, 0, 0));
@@ -373,9 +347,6 @@ public final class PreviewTests {
         });
     }
 
-    // ---- 方块网格 ----
-
-    /** 稠密存储：空位 / 空气 / structure_void 不画，范围外是空气；计数和建议嵌入层数按设计。 */
     @GameTest(template = EMPTY)
     public static void blockGridDenseAndStats(GameTestHelper helper) {
         run(helper, () -> {
@@ -384,7 +355,6 @@ public final class PreviewTests {
             BlockGrid g = BlockGrid.build(src, 0, () -> false, null);
             check(g != null && g.isDense(), "dense grid");
             PreviewStats s = g.stats();
-            // 20 石头 + 箱子 + 命令方块 + 玻璃 + 水
             check(s.blocks() == 24, "blocks " + s.blocks());
             check(g.filled().length == 24, "filled " + g.filled().length);
             check(s.containers() == 1, "containers " + s.containers());
@@ -400,7 +370,6 @@ public final class PreviewTests {
         });
     }
 
-    /** 体积 > 4M 用稀疏存储，结果和稠密一样。 */
     @GameTest(template = EMPTY, timeoutTicks = 400)
     public static void blockGridSparse(GameTestHelper helper) {
         run(helper, () -> {
@@ -415,8 +384,6 @@ public final class PreviewTests {
         });
     }
 
-    // ---- 简化体素 ----
-
     @GameTest(template = EMPTY)
     public static void lodFaces(GameTestHelper helper) {
         run(helper, () -> {
@@ -424,17 +391,13 @@ public final class PreviewTests {
             LodBuilder.QuadSink sink = (v, argb) -> count[0]++;
             check(LodBuilder.build(solid(8, 8, 8), 2, sink, 0, () -> false, null) == 96, "8³ cube at k=2: 6 × 16");
             check(count[0] == 96, "sink saw every quad");
-            // 3³ 按 k=2 分成 2³ 格，边上的格子只有 1~4 格体积，照样按 1/3 算实心
             check(LodBuilder.build(solid(3, 3, 3), 2, sink, 0, () -> false, null) == 24, "3³ cube: 6 × 4");
-            // 8³ 里只有一个方块：那一格 1/8 < 1/3，不算实心
             check(LodBuilder.build(source(8, 8, 8, BlockPos.asLong(3, 3, 3)), 2, sink, 0, () -> false, null) == 0,
                     "lonely block disappears");
-            // 两个相邻实心格中间那个面不画
             check(LodBuilder.build(solid(4, 2, 2), 2, sink, 0, () -> false, null) == 10, "two cells share a face");
             check(LodBuilder.build(solid(8, 8, 8), 2, sink, 10, () -> false, null) == -1, "quad budget");
             check(LodBuilder.pickK(3_200_000) == 2 && LodBuilder.pickK(3_200_001) == 4
                     && LodBuilder.pickK(25_000_001) == 8, "k thresholds");
-            // 顶点从外面看是逆时针：法线朝外
             float[] v = new float[12];
             for (int dir = 0; dir < 6; dir++) {
                 LodBuilder.face(v, 0, 0, 0, 1, 1, 1, dir);
@@ -447,9 +410,6 @@ public final class PreviewTests {
         });
     }
 
-    // ---- 虚影 ----
-
-    /** 方块格的变换照设计 5.6 的表；连续坐标的矩阵和格子变换一致；转 90° 时足迹互换。 */
     @GameTest(template = EMPTY)
     public static void ghostTransforms(GameTestHelper helper) {
         run(helper, () -> {
@@ -542,7 +502,6 @@ public final class PreviewTests {
         };
     }
 
-    /** 落点预估：水平中心、原点 y = 基准 − 嵌入 + 偏移、起伏、水、取样点个数和合成方式。 */
     @GameTest(template = EMPTY)
     public static void ghostLanding(GameTestHelper helper) {
         run(helper, () -> {
@@ -586,8 +545,6 @@ public final class PreviewTests {
         });
     }
 
-    // ---- 体素射线 ----
-
     @GameTest(template = EMPTY)
     public static void voxelRayPicks(GameTestHelper helper) {
         run(helper, () -> {
@@ -609,8 +566,6 @@ public final class PreviewTests {
         });
     }
 
-    // ---- 在预览里定位（设计 15.3） ----
-
     @GameTest(template = EMPTY)
     public static void locateMovesCameraAndMarks(GameTestHelper helper) {
         run(helper, () -> {
@@ -623,9 +578,7 @@ public final class PreviewTests {
             focus.locate(cell, cam, 1000);
             check(cell.equals(focus.marked()), "定位后应标出那一格");
             long done = 1000 + PreviewCamera.TRANSITION_MS + 1;
-            // 过渡结束后，那一格的中心落在画面正中（视空间的 x、y 为 0）
             Vector3f v = cam.view(done).transformPosition(new Vector3f(10.5f, 1.5f, 2.5f));
-            // target() 是同一条视线在包围盒中心深度上的点，也在画面正中
             Vector3f t = cam.view(done).transformPosition(cam.target());
             near(t.x, 0f, 1e-3f, "target x");
             near(t.y, 0f, 1e-3f, "target y");
@@ -633,7 +586,6 @@ public final class PreviewTests {
             near(v.y, 0f, 1e-3f, "view y");
             check(v.z < 0, "那一格应在镜头前方");
             near(cam.yaw(), 225f + 37 * PreviewCamera.DEG_PER_PX, 1e-3f, "定位不改朝向");
-            // 过渡中途是插值，不会一下跳过去
             PreviewCamera mid = new PreviewCamera();
             mid.setSize(12, 6, 9);
             focus.locate(new BlockPos(0, 0, 0), mid, 0);

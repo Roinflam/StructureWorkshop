@@ -26,7 +26,6 @@ import pers.roinflam.structworkshop.worldgen.GenSnapshot;
 import pers.roinflam.structworkshop.worldgen.GenSnapshotBuilder;
 import pers.roinflam.structworkshop.worldgen.WorldgenServiceImpl;
 
-/** 自存结构乘统一倍率（设计 18.8 第 2、5 条）。全局倍率由假的 OverridesApi 给。 */
 public final class ScaleTests {
     private static final String EMPTY = "empty";
 
@@ -173,7 +172,6 @@ public final class ScaleTests {
             GenEntry plain = compile(w, odd, snap(1f, true), null);
             check(is(plain, 5, 4), "倍率 1 时应该照旧夹成 5 / 4，实际 " + sp(plain));
 
-            // 网格命中数：间距翻倍，同一块区域里正好四分之一
             int a = 0;
             int b = 0;
             for (int cx = -128; cx < 128; cx++) {

@@ -7,7 +7,6 @@ import pers.roinflam.structworkshop.core.SwServices;
 import pers.roinflam.structworkshop.data.SelOp;
 import pers.roinflam.structworkshop.net.NetIo;
 
-/** 滚轮 / 按键调整选区：伸、缩、平移或清除；amount 的范围由服务端查。 */
 public record C2SSelectionOp(SelOp op, Direction dir, int amount) {
     public void write(FriendlyByteBuf buf) {
         buf.writeEnum(op);
@@ -21,7 +20,6 @@ public record C2SSelectionOp(SelOp op, Direction dir, int amount) {
         return new C2SSelectionOp(op, dir, buf.readVarInt());
     }
 
-    /** 服务端收到：交给 library 模块的处理器，权限、限流这些检查都在那边统一做。 */
     public void handle(ServerPlayer sender) {
         SwServices.serverNet().handle(sender, this);
     }

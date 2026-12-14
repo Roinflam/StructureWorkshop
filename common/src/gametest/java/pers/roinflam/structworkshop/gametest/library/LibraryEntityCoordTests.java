@@ -57,13 +57,6 @@ import pers.roinflam.structworkshop.worldgen.CreateCompat;
 import pers.roinflam.structworkshop.worldgen.Placer;
 import pers.roinflam.structworkshop.worldgen.Transforms;
 
-/**
- * 实体 NBT 里的绝对坐标改记相对坐标（设计 6.2 第 5 步、5.6 第 7 步）：
- * 几种写法（前缀 XYZ、{X,Y,Z}、int[3]、列表里的 int[3]、键名含 pos 的 long、GlobalPos 带维度）抓取时变成相对、
- * 盒子外的和不像坐标的不动；放置时 12 种旋转 / 镜像都和原版方块变换落在同一格；没有标记的旧数据原样不动；
- * 真实体（海龟、蜜蜂、村民、拴绳的猪）走一遍抓取 → 旋转镜像放置，读回的家 / 蜂巢 / 记忆 / 拴绳点跟着结构走；
- * 朝向跟着旋转 / 镜像转；刷怪笼刷出来的怪和正在死的不收。
- */
 public final class LibraryEntityCoordTests {
     private static final String XL = "empty_xl";
     private static final String OVERWORLD = "minecraft:overworld";
@@ -77,7 +70,6 @@ public final class LibraryEntityCoordTests {
     private LibraryEntityCoordTests() {
     }
 
-    /** 原版 StructureTemplate.transform（pivot = 0）后平移到放置盒最小角：相对坐标应该落到的世界格。 */
     static BlockPos vanilla(BlockPos local, Vec3i size, Rotation rot, Mirror mir, BlockPos origin) {
         int minX = Integer.MAX_VALUE;
         int minZ = Integer.MAX_VALUE;
@@ -92,7 +84,6 @@ public final class LibraryEntityCoordTests {
         return origin.offset(q.getX() - minX, q.getY(), q.getZ() - minZ);
     }
 
-    /** 和 Placer 第 7 步同一个映射。 */
     static EntityCoords.Mapper mapper(Vec3i size, Rotation rot, Mirror mir, BlockPos origin) {
         int[] rl = new int[2];
         return xyz -> {
@@ -136,7 +127,7 @@ public final class LibraryEntityCoordTests {
             Vec3i size = new Vec3i(10, 6, 6);
             BlockPos leash = new BlockPos(102, 61, 203);
             BlockPos home = new BlockPos(101, 60, 204);
-            BlockPos travel = new BlockPos(112, 60, 200);   // 盒子外 3 格，在外扩范围里
+            BlockPos travel = new BlockPos(112, 60, 200);
             BlockPos far = new BlockPos(500, 60, 200);
             BlockPos brainHome = new BlockPos(108, 64, 201);
             BlockPos hive = new BlockPos(100, 62, 200);
@@ -230,7 +221,6 @@ public final class LibraryEntityCoordTests {
         });
     }
 
-    /** 每种实体抓取前的朝向（度），放置后检查朝向跟着结构转。 */
     private static float yawOf(String id) {
         return switch (id) {
             case "minecraft:turtle" -> 30f;
@@ -241,7 +231,7 @@ public final class LibraryEntityCoordTests {
         };
     }
 
-    /** yaw 对应的水平朝向（原版：0 = +Z，90 = −X）。 */
+    // 原版 yaw：0 朝 +Z，90 朝 −X。
     private static Vec3 facing(float yaw) {
         double r = Math.toRadians(yaw);
         return new Vec3(-Math.sin(r), 0, Math.cos(r));
@@ -265,7 +255,7 @@ public final class LibraryEntityCoordTests {
 
     @GameTest(template = XL, timeoutTicks = 200)
     public static void captureAndPlaceKeepsHomes(GameTestHelper helper) {
-        // 抓取靠 getEntities：等抓取范围的区块实体读完、区段可访问再开测（同 entityFilters）
+        // 抓取靠 getEntities：等抓取范围的区块实体读完、区段可访问再开测。
         helper.startSequence().thenWaitUntil(() -> {
             for (BlockPos p : List.of(new BlockPos(2, 2, 2), new BlockPos(12, 2, 2), new BlockPos(2, 2, 12),
                     new BlockPos(12, 2, 12))) {
@@ -314,7 +304,6 @@ public final class LibraryEntityCoordTests {
             pig.putString("id", "minecraft:pig");
             pig.put("Leash", NbtUtils.writeBlockPos(fence));
             mine.add(spawn(level, pig, helper.absolutePos(new BlockPos(4, 2, 6))));
-            // 刷怪笼刷出来的、正在死的：都不该收
             CompoundTag minion = new CompoundTag();
             minion.putString("id", "minecraft:zombie");
             minion.putString("forge:spawn_type", "SPAWNER");
@@ -370,7 +359,6 @@ public final class LibraryEntityCoordTests {
                     for (Entity e : got) {
                         CompoundTag s = e.saveWithoutId(new CompoundTag());
                         check(!s.contains(EntityCoords.MARK), "放出来的实体不该带标记表");
-                        // 朝向：原朝向向量按原版同一套镜像 / 旋转变换后，应该和放出来的实体朝向一致
                         Vec3 f0 = facing(yawOf(EntityType.getKey(e.getType()).toString()));
                         Vec3 want = StructureTemplate.transform(f0, mir, rot, BlockPos.ZERO)
                                 .subtract(StructureTemplate.transform(Vec3.ZERO, mir, rot, BlockPos.ZERO));
@@ -407,7 +395,6 @@ public final class LibraryEntityCoordTests {
         });
     }
 
-    /** 骑在鸡上的僵尸、坐船的村民这类：抓取后放出来乘客还骑着，手上的东西也在，不会多放一份。 */
     @GameTest(template = XL, timeoutTicks = 200)
     public static void ridersComeAlong(GameTestHelper helper) {
         helper.startSequence().thenWaitUntil(() -> {
@@ -483,7 +470,6 @@ public final class LibraryEntityCoordTests {
         });
     }
 
-    /** 村民睡觉、补货这类时间按抓取时刻记成差值：放进游戏时间更小的世界，不会被当成刚睡过。 */
     @GameTest(template = XL, timeoutTicks = 200)
     public static void villagerTimesFollowWorldClock(GameTestHelper helper) {
         BlockPos rel = new BlockPos(20, 2, 14);
@@ -564,10 +550,6 @@ public final class LibraryEntityCoordTests {
         }).thenExecute(body);
     }
 
-    /**
-     * 模板里骑着的掉落物、刷怪笼刷出的怪放置时剔掉（抓取只筛根实体）；叠骑超过 {@link Placer#MAX_RIDER_DEPTH} 层的
-     * 整个不放，放出来的每层都换了新 UUID。
-     */
     @GameTest(template = XL, timeoutTicks = 200)
     public static void ridersFilteredAndCapped(GameTestHelper helper) {
         BlockPos rel = new BlockPos(20, 2, 2);
@@ -630,7 +612,6 @@ public final class LibraryEntityCoordTests {
         }));
     }
 
-    /** 重新初始化实体时只有根实体跑 finalizeSpawn，乘客照模板原样（不另找坐骑、不改装备）。 */
     @GameTest(template = XL, timeoutTicks = 200)
     public static void refreshFinalizesRootOnly(GameTestHelper helper) {
         BlockPos rel = new BlockPos(20, 2, 8);
@@ -666,7 +647,7 @@ public final class LibraryEntityCoordTests {
         }));
     }
 
-    /** 还挂着战利品表的箱子清空后再换掉方块，不能把表抽出来的东西掉一地（clearContent 不抽表）。 */
+    // clearContent 不抽战利品表，换掉方块时不能把表里的东西掉一地。
     @GameTest(template = XL)
     public static void lootChestClearsWithoutDrops(GameTestHelper helper) {
         LbKit.run(helper, () -> {
@@ -682,10 +663,6 @@ public final class LibraryEntityCoordTests {
         });
     }
 
-    /**
-     * 机械动力的装置实体（轴承上的木板之类）在格子角上，按格子换算：所在格、ControllerRelative 指的控制方块、
-     * Contraption.Anchor 三者都和原版方块变换落在同一格。没有 ControllerRelative 的实体不认。
-     */
     @GameTest(template = XL)
     public static void createContraptionFollowsRotation(GameTestHelper helper) {
         LbKit.run(helper, () -> {
@@ -727,11 +704,6 @@ public final class LibraryEntityCoordTests {
         });
     }
 
-    /**
-     * 装置实体里的方块列表按装置自己的坐标系存（相对锚点），结构转了要整份跟着转：方块位置和朝向、座位、胶水范围、
-     * 轴承 Facing、转轴和角度、乘客里矿车装置的起始朝向和偏航。拿几何关系核：转之前的样子整体转过去，
-     * 和转之后的数据画出来的样子一致。不转不镜像时一个字都不改。
-     */
     @GameTest(template = XL)
     public static void createContraptionBlocksFollowRotation(GameTestHelper helper) {
         LbKit.run(helper, () -> {
@@ -789,7 +761,6 @@ public final class LibraryEntityCoordTests {
                     check(glue.getXsize() * glue.getZsize() == 9 && glue.getYsize() == 2, "胶水范围大小变了 " + tag + "：" + glue);
                     Direction facing = Direction.from3DDataValue(c.getInt("Facing"));
                     check(facing == rot.rotate(mir.mirror(Direction.NORTH)), "轴承 Facing 没转 " + tag + "：" + facing);
-                    // 转之前绕轴转 30° 再整体转过去，和转之后绕新轴转新角度，要落在同一点
                     Direction.Axis axis = Direction.Axis.byName(b.getString("Axis").toLowerCase(Locale.ROOT));
                     check(axis == facing.getAxis(), "转轴没跟着 Facing " + tag + "：" + axis);
                     Vec3 u = new Vec3(1, 0.5, -2);
@@ -850,13 +821,12 @@ public final class LibraryEntityCoordTests {
         return l;
     }
 
-    /** 原版结构变换的线性部分（绕原点格的中心），用在格子中心的点上。 */
     private static Vec3 turn(Vec3 v, Rotation rot, Mirror mir) {
         Vec3 c = StructureTemplate.transform(v.add(0.5, 0, 0.5), mir, rot, BlockPos.ZERO);
         return c.subtract(0.5, 0, 0.5);
     }
 
-    /** 机械动力 VecHelper.rotate 的约定：三根轴都是右手。 */
+    // 机械动力 VecHelper.rotate 的约定：三根轴都是右手。
     private static Vec3 spin(Vec3 v, double deg, Direction.Axis axis) {
         double a = Math.toRadians(deg);
         double s = Math.sin(a);

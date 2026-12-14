@@ -43,7 +43,6 @@ import pers.roinflam.structworkshop.core.Perm;
 import pers.roinflam.structworkshop.core.Replies;
 import pers.roinflam.structworkshop.core.SwPermissions;
 
-/** /sw terrain 下的子命令（DESIGN 19.10）。 */
 public final class TerrainFitCommands {
     // here 里一个结构最多列这么多个 piece，村庄动辄几十个，全列会刷屏
     private static final int MAX_PIECE_LINES = 32;
@@ -79,8 +78,6 @@ public final class TerrainFitCommands {
         return Component.translatable(r.langKey());
     }
 
-    // ---- status
-
     private static int status(CommandContext<CommandSourceStack> c) {
         CommandSourceStack src = c.getSource();
         Replies.ok(src, tr(TerrainFitService.enabledInConfig() ? "status.enabled" : "status.disabled"));
@@ -112,8 +109,6 @@ public final class TerrainFitCommands {
                 TerrainFitConfig.read(TerrainFitConfig.CUT_WIDTH, d.cutWidth()));
     }
 
-    // ---- on / off
-
     private static int toggle(CommandContext<CommandSourceStack> c, boolean on) {
         CommandSourceStack src = c.getSource();
         if (TerrainFitService.enabledInConfig() == on) {
@@ -131,8 +126,6 @@ public final class TerrainFitCommands {
         Replies.ok(src, tr(on ? "turned_on" : "turned_off"));
         return 1;
     }
-
-    // ---- here
 
     private static int here(CommandContext<CommandSourceStack> c) {
         CommandSourceStack src = c.getSource();
@@ -167,7 +160,6 @@ public final class TerrainFitCommands {
         if (starts.isEmpty()) {
             Replies.line(src, tr("here.none"));
         }
-        // 一片区块里常有同一种小结构的好几个起点，内容一字不差的合成一组，标个数
         Map<String, List<Component>> groups = new LinkedHashMap<>();
         Map<String, Integer> counts = new HashMap<>();
         for (StructureStart st : starts) {
@@ -263,7 +255,6 @@ public final class TerrainFitCommands {
                 level.getChunkSource().randomState());
     }
 
-    /** 第 1、2 条：按世界判的；都没中时为 null。 */
     @Nullable
     private static FitReason worldReason(FitRules rules, ServerLevel level) {
         if (!rules.enabled()) {
@@ -274,8 +265,6 @@ public final class TerrainFitCommands {
         }
         return null;
     }
-
-    // ---- why
 
     private static int why(CommandContext<CommandSourceStack> c, ResourceLocation id) {
         CommandSourceStack src = c.getSource();
@@ -301,7 +290,7 @@ public final class TerrainFitCommands {
         return 1;
     }
 
-    // 照 DESIGN 19.4 的顺序一条条列，第一条能下结论的停下
+    // 一条条列，第一条能下结论的停下
     private static FitReason walk(CommandSourceStack src, FitRules rules, ServerLevel level, ResourceLocation id,
                                   FitRules.Verdict v) {
         boolean globalOff = !rules.enabled();

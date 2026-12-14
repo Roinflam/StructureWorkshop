@@ -15,11 +15,7 @@ import net.minecraft.world.item.Items;
 import pers.roinflam.structworkshop.core.SwClientConfig;
 import pers.roinflam.structworkshop.data.ToastKind;
 
-/**
- * 控件陈列页（/swclient kit）：每种控件的各种状态摆在一屏里，开发时看效果、截图验收时对照（设计 12.3 UK 的验收清单）。
- * 顶栏可以切界面倍数（auto / follow / 1~6）、舒适 / 紧凑两种密度、减少动效，右上角显示这一页每帧的绘制耗时。
- * 悬停、按下、焦点这些平时要动手才看得到的状态，用定格的副本并排摆出来。
- */
+// 悬停、按下、焦点这些平时要动手才看得到的状态，用定格的副本并排摆出来
 public final class KitGalleryScreen extends SwScreen {
     private static boolean compact;
 
@@ -39,8 +35,6 @@ public final class KitGalleryScreen extends SwScreen {
         return Component.translatable("structworkshop.ui.gallery." + key, args);
     }
 
-    // ================================================================ 排版
-
     @Override
     protected void buildLayout(float w, float h) {
         float margin = w < 480 ? 4 : w < 720 ? 8 : 12;
@@ -51,7 +45,6 @@ public final class KitGalleryScreen extends SwScreen {
         winY = LayoutMath.snap((h - winH) / 2f, s);
         barH = compact ? 22f : 28f;
 
-        // 顶栏右侧：关闭、减少动效、倍数、密度
         float by = winY + (barH - UiTheme.H_MD) / 2f + 1f;
         float x = winX + winW - 8f;
         SwIconButton close = addSw(new SwIconButton(UiIcon.CLOSE, t("close"), this::onClose));
@@ -83,7 +76,6 @@ public final class KitGalleryScreen extends SwScreen {
             try {
                 SwClientConfig.UI_SCALE.set(v);
             } catch (RuntimeException ignored) {
-                // 同上
             }
         }));
         x -= 72f + UiTheme.S3;
@@ -102,7 +94,6 @@ public final class KitGalleryScreen extends SwScreen {
             density.visible = false;
         }
 
-        // 内容：按宽度分一到三栏
         float innerW = winW - 2f;
         int cols = innerW >= 900f ? 3 : innerW >= 580f ? 2 : 1;
         Columns columns = new Columns(cols, UiTheme.S5);
@@ -165,8 +156,6 @@ public final class KitGalleryScreen extends SwScreen {
         out.add(feedback());
         return out;
     }
-
-    // ================================================================ 各分组
 
     private SwPanel buttons() {
         SwPanel p = section(t("sec.buttons"));
@@ -521,8 +510,6 @@ public final class KitGalleryScreen extends SwScreen {
         return p;
     }
 
-    // ================================================================ 绘制
-
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float pt) {
         long t0 = System.nanoTime();
@@ -554,9 +541,6 @@ public final class KitGalleryScreen extends SwScreen {
         }
     }
 
-    // ================================================================ 陈列用的小容器
-
-    /** 几栏并排，每栏一个纵向面板。 */
     private static final class Columns extends SwWidget {
         private final List<SwPanel> cols = new ArrayList<>();
         private final float gap;
@@ -612,7 +596,6 @@ public final class KitGalleryScreen extends SwScreen {
         }
     }
 
-    /** 一行演示：左边一个小标题，右边若干控件自动换行。宽度给 0 时按控件自己想要的宽度。 */
     private static final class Demo extends SwWidget {
         private static final float CAP_W = 58f;
         private final List<SwWidget> items = new ArrayList<>();
@@ -648,7 +631,6 @@ public final class KitGalleryScreen extends SwScreen {
             return Math.min(w, avail);
         }
 
-        /** 排版；apply 为真时顺带设好子控件的位置。返回总高。 */
         private float flow(float x0, float y0, float width, boolean apply) {
             float avail = Math.max(20f, width - capW());
             float x = 0f;
@@ -704,7 +686,6 @@ public final class KitGalleryScreen extends SwScreen {
         }
     }
 
-    /** 固定高度地放一个控件（列表这类自己滚动的东西）。 */
     private static final class Fixed extends SwWidget {
         private final SwWidget child;
         private final float height;
@@ -742,7 +723,6 @@ public final class KitGalleryScreen extends SwScreen {
         }
     }
 
-    /** 装饰件：品牌线、木纹、图纸底 + 括号 + 等轴方块 + 尺寸线、徽标、维度卡片。 */
     private static final class DecorDemo extends SwWidget {
         DecorDemo() {
             super(Component.empty());
@@ -758,7 +738,6 @@ public final class KitGalleryScreen extends SwScreen {
             float x = fx();
             float y = fy();
             float w = fw();
-            // 木纹条（顶栏同款）
             try (UiBatch b = UiBatch.begin(g)) {
                 UiDecor.panel(b, x, y, w, 20f, Ui.metrics().radius());
                 UiDecor.brandLine(b, x, y, w);
@@ -767,11 +746,9 @@ public final class KitGalleryScreen extends SwScreen {
             try (UiBatch b = UiBatch.begin(g)) {
                 b.text(t("decor.wood"), x + UiTheme.S4, UiText.centerY(y, 20f, TextRole.CAPTION), TextRole.CAPTION,
                         UiTheme.TEXT_SECONDARY);
-                // 图纸底 + 括号 + 方块 + 尺寸线
                 float py = y + 26f;
                 float pw = Math.min(150f, w * 0.5f);
                 float ph = 96f;
-                // 预览框以后走 PREVIEW_FRAME；现在演示的是工坊自己的图纸底，圆角照工坊
                 UiDecor.blueprint(b, x, py, pw, ph, UiTheme.R_LG);
                 UiDecor.cornerBrackets(b, x, py, pw, ph, 4f, 7f, 2f, Ui.palette().accent());
                 float cx = x + pw / 2f;
@@ -781,7 +758,6 @@ public final class KitGalleryScreen extends SwScreen {
                 UiDraw.line(b, cx, cy + 33f, cx + 22f, cy + 22f, 1f, UiTheme.AXIS_Z);
                 UiDraw.line(b, cx - 28f, cy - 11f, cx - 28f, cy + 15f, 1f, UiTheme.AXIS_Y);
                 drawPill(b, Component.literal("12 × 8 × 15"), x + 8f, py + 8f);
-                // 徽标
                 float bx = x + pw + UiTheme.S5;
                 float by = py;
                 for (int i = 0; i < 6; i++) {
@@ -796,7 +772,6 @@ public final class KitGalleryScreen extends SwScreen {
                 float bx2 = x + pw + UiTheme.S5;
                 UiDecor.badgeNeutral(b, t("decor.ring"), bx2, by);
                 by += UiDecor.badgeHeight() + UiTheme.S4;
-                // 维度卡片：选中 / 未选
                 float cw = Math.max(40f, (x + w - bx2 - UiTheme.S3) / 2f);
                 card(b, bx2, by, cw, 22f, t("dim.overworld"), 0xFF8FBF5A, true);
                 card(b, bx2 + cw + UiTheme.S3, by, cw, 22f, t("dim.nether"), 0xFFC2503A, false);
@@ -807,13 +782,11 @@ public final class KitGalleryScreen extends SwScreen {
                 UiDraw.roundRectStroke(b, bx2 + cw + UiTheme.S3, ey, cw, 22f, Ui.metrics().radius() + 1f, 1f, 0x8CE5574B);
                 b.text(t("decor.excluded"), bx2 + cw + UiTheme.S3 + UiTheme.S3,
                         UiText.centerY(ey, 22f, TextRole.BODY), TextRole.BODY, UiTheme.DANGER_TEXT);
-                // 分组标记 + 虚线
                 float sy = py + ph + UiTheme.S5;
                 UiDecor.sectionMark(b, x, sy, 3f);
                 b.text(t("decor.section"), x + 6f, sy - 3f, TextRole.BODY, UiTheme.TEXT_SECONDARY);
                 UiDecor.dashedHLine(b, x + 6f + UiText.width(t("decor.section"), TextRole.BODY) + UiTheme.S3,
                         x + w, sy + 1.5f, 1.5f, 1.5f, UiDecor.SECTION_RULE);
-                // 选区两点
                 float dy = sy + 14f;
                 UiDraw.roundRect(b, x, dy, 6f, 6f, 1.5f, UiTheme.SEL_P1);
                 b.text(t("decor.p1"), x + 9f, dy - 1f, TextRole.CAPTION, UiTheme.TEXT_SECONDARY);
@@ -849,7 +822,6 @@ public final class KitGalleryScreen extends SwScreen {
         }
     }
 
-    /** 全部 48 个图标，悬停显示名字；最后一行是同一个图标在几种颜色下的样子。 */
     private static final class IconGrid extends SwWidget {
         private static final float CELL = 18f;
 
@@ -879,7 +851,6 @@ public final class KitGalleryScreen extends SwScreen {
                     boolean hov = isHovered && mx >= x && mx < x + CELL && my >= y && my < y + CELL;
                     if (hov) {
                         hovered = all[i];
-                        // 图标格只在这张样张页上有，悬停底照工坊画
                         UiDraw.roundRect(b, x + 1f, y + 1f, CELL - 2f, CELL - 2f, UiTheme.R_SM,
                                 UiTheme.withAlpha(UiTheme.HOVER_OVERLAY, 1.6f));
                     }
@@ -902,10 +873,6 @@ public final class KitGalleryScreen extends SwScreen {
         }
     }
 
-    /**
-     * 绘制规则的现场检查：批里登记的字和图标画在形状之上；批关掉之后原版 blit（物品图标）照常画；
-     * 点「嵌套检查」后下一帧故意在开着的批里再 begin 一次，把抛出的说明用提示条显示出来。
-     */
     private final class RenderCheck extends SwWidget {
         RenderCheck() {
             super(Component.empty());
@@ -923,7 +890,6 @@ public final class KitGalleryScreen extends SwScreen {
                 b.icon(UiIcon.CHECK, fx() + 4f, fy() + 6f, UiTheme.ICON, UiTheme.SUCCESS);
                 b.text(t("render.over_shape"), fx() + 18f, UiText.centerY(fy(), fh(), TextRole.CAPTION),
                         TextRole.CAPTION, UiTheme.TEXT_PRIMARY);
-                // 文字登记之后再加的形状，照样压在字下面
                 UiDraw.roundRect(b, fx() + fw() - 30f, fy() + 4f, 8f, fh() - 8f, 2f, Ui.palette().accent());
                 if (nestedCheckPending) {
                     nestedCheckPending = false;
@@ -945,7 +911,6 @@ public final class KitGalleryScreen extends SwScreen {
         }
     }
 
-    /** 表单型模态框：几个参数行，看模态框里的控件、滚动和按钮。 */
     private static final class FormModal extends SwModal {
         FormModal() {
             super(t("form.title"), 300f);

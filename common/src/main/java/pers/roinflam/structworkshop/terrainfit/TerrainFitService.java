@@ -24,7 +24,7 @@ import pers.roinflam.structworkshop.net.c2s.C2STerrainFitSet;
 import pers.roinflam.structworkshop.net.s2c.S2CTerrainFitState;
 import pers.roinflam.structworkshop.service.TerrainFitApi;
 
-/** TerrainFitApi 的实现：默认结论、57 号包、给开着结构库的人推 58（DESIGN 19.10）。 */
+// 状态走 57 号包，给开着结构库的人推 58
 public final class TerrainFitService implements TerrainFitApi {
     private static final Logger LOGGER = LogUtils.getLogger();
 
@@ -48,7 +48,7 @@ public final class TerrainFitService implements TerrainFitApi {
         this.subscribers = subscribers;
     }
 
-    /** 装在 SwServices 里的那个；测试换了替身时为 null。 */
+    // 测试换了替身时为 null
     @Nullable
     public static TerrainFitService active() {
         return SwServices.terrainFit() instanceof TerrainFitService s ? s : null;
@@ -114,10 +114,7 @@ public final class TerrainFitService implements TerrainFitApi {
         out.send(List.of(player), s);
     }
 
-    /**
-     * 改总开关：写配置文件、重建快照、推 58。配置还没读进来时返回 false。
-     * 文件监视线程之后还会发一次 Reloading，那次和上次推的一样，不会重推。
-     */
+    // 文件监视线程之后还会发一次 Reloading，那次和上次推的一样，不会重推
     public boolean setEnabled(MinecraftServer server, boolean value, String by) {
         if (TerrainFitConfig.ENABLED == null || !SwConfig.SPEC.isLoaded()) {
             return false;

@@ -13,10 +13,6 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import pers.roinflam.structworkshop.data.ToastKind;
 
-/**
- * 界面内的提示条（每个 SwScreen 一个，用 {@link SwScreen#toasts()} 取）：底部居中的胶囊，最多同时三条，新的在最下面。
- * 停留普通 4 s、带操作 6 s、出错 8 s，鼠标停在上面时不走表；进出 160 ms 上滑淡入 / 淡出。
- */
 public final class SwToastHost {
     private static final int MAX = 3;
     private static final float H = 18f;
@@ -40,7 +36,6 @@ public final class SwToastHost {
         long remainingMs;
         long lastNs;
         boolean leaving;
-        // 这一帧的位置
         float x;
         float y;
         float w;
@@ -60,10 +55,8 @@ public final class SwToastHost {
         }
     }
 
-    /**
-     * 原版进度提示条的样子（Motion.toast = SLIDE_RIGHT）：右上角一条条往下排，32 高、至少 160 宽，从右边滑进滑出；
-     * 图标 16 在 8, 8（主题按 16 的格换成物品图标），字从 30 起，一行时竖直居中、两行时在 7 和 18。
-     */
+    // 照原版进度提示条：32 高、至少 160 宽，图标 16 在 (8, 8)，字从 30 起，
+    // 一行竖直居中，两行在 7 和 18。
     private static final float V_H = 32f, V_MIN_W = 160f, V_TEXT_X = 30f, V_PAD_R = 8f;
     /** 原版提示条滑进滑出各 600 ms。 */
     private static final int SLIDE_MS = 600;
@@ -76,7 +69,6 @@ public final class SwToastHost {
         show(kind, text, null, null);
     }
 
-    /** 带一个操作按钮的提示，点按钮时执行 onAction。 */
     public void show(ToastKind kind, Component text, @Nullable Component action, @Nullable Runnable onAction) {
         this.lastKind = kind;
         this.lastText = text;
@@ -90,19 +82,16 @@ public final class SwToastHost {
         }
     }
 
-    /** 最近一条提示的种类，没有时为 null。 */
     @Nullable
     public ToastKind lastKind() {
         return lastKind;
     }
 
-    /** 最近一条提示的文字，没有时为 null。 */
     @Nullable
     public Component lastText() {
         return lastText;
     }
 
-    /** 现在还显示着几条。 */
     public int visibleCount() {
         int n = 0;
         for (Entry e : entries) {
@@ -129,7 +118,6 @@ public final class SwToastHost {
         };
     }
 
-    /** 提示种类的图标色，取 p 这套配色里的成功 / 警告 / 危险 / 信息色。 */
     static int colorOf(ToastKind kind, Palette p) {
         return switch (kind) {
             case OK -> p.success();
@@ -163,7 +151,6 @@ public final class SwToastHost {
         }
     }
 
-    /** 字最宽多少：一行放不下就折成两行（第二行再放不下截短）。 */
     private static float rightTextMax(float uiW, float actW) {
         return Math.max(40f, Math.min(240f, uiW - 40f) - actW);
     }

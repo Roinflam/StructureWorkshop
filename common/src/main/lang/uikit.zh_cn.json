@@ -210,6 +210,8 @@
   "structworkshop.ui.theme.advancement.desc": "进度窗口的边框和标签页",
   "structworkshop.ui.theme.workshop": "工坊",
   "structworkshop.ui.theme.workshop.desc": "炭黑底色与铜色边框",
+  "structworkshop.ui.theme.moonlit": "月夜像素",
+  "structworkshop.ui.theme.moonlit.desc": "暮色与月夜交替的像素窗景",
   "structworkshop.ui.theme.current": "使用中",
   "structworkshop.ui.theme.not_ready": "尚未完成",
   "structworkshop.ui.theme.not_ready_tip": "此主题尚在制作中，目前只能使用工坊主题。",

@@ -14,11 +14,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import pers.roinflam.structworkshop.core.SwConfig;
 
-/**
- * stripCommandBlocks 开着时，抓取和导入对实体、方块实体数据做的清理。
- * 管的是原版只许 OP 设数据的那几类：命令方块矿车、falling_block、刷怪笼（方块和矿车），
- * 告示牌、讲台（载入时以 2 级权限解析文字里的 nbt / selector / score，告示牌还能带点击命令）。
- */
+// 管的是原版只许 OP 设数据的那几类：命令方块矿车、falling_block、刷怪笼（方块和矿车），
+// 告示牌、讲台（载入时以 2 级权限解析文字里的 nbt / selector / score，告示牌还能带点击命令）
 public final class CommandStrip {
     // 后两个是 1.11～1.12 和更早的叫法，导入时一般已经被 DataFixer 改掉，留着防没改到的
     private static final Set<String> COMMAND_MINECARTS = Set.of("minecraft:command_block_minecart",
@@ -34,7 +31,7 @@ public final class CommandStrip {
     private CommandStrip() {
     }
 
-    /** stripCommandBlocks 的当前值；配置还没载入时按开着算。 */
+    // 配置还没载入时按开着算
     public static boolean enabled() {
         try {
             return SwConfig.CAPTURE_STRIP_COMMAND_BLOCKS.get();
@@ -43,7 +40,6 @@ public final class CommandStrip {
         }
     }
 
-    /** 实体 NBT 的 id，转小写、补全命名空间后再比；认不出返回空串。 */
     static String entityId(CompoundTag nbt) {
         ResourceLocation id = ResourceLocation.tryParse(nbt.getString("id").toLowerCase(Locale.ROOT));
         return id == null ? "" : id.toString();
@@ -54,10 +50,7 @@ public final class CommandStrip {
         return id != null && COMMAND_BLOCKS.contains(id.toString());
     }
 
-    /**
-     * 要整个丢掉的实体：命令方块矿车、方块是命令方块的 falling_block，或者乘客里（逐层）有这两样的。
-     * 嵌套太深的也当要丢，免得清理时一层层递归下去。
-     */
+    // 嵌套太深的也当要丢，免得清理时一层层递归下去
     public static boolean isCommandEntity(CompoundTag nbt) {
         return isCommandEntity(nbt, 0);
     }
@@ -82,10 +75,7 @@ public final class CommandStrip {
         return false;
     }
 
-    /**
-     * 留下的实体再清一遍（原地改）：刷怪笼矿车的刷怪数据、falling_block 带的方块实体数据、
-     * 文字展示实体的文字（载入时同样以 2 级权限解析），乘客逐层。先用 {@link #isCommandEntity} 筛过再调。
-     */
+    // 先用 isCommandEntity 筛过再调
     public static void cleanEntity(CompoundTag nbt) {
         cleanEntity(nbt, 0);
     }
@@ -105,7 +95,6 @@ public final class CommandStrip {
         }
     }
 
-    /** 方块实体数据（原地改）：告示牌文字、刷怪笼的刷怪数据、讲台上成书的页面。 */
     public static void cleanBlockEntity(CompoundTag be) {
         cleanBlockEntity(be, 0);
     }
@@ -118,10 +107,7 @@ public final class CommandStrip {
         }
     }
 
-    /**
-     * 刷怪笼（方块和矿车同一套键）：SpawnData 里的实体要丢就整个去掉 SpawnData，
-     * SpawnPotentials 里要丢的那几项删掉，留下的逐层清理。去掉 SpawnData 后原版会从 SpawnPotentials 里另挑，都没有就是空笼。
-     */
+    // 去掉 SpawnData 后原版会从 SpawnPotentials 里另挑，都没有就是空笼
     private static void cleanSpawner(CompoundTag tag, int depth) {
         if (tag.contains("SpawnData", Tag.TAG_COMPOUND)) {
             CompoundTag data = tag.getCompound("SpawnData");
@@ -172,11 +158,8 @@ public final class CommandStrip {
         }
     }
 
-    /**
-     * 告示牌每行重新解析、规范化：点击事件去掉（点一下就以告示牌身份跑命令），
-     * 含 nbt / selector / score 的整行换成纯文字（载入时会以 2 级权限解析），解析不了的换成空行。
-     * 新旧两种存法都管（front_text / back_text 和 1.20 以前的 Text1～4）。原地改。
-     */
+    // 点击事件去掉（点一下就以告示牌身份跑命令）；含 nbt / selector / score 的整行换成纯文字，因为载入时会以 2 级权限解析。
+    // 新旧两种存法都管（front_text / back_text 和 1.20 以前的 Text1～4）。
     static void cleanSign(CompoundTag be) {
         for (String side : new String[]{"front_text", "back_text"}) {
             if (be.contains(side, Tag.TAG_COMPOUND)) {
@@ -199,10 +182,7 @@ public final class CommandStrip {
         }
     }
 
-    /**
-     * 一段文字组件 JSON 的安全版本。用宽松解析：严格解析能读的它都能读，输出一律是规范化的严格 JSON，
-     * 原版不管用哪种解析读回来都一样。解析不了时返回 fallback 的纯文字（null 就是空行）。
-     */
+    // 用宽松解析：严格解析能读的它都能读，输出一律是规范化的严格 JSON，原版不管用哪种解析读回来都一样
     static String cleanText(String json, String fallback) {
         Component c;
         try {

@@ -7,10 +7,6 @@ import it.unimi.dsi.fastutil.booleans.BooleanConsumer;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 
-/**
- * 复选框：10×10、R_XS 圆角，没勾时深井底 + 暖白描边，勾上是铜色底 + 深棕勾；标签在右边，整行可点，Space / Enter 切换。
- * 对话框里「以后不再询问」之类的勾选项用它（开关 SwToggle 用于设置项）。
- */
 public class SwCheckbox extends SwWidget {
     private static final float BOX = 10f;
     /** 图册的方框贴图 11×10（框 9×9 在左下，勾尖甩出右上角），字隔 2 跟在后面。 */
@@ -30,7 +26,6 @@ public class SwCheckbox extends SwWidget {
     private float square;
     private float squareGap;
 
-    /** 大于 0 时画成这么大的方框、字隔 gap 白字（进度主题表单里的 20 见方复选框），不看主题的默认尺寸。 */
     public SwCheckbox square(float size, float gap) {
         this.square = size;
         this.squareGap = gap;

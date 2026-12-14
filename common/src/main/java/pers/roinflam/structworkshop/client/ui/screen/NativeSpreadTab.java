@@ -20,10 +20,6 @@ import pers.roinflam.structworkshop.data.NativeKind;
 import pers.roinflam.structworkshop.data.NativeStructureSummary;
 import pers.roinflam.structworkshop.data.PlacementKind;
 
-/**
- * 结构详情的「分布」页：内容都属于结构集（一个结构在几个集里时上面选集）。按集的摆放方式分四种：
- * 网格（含自己另存间距的）、环形、别的摆放；不在集里的整页一句说明。
- */
 final class NativeSpreadTab {
     private final NativeDetailPanel panel;
     private final NativeClientState st = NativeClientState.get();
@@ -140,7 +136,6 @@ final class NativeSpreadTab {
         return fr;
     }
 
-    /** 提示条写这些设置属于哪个集、几个结构共用；下面列同集的别的结构，点了跳过去。 */
     private void header(SwPanel p, ResourceLocation set, NativeDetail d) {
         int n = Math.max(1, d.members().size());
         p.add(new SwLabel(Names.t("native.spread.owner", set.toString(), n)).tone(SwLabel.Tone.INFO));

@@ -14,10 +14,8 @@ import pers.roinflam.structworkshop.core.Perm;
 import pers.roinflam.structworkshop.core.SwIds;
 import pers.roinflam.structworkshop.core.SwPermissions;
 
-/**
- * Forge 的权限节点。默认解析器就是 {@link SwPermissions#defaultAllowed}，离线查询一律不给；
- * 混合端（如 Mohist）把 PermissionAPI 接到 Bukkit 权限，那边配置里的 OP 等级不起作用、要给节点。
- */
+// 默认解析器就是 SwPermissions#defaultAllowed，离线查询一律不给；
+// 混合端（Mohist 之类）把 PermissionAPI 接到 Bukkit 权限，那边配置里的 OP 等级不起作用、要给节点
 public final class ForgePermissions {
     private static final PermissionNode<Boolean> VIEW = node(Perm.VIEW);
     private static final PermissionNode<Boolean> EDIT = node(Perm.EDIT);

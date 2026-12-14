@@ -16,10 +16,6 @@ import pers.roinflam.structworkshop.data.RemapRule;
 import pers.roinflam.structworkshop.data.RemapStatus;
 import pers.roinflam.structworkshop.net.s2c.S2CRemapResult;
 
-/**
- * 缺失方块处理框（规格 7.3）的纯逻辑：三选一和规则的对应、卡片在 960×540 / 427×240 两种弹窗宽下各块不重叠不出界、
- * 批量行放不下时统计换行、选方块网格贴边且格子不重叠、搜索、应用结果的计数。
- */
 public final class RemapScreenTests {
     private static final String EMPTY = "empty";
     private static final ResourceLocation STONE = ResourceLocation.tryParse("minecraft:stone");

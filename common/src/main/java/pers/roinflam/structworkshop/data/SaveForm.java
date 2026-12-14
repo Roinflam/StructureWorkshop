@@ -4,10 +4,7 @@ import java.util.List;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 
-/**
- * 保存对话框提交的表单（C2SSaveRequest 带着它）。
- * 列表条数按「最长样本编码后仍小于 32767 字节」定：标签 8 个、忽略方块 32 项、维度 32 个、群系 32 项。
- */
+// 列表条数按「最长样本编码后仍小于 32767 字节」定：标签 8 个、忽略方块 32 项、维度 32 个、群系 32 项。
 public record SaveForm(String id, String name, String description, String category, List<String> tags, CaptureAir air,
                        EntityFilter entities, List<String> ignore, boolean stripStructureBlocks, int sink,
                        ConflictPolicy conflict, boolean generate, Rarity rarity, SimplePlace place,
@@ -54,7 +51,6 @@ public record SaveForm(String id, String name, String description, String catego
                 generate, rarity, place, dims, biomes);
     }
 
-    /** 换一个分类键（服务端规范化分类名用）。 */
     public SaveForm withCategory(String c) {
         return new SaveForm(id, name, description, c, tags, air, entities, ignore, stripStructureBlocks, sink, conflict,
                 generate, rarity, place, dims, biomes);

@@ -4,10 +4,7 @@ import java.lang.reflect.Method;
 import javax.annotation.Nullable;
 import net.minecraft.Util;
 
-/**
- * 探测有没有开着光影包（Oculus / Iris 的公开接口 IrisApi，用反射找，没装就当没开）。
- * 结果缓存一秒，HUD 每帧问也不费事。
- */
+// Oculus / Iris 的公开接口 IrisApi 用反射找，没装就当没开；结果缓存一秒，HUD 每帧问也不费事
 final class ShaderProbe {
     private static final String API = "net.irisshaders.iris.api.v0.IrisApi";
     private static final long CACHE_MS = 1000L;

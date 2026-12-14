@@ -12,13 +12,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 
-/**
- * 试放用的地形：真实方块，要求区块已加载（没加载的抛 {@link TerrainSampler.Unloaded}）。
- * <p>
- * 实时世界的 OCEAN_FLOOR 把树叶、原木都算地面，和噪声阶段只有地形的 *_WG 不是一回事，所以不直接用高度图：
- * 从 WORLD_SURFACE 往下扫，跳过树、植物、雪层和所有不挡路的方块，第一块地形类实心方块之上就是 floorY；
- * 流体照算进 surfY。这样森林里试放不会把基准高度抬到树冠上。只在主线程用。
- */
+// 实时世界的 OCEAN_FLOOR 把树叶、原木都算地面，和噪声阶段只有地形的 *_WG 不是一回事，所以不直接用高度图：从 WORLD_SURFACE 往下扫，跳过树、植物、雪层和所有不挡路的方块，第一块地形类实心方块之上就是 floorY，流体照算进 surfY。
+// 这样森林里试放不会把基准高度抬到树冠上；只在主线程用
 public final class LiveTerrainSampler implements TerrainSampler {
     private final ServerLevel level;
     private final Long2IntOpenHashMap floors = new Long2IntOpenHashMap();
@@ -30,10 +25,7 @@ public final class LiveTerrainSampler implements TerrainSampler {
         this(level, Integer.MAX_VALUE);
     }
 
-    /**
-     * @param scanTop 往下扫的起点上限：取地面时从 min(WORLD_SURFACE, scanTop) 开始扫。
-     *                在地下的空间里（矿洞里、挖空的测试区）只看这一层以下的地形时用
-     */
+    // scanTop 是往下扫的起点上限，取地面时从 min(WORLD_SURFACE, scanTop) 开始扫；在地下的空间里（矿洞里、挖空的测试区）只看这一层以下的地形时用
     public LiveTerrainSampler(ServerLevel level, int scanTop) {
         this.level = level;
         this.scanTop = scanTop;

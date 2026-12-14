@@ -34,13 +34,8 @@ import pers.roinflam.structworkshop.client.ui.theme.Tone;
 import pers.roinflam.structworkshop.client.ui.theme.Ui;
 import pers.roinflam.structworkshop.client.ui.theme.Variant;
 
-/**
- * 选方块弹窗（规格 7.3、warm notes 第 5 节）：最上一行写给哪种缺失方块选（从「全部换成…」进来时写全部几种），
- * 下面搜索框、带名称的方块格（客户端注册表里的全部方块，原版排前面）、「已选 名称 · ID」，确定后交回方块 ID。
- * 空气也列着：想把缺失方块变成空气就选它（和「清空」留空位不同）。目标能不能用以服务端为准。
- */
+// 空气也列着：想把缺失方块变成空气就选它（和「清空」留空位不同）。目标能不能用以服务端为准。
 final class BlockPickerModal extends SwModal {
-    /** 一格的方块；没有物品形态的（空气、水、火）画一个空框。 */
     record Entry(ResourceLocation id, Block block, Component name, String nameText, ItemStack stack) {
     }
 
@@ -77,7 +72,6 @@ final class BlockPickerModal extends SwModal {
         this.onPick = onPick;
     }
 
-    /** sourceId 是那一行的缺失方块 ID（全部换成时是「全部 N 种缺失方块」），sourceCount 是格数。 */
     static void open(SwScreen parent, Component sourceId, long sourceCount, @Nullable ResourceLocation initial,
                      Consumer<ResourceLocation> onPick) {
         parent.pushModal(new BlockPickerModal(sourceId, sourceCount, initial, onPick));
@@ -122,7 +116,6 @@ final class BlockPickerModal extends SwModal {
         return null;
     }
 
-    /** 缺失贴图：品红和黑两色的 2 × 2 棋盘格，和游戏里缺贴图的样子一致。 */
     static void paintMissing(UiBatch b, float x, float y, float size) {
         float h = size / 2f;
         b.quad(x, y, x + h, y + h, 0xFFF800F8);
@@ -131,7 +124,6 @@ final class BlockPickerModal extends SwModal {
         b.quad(x + h, y + h, x + size, y + size, 0xFFF800F8);
     }
 
-    /** 方块图标画成 size 见方；物品图标本身是 16，别的尺寸靠缩放。 */
     static void paintBlock(GuiGraphics g, UiBatch b, @Nullable Entry e, float x, float y, float size) {
         if (e == null || e.stack().isEmpty()) {
             UiDraw.roundRectStroke(b, x + 1f, y + 1f, size - 2f, size - 2f, 1f, 1f, Ui.palette().divider());
@@ -161,13 +153,6 @@ final class BlockPickerModal extends SwModal {
         grid.reveal(chosen);
     }
 
-    // ================================================================ 图册
-
-    /**
-     * 图册照原型（DRAW.blocks）：一行「源方块 ID × 块数」（标签列 42），放大镜 + 搜索横线一行 16，隔 2 是两列方块格
-     * （26 高，图标 16 在格左 4、顶 5，名字和褐字 ID 两行），选中红圈，隔 4 一行「已选 名称 · ID」。
-     * 格子区按行数收高，至少 100，书高到原型的上限 400 后自己滚。
-     */
     private static final float BOOK_CELL_H = 26f, BOOK_LIST_MIN = 100f, BOOK_DESIGN_MAX = 400f, BOOK_LINE = 10f,
             BOOK_TAIL_GAP = 4f;
 
@@ -247,7 +232,6 @@ final class BlockPickerModal extends SwModal {
         return (n + 1) / 2;
     }
 
-    /** 一格（原型 .bk2）：内边距 4，图标再下移 1、右边空 4，名字和 ID 隔 2。 */
     private void paintBookCell(GuiGraphics g, UiBatch b, Entry e, float x, float y, float w, boolean sel,
                                boolean hov) {
         Ui.paint(b, Part.LIST_ROW, PartState.of(hov, false, hov ? 1f : 0f, 0f, false, false, sel), x, y, w,
@@ -335,7 +319,6 @@ final class BlockPickerModal extends SwModal {
         }
     }
 
-    /** 方块格：自己滚，只画落在可视范围里的格子（全部方块上千个）。 */
     private final class Grid extends SwWidget {
         private List<Entry> items = List.of();
         private final ScrollState st = new ScrollState();
@@ -480,7 +463,6 @@ final class BlockPickerModal extends SwModal {
 
         @Override
         protected void draw(GuiGraphics g, float mx, float my, float pt) {
-            // 右边留 6 给滚动条，和弹窗正文的滚动条留位一样
             float gw = fw() - 6f;
             st.setMax(heightOf(items.size(), gw) - fh());
             st.update();

@@ -3,9 +3,7 @@ package pers.roinflam.structworkshop.terrainfit;
 import java.util.Locale;
 import javax.annotation.Nullable;
 
-/**
- * 管不管一个结构 / piece 的原因（DESIGN 19.4）。code 走网络和语言键，只往后加，不改已有的值。
- */
+// code 走网络和语言键，只往后加，不改已有的值
 public enum FitReason {
     DEFAULT_ON(0, true),
     FORCED_ON(1, true),
@@ -51,7 +49,7 @@ public enum FitReason {
         return code;
     }
 
-    /** 结构级的结论是不是「管」；OWN 只表示交给自存结构的条目判。 */
+    // OWN 只表示交给自存结构的条目判
     public boolean handled() {
         return handled;
     }

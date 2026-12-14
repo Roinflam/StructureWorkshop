@@ -17,18 +17,12 @@ import pers.roinflam.structworkshop.data.SimpleMappings;
 import pers.roinflam.structworkshop.data.SimplePlace;
 import pers.roinflam.structworkshop.data.StructureEntry;
 
-/**
- * 由参数拼出的大白话：生成摘要一句话、简易页的估算行、「可能被自家其它结构挤掉约 X%」。
- * 只用 Component，不碰客户端类，GameTest 里能直接测。
- */
 public final class SummaryText {
-    /** 启用条目超过这个数时加一句「结构很多时会互相挤占位置」。 */
     public static final int CROWDED = 30;
 
     private SummaryText() {
     }
 
-    /** 生成摘要（例：在主世界的海滩、平原地表生成，普通（约每 512 格最多一个），自动垫平地基，会随机旋转。）。 */
     public static Component sentence(StructureEntry e) {
         if (!e.enabled()) {
             return Names.t("overview.disabled");
@@ -36,7 +30,6 @@ public final class SummaryText {
         MutableComponent where = whereText(e);
         List<Component> parts = new ArrayList<>();
         parts.add(rarityText(e));
-        // 多选时只要有一种是地表 / 水底就说贴合地形，和简易页一样按那几种合起来认
         boolean fitMatters = SimpleMappings.firstPlace(e, SimpleMappings::fitApplies).isPresent();
         if (fitMatters) {
             Optional<SimpleFit> fit = SimpleMappings.fitOfPlaces(e);
@@ -52,7 +45,6 @@ public final class SummaryText {
         return out.append(Names.t("overview.summary.end"));
     }
 
-    /** 「在主世界的海滩、平原地表生成」这半句。 */
     public static MutableComponent whereText(StructureEntry e) {
         List<Component> dims = new ArrayList<>();
         for (ResourceLocation d : e.where().dimensions()) {
@@ -82,7 +74,6 @@ public final class SummaryText {
 
     private static Component placeText(StructureEntry e) {
         if (e.placeCount() > 1) {
-            // 「放在」多选：每种各自的说法连起来，「地表、水面」
             List<Component> parts = new ArrayList<>();
             for (int k = 0; k < e.placeCount(); k++) {
                 parts.add(placeText(e.onlyPlace(k)));
@@ -97,7 +88,6 @@ public final class SummaryText {
         return Names.t("overview.summary.height." + m.getSerializedName());
     }
 
-    /** 「普通（约每 512 格最多一个）」「在 3 个固定坐标」「全世界 3 个，环形分布」。 */
     public static Component rarityText(StructureEntry e) {
         StructureEntry.PlacementRules p = e.placement();
         if (p.mode() == PlacementMode.FIXED) {
@@ -112,35 +102,30 @@ public final class SummaryText {
         return Names.t("overview.summary.rarity", name, effectiveBlocks(p.spacing(), p.chance()));
     }
 
-    /** 一位小数（整数不带小数点）。 */
     public static String fmt1(double v) {
         double r = Math.round(v * 10.0) / 10.0;
         return r == Math.rint(r) ? Long.toString((long) r) : String.format(java.util.Locale.ROOT, "%.1f", r);
     }
 
-    /** 有效间距（格）：spacing × 16 / √chance，取整。 */
     public static int effectiveBlocks(int spacing, float chance) {
         return (int) Math.round(spacing * 16.0 / Math.sqrt(Math.max(chance, 0.0001)));
     }
 
-    /** 两个之间至少隔多少格：(separation + 1) × 16。 */
     public static int minGapBlocks(int separation) {
         return (separation + 1) * 16;
     }
 
-    /** 每 1000×1000 格的网格候选数：3906.25 / spacing² × chance。 */
+    // 3906.25 = (1000 / 16)²，spacing 以区块计
     public static double perMillion(int spacing, float chance) {
         return 3906.25 / ((double) spacing * spacing) * chance;
     }
 
-    /** 估算一行：「大约每 S×S 格最多一个，两个至少隔 M 格（还要满足群系和地形，实际会更少）」。 */
     public static Component estimateLine(StructureEntry e) {
         StructureEntry.PlacementRules p = e.placement();
         int s = effectiveBlocks(p.spacing(), p.chance());
         return Names.t("simple.estimate", s, minGapBlocks(p.separation()));
     }
 
-    /** 「约每 512 格最多一个」后面接「和沙漠神殿、雪屋差不多」（只有对得上原版参照的档才有）。 */
     public static Component densityLine(StructureEntry e) {
         StructureEntry.PlacementRules p = e.placement();
         MutableComponent out = Names.t("simple.density", effectiveBlocks(p.spacing(), p.chance()));
@@ -152,11 +137,7 @@ public final class SummaryText {
         return out;
     }
 
-    /**
-     * 「可能被自家其它结构挤掉约 X%」的 X（设计 5.5 的静态估计）：只算网格分布的、启用的、维度有交集的条目；
-     * 摘要里没有优先级，一律按「优先级相同」估；r = ceil((W + 24) / 16) + 1，K = Σ (2r + 1)² × chanceB / spacingB²，
-     * 胜出概率约 1 / (1 + K)。没算群系，实际通常更少。
-     */
+    // 只算网格分布、启用、维度有交集的条目；摘要里没有优先级，一律按优先级相同估，没算群系，实际通常更少
     public static int squeezePercent(StructureEntry self, Collection<EntrySummary> all) {
         if (self.placement().mode() != PlacementMode.GRID) {
             return 0;

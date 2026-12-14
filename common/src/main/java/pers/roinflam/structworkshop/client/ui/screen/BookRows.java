@@ -17,11 +17,6 @@ import pers.roinflam.structworkshop.client.ui.theme.Variant;
 import pers.roinflam.structworkshop.data.EntrySummary;
 import pers.roinflam.structworkshop.data.PlacementMode;
 
-/**
- * 图册的结构行（26 高，原型 .row）：方框 11×10 在 (4, 8)，20×20 缩略图在 (18, 3)，名称和尺寸两行从 x = 42 起
- * （y = 5 / 17）；右边一列 40 宽离右 4：上面火漆印 + 稀有度名（y = 3），下面问题记号或红戳「固定」（y = 13）。
- * 选中的红圈和悬停的灰圈由列表按 LIST_ROW 画。
- */
 final class BookRows {
     static final float ROW_H = 26f;
     private static final int BOX_X = 4, BOX_Y = 8, BOX_W = 11, BOX_H = 10;
@@ -30,7 +25,6 @@ final class BookRows {
     private BookRows() {
     }
 
-    /** 画一行，返回方框的 {x, y, w, h}。 */
     static float[] structureRow(GuiGraphics g, EntrySummary s, String id, boolean dirty, float fx, float fy,
                                 float fw, SwList.RowState state, float mx, float my) {
         int x = (int) Math.floor(fx);
@@ -79,7 +73,6 @@ final class BookRows {
         return new float[] {x + BOX_X, y + BOX_Y, BOX_W, BOX_H};
     }
 
-    /** (mx, my) 在问题记号上。 */
     static boolean overFlag(float mx, float my, float x, float y, float w) {
         float fx = (float) Math.floor(x) + (float) Math.floor(w) - PAD - RIGHT_W;
         float fy = (float) Math.floor(y) + 13;

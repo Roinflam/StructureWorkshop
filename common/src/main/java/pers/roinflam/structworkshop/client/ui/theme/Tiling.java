@@ -4,22 +4,13 @@ import java.util.ArrayList;
 import java.util.List;
 import pers.roinflam.structworkshop.client.ui.theme.NineSlice.Fill;
 
-/**
- * 一条轴上的平铺切块，纯算术（UiBatch 的 tile / nineSlice 用它，GameTest 直接测）。
- *
- * <p>从 origin 起每 tile 像素一块：目标段 [start, start + len) 落在哪几块，每块取贴图里的哪一截。
- * 第一块可能从块中间开始（start 不在块边界上），最后一块按剩余长度截掉；TILE_MIRROR 时从 origin 数第奇数块
- * （0 起算）翻转，截掉的部分照样按翻转后的方向取。STRETCH 整段一块、贴图整块拉伸。
- */
+// TILE_MIRROR 时从 origin 数第奇数块（0 起算）翻转，截掉的部分照样按翻转后的方向取
 public final class Tiling {
     private static final float EPS = 1e-4f;
 
     private Tiling() {
     }
 
-    /**
-     * 一段：目标里从 pos 起 len 长，对应贴图块内从 t0 到 t1（贴图像素，相对块起点）。t0 &gt; t1 表示这一段是翻转的。
-     */
     public record Span(float pos, float len, float t0, float t1) {
         public boolean flipped() {
             return t0 > t1;

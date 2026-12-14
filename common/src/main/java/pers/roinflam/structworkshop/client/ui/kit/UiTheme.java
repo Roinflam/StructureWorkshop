@@ -2,18 +2,12 @@ package pers.roinflam.structworkshop.client.ui.kit;
 
 import pers.roinflam.structworkshop.core.SwClientConfig;
 
-/**
- * 设计规范（设计 10.4）：调色、间距、圆角、控件高、阴影、动效时长、z 分层。
- * 配色是「工坊暖色」：暖灰炭底、铜色强调、琥珀警告、图纸蓝信息；结构、间距、尺寸、状态规则照 10.4。
- * 强调色相关的六个值会随配置 ui.accent 变，用 {@link #accent()} 等方法取；同名大写常量是默认强调色的固定值。
- */
+// 强调色相关的六个值会随配置 ui.accent 变，用 accent() 等方法取；同名大写常量是默认强调色的固定值。
 public final class UiTheme {
     private UiTheme() {
     }
 
-    // ---- 调色（ARGB）----
-    // 「工坊暖色」：暖灰炭 / 石板底，铜色强调，琥珀警告，图纸蓝信息。描边和分隔线用暖白（FFE2BE）的低透明度，
-    // 冷白描边压在暖底上会发青。
+    // 描边和分隔线用暖白（FFE2BE）的低透明度，冷白描边压在暖底上会发青
     public static final int SCRIM = 0xA80E0B08;
     public static final int WINDOW_BG = 0xF71B1815;
     public static final int SURFACE_1 = 0xFF221E1A;
@@ -50,7 +44,6 @@ public final class UiTheme {
     public static final int DANGER_SOLID_HOVER = 0xFFD14A3D;
     public static final int INFO = 0xFF6FA8DC;
 
-    /** 稀有度档位色：很常见 ... 传说。 */
     public static final int[] RARITY = {0xFFA8A095, 0xFF8FBF5A, 0xFF6FA8DC, 0xFFB591E0, 0xFFF2B544, 0xFFF0705E};
 
     public static final int SEL_P1 = 0xFF6FC3E8;
@@ -60,52 +53,34 @@ public final class UiTheme {
     public static final int AXIS_Y = 0xFF8FBF5A;
     public static final int AXIS_Z = 0xFF6FA8DC;
 
-    // ---- 工坊暖色的补充色 ----
-    /** 琥珀：警告、未应用改动的提示条、品牌线中段。 */
     public static final int AMBER = 0xFFF2B544;
-    /** 数值高亮（正文里要点出来的数字）。 */
     public static final int HIGHLIGHT = 0xFFF5C98C;
-    /** 铜暗：主按钮渐变下沿、品牌线两端。 */
     public static final int ACCENT_DEEP = 0xFFC2702F;
-    /** 铜色柔和底上的字（选中的分段、菜单当前项、选中 chip）。 */
     public static final int ACCENT_TEXT = 0xFFF4B583;
-    /** 选中卡片、选中 chip 的铜描边（55%）。 */
     public static final int ACCENT_BORDER = 0x8CE08A4C;
-    /** 出错柔和底上的字。 */
     public static final int DANGER_TEXT = 0xFFF3A49B;
-    /** 出错描边外的淡光圈。 */
     public static final int DANGER_RING = 0x2EE5574B;
-    /** 图纸：底、网格线、墨色（信息蓝）。 */
     public static final int BLUEPRINT = 0xFF18222E;
     public static final int BLUEPRINT_LINE = 0xFF3B5A78;
     public static final int BLUEPRINT_INK = 0xFF6FA8DC;
-    /** 图纸上的细网格 / 粗网格 / 外框。 */
     public static final int BLUEPRINT_GRID_MINOR = 0x1C6FA8DC;
     public static final int BLUEPRINT_GRID_MAJOR = 0x386FA8DC;
     public static final int BLUEPRINT_BORDER = 0x296FA8DC;
-    /** 木色：缩略图占位的底。木纹贴图本身按白色顶点色画，不用它着色。 */
     public static final int WOOD = 0xFF7A5636;
-    /** 开关滑块、滑条滑块的奶白。 */
     public static final int KNOB = 0xFFFFF3E6;
-    /** 关着的开关滑块。 */
     public static final int KNOB_OFF = 0xFFCDBFAE;
-    /** 压在 3D 预览上的文字垫的半透明胶囊底。 */
     public static final int PILL_ON_PREVIEW = 0x9E101418;
 
-    // ---- 间距 / 圆角 / 控件高 / 图标格（界面像素）----
     public static final int S1 = 2, S2 = 4, S3 = 6, S4 = 8, S5 = 12, S6 = 16, S7 = 20, S8 = 24;
     public static final int R_XS = 2, R_SM = 3, R_MD = 4, R_LG = 6, R_XL = 8;
     public static final int H_SM = 14, H_MD = 18, H_LG = 22;
     public static final int ICON = 10, ICON_SMALL = 8;
 
-    // ---- 动效时长（毫秒）----
     public static final int FAST = 90, BASE = 160, SLOW = 240, PAGE = 280;
 
-    // ---- z 分层 ----
     public static final int Z_BASE = 0, Z_STICKY = 50, Z_POPOVER = 300, Z_MODAL_SCRIM = 490, Z_MODAL = 500,
             Z_TOOLTIP = 700, Z_TOAST = 900;
 
-    /** 阴影参数：模糊半径、下移量（界面像素）、起始透明度（0..1）。 */
     public record Shadow(float blur, float dy, float alpha) {
     }
 
@@ -113,7 +88,6 @@ public final class UiTheme {
     public static final Shadow SHADOW_POPOVER = new Shadow(10f, 3f, 0.45f);
     public static final Shadow SHADOW_KNOB = new Shadow(3f, 1f, 0.35f);
 
-    // ---- 随配置变化的强调色 ----
     private static volatile int curAccent = ACCENT;
     private static volatile int curHover = ACCENT_HOVER;
     private static volatile int curPressed = ACCENT_PRESSED;
@@ -122,41 +96,76 @@ public final class UiTheme {
     private static volatile int curOn = ON_ACCENT;
 
     public static int accent() {
-        return curAccent;
+        int[] o = themed();
+        return o != null ? o[0] : curAccent;
     }
 
     public static int accentHover() {
-        return curHover;
+        int[] o = themed();
+        return o != null ? o[1] : curHover;
     }
 
     public static int accentPressed() {
-        return curPressed;
+        int[] o = themed();
+        return o != null ? o[2] : curPressed;
     }
 
     public static int accentSoft() {
-        return curSoft;
+        int[] o = themed();
+        return o != null ? o[3] : curSoft;
     }
 
     public static int accentRing() {
-        return curRing;
+        int[] o = themed();
+        return o != null ? o[4] : curRing;
     }
 
     public static int onAccent() {
-        return curOn;
+        int[] o = themed();
+        return o != null ? o[5] : curOn;
     }
 
-    /** 默认强调色（铜）的 RGB。 */
+    // 工坊和三套原版风主题照常量；月夜像素换成自己的配色，跟着天色变。
+    // 控件里直接画底色的地方用这几个，不用 SURFACE_* 常量。
+    public static int surface1() {
+        return surface(SURFACE_1, 0);
+    }
+
+    public static int surface2() {
+        return surface(SURFACE_2, 1);
+    }
+
+    public static int surface3() {
+        return surface(SURFACE_3, 2);
+    }
+
+    public static int surfaceWell() {
+        return surface(SURFACE_WELL, 3);
+    }
+
+    private static int surface(int fallback, int i) {
+        var skin = pers.roinflam.structworkshop.client.ui.theme.Skins.current();
+        if (skin.decor() != pers.roinflam.structworkshop.client.ui.theme.Decor.PIXEL) {
+            return fallback;
+        }
+        var p = skin.palette();
+        return switch (i) {
+            case 0 -> p.surface1();
+            case 1 -> p.surface2();
+            case 2 -> p.surface3();
+            default -> p.well();
+        };
+    }
+
+    private static int[] themed() {
+        return pers.roinflam.structworkshop.client.ui.theme.Skins.current().accentSet();
+    }
+
     public static final int DEFAULT_ACCENT_RGB = 0xE08A4C;
-    /**
-     * 早先的默认强调色（青绿）。配置文件里留着这个值的，多半是旧版本自动写进去的默认值而不是玩家自己挑的，
-     * 当成「没改过」处理，用现在的铜色。
-     */
+    // 配置文件里留着这个值的，多半是旧版本自动写进去的默认值而不是玩家自己挑的，当成「没改过」处理
     private static final int LEGACY_DEFAULT_RGB = 0x2DD4BF;
 
-    /**
-     * 读 ui.accent 重算六个强调色：HOVER / PRESSED 在 HSL 里亮度 +12% / −8%，SOFT 16%、RING 45% 透明度，
-     * ON_ACCENT 按亮度在深棕和白之间二选一。配置没加载或写得不对时回到默认色。
-     */
+    // HOVER / PRESSED 在 HSL 里亮度 +12% / −8%，SOFT 16%、RING 45% 透明度，ON_ACCENT 按亮度在深棕和白之间二选一
     public static void reloadAccent() {
         int rgb = DEFAULT_ACCENT_RGB;
         try {
@@ -176,10 +185,7 @@ public final class UiTheme {
         curOn = c[5];
     }
 
-    /**
-     * 从一个强调色（RGB）推出六个值：{强调、悬停、按下、柔和底、焦点环、强调色上的字}。
-     * 默认色（以及旧版默认值）直接返回设计稿里调好的那组，其它颜色按 HSL 推。纯算术，GameTest 里能测。
-     */
+    // 默认色（以及旧版默认值）直接返回调好的那组，其它颜色按 HSL 推。纯算术，GameTest 里能测。
     public static int[] deriveAccent(int rgb) {
         rgb &= 0xFFFFFF;
         if (rgb == DEFAULT_ACCENT_RGB || rgb == LEGACY_DEFAULT_RGB) {
@@ -193,7 +199,6 @@ public final class UiTheme {
         return new int[] {0xFF000000 | rgb, hover, pressed, (0x29 << 24) | rgb, (0x73 << 24) | rgb, on};
     }
 
-    /** 把颜色的透明度乘上 mul（大于 1 时加深，最多到不透明）。 */
     public static int withAlpha(int argb, float mul) {
         if (mul == 1f) {
             return argb;
@@ -202,7 +207,6 @@ public final class UiTheme {
         return (a << 24) | (argb & 0xFFFFFF);
     }
 
-    /** 两个 ARGB 颜色按 t（0..1）逐通道插值。 */
     public static int lerp(int from, int to, float t) {
         float u = t <= 0f ? 0f : Math.min(1f, t);
         int a = Math.round(((from >>> 24) & 0xFF) + ((((to >>> 24) & 0xFF) - ((from >>> 24) & 0xFF)) * u));
@@ -212,7 +216,6 @@ public final class UiTheme {
         return (a << 24) | (r << 16) | (g << 8) | b;
     }
 
-    /** 底色上叠一层半透明颜色（普通的 alpha 混合），结果不透明度取底色的。悬停 / 按下叠层用。 */
     public static int over(int base, int overlay) {
         float a = ((overlay >>> 24) & 0xFF) / 255f;
         int mixed = lerp(base, overlay | 0xFF000000, a);

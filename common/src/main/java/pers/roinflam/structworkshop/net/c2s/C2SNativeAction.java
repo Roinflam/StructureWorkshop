@@ -10,7 +10,6 @@ import pers.roinflam.structworkshop.data.NativeKind;
 import pers.roinflam.structworkshop.data.Wire;
 import pers.roinflam.structworkshop.net.NetIo;
 
-/** 对一批游戏内结构做一个动作，回 S2CNativeActionResult；arg 的含义随动作，confirm 是用户已经确认过。 */
 public record C2SNativeAction(int reqId, NativeAction action, NativeKind kind, List<ResourceLocation> ids,
                               String arg, boolean confirm) {
     public static final int MAX_IDS = 256, MAX_ARG_BYTES = 1024;

@@ -6,12 +6,9 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import pers.roinflam.structworkshop.template.SwTemplate;
 
-/**
- * 模板当烘焙来源：调色板先换成「要画的样子」——空位、空气、structure_void、拼图方块都不画，
- * 认不出的方块换成品红混凝土当占位，这样外表面照常剔除、缺了什么一眼能看出来。
- */
+// 调色板先换成「要画的样子」：空位、空气、structure_void、拼图方块都不画，
+// 认不出的方块换成品红混凝土占位，这样外表面照常剔除、缺了什么一眼能看出来
 public final class TemplateBlockSource implements BlockSource {
-    /** 认不出的方块画成这个。 */
     public static final BlockState MISSING_PLACEHOLDER = Blocks.MAGENTA_CONCRETE.defaultBlockState();
 
     private final SwTemplate template;
@@ -67,7 +64,6 @@ public final class TemplateBlockSource implements BlockSource {
         return render[template.indexAt(x, y, z)];
     }
 
-    /** 按线性索引取（遍历整个模板时省掉一次乘法）。 */
     @Nullable
     public BlockState stateAtLinear(int linear) {
         return render[template.indexAt(linear)];

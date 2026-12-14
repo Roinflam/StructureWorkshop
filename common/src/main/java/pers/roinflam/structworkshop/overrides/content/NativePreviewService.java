@@ -24,11 +24,8 @@ import pers.roinflam.structworkshop.net.c2s.C2SNativePreview;
 import pers.roinflam.structworkshop.net.s2c.S2CRequestFailed;
 import pers.roinflam.structworkshop.overrides.OverridesModule;
 
-/**
- * 游戏内结构预览的请求处理：算好的结果按「结构 / 模板 + 第几种 + 改动表版本」缓存，
- * 同一份同时有人要只算一次；计算放在单独一条后台线程上排队，主线程只收发。
- * 只读，查看权限就够；每人另有一个只管「要新算」的限流，命中缓存不计。
- */
+// 同一份同时有人要只算一次，计算放在单独一条后台线程上排队，主线程只收发。
+// 只读，查看权限就够；每人另有一个只管「要新算」的限流，命中缓存不计。
 public final class NativePreviewService {
     /** 每人最多连续要 6 份新算的，之后每 2 秒回 1 份。 */
     static final double BURST = 6.0;
@@ -49,7 +46,6 @@ public final class NativePreviewService {
     private static final LinkedHashMap<String, CompletableFuture<NativePreview.Result>> CACHE =
             new LinkedHashMap<>(16, 0.75f, true);
     private static final Map<UUID, double[]> BUCKETS = new HashMap<>();
-    /** 测试用：换掉上限。 */
     static volatile NativePreview.Limits limits = NativePreview.Limits.DEFAULT;
 
     static {
@@ -68,7 +64,6 @@ public final class NativePreviewService {
                 + (template != null ? "t|" + template : "s|" + structure + "|" + variant);
     }
 
-    /** 令牌桶，只在要新算时扣。 */
     public static synchronized boolean admit(UUID player) {
         long now = System.nanoTime();
         double[] b = BUCKETS.computeIfAbsent(player, k -> new double[]{BURST, now});
@@ -82,13 +77,12 @@ public final class NativePreviewService {
         return true;
     }
 
-    /** 测试用。 */
     public static synchronized void reset() {
         BUCKETS.clear();
         CACHE.clear();
     }
 
-    /** 主线程上调。取缓存或排队去算；返回 null 表示被限流或队列满了。 */
+    // 主线程上调；返回 null 表示被限流或队列满了。
     @Nullable
     public static synchronized CompletableFuture<NativePreview.Result> obtain(MinecraftServer server, UUID player,
                                                                        @Nullable ResourceLocation structure,

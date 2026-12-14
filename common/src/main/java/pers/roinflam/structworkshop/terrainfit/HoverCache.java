@@ -8,10 +8,8 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
-/**
- * piece 悬空多高只按噪声地形算，同一个盒子谁来问都一样，缓存只为省取样。
- * 按值做键：区块卸载重读后 piece 对象换了也能命中。
- */
+// piece 悬空多高只按噪声地形算，同一个盒子谁来问都一样，缓存只为省取样。
+// 按值做键：区块卸载重读后 piece 对象换了也能命中
 public final class HoverCache {
     record Key(ResourceKey<Level> dim, BoundingBox box, int groundTop) {
     }

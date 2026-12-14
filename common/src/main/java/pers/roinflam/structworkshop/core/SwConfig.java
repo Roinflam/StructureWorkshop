@@ -5,14 +5,10 @@ import net.minecraftforge.common.ForgeConfigSpec;
 import pers.roinflam.structworkshop.data.SubstituteOverlap;
 import pers.roinflam.structworkshop.terrainfit.TerrainFitConfig;
 
-/**
- * structworkshop-common.toml（ModConfig.Type.COMMON）：服务端和内置服读。
- * 客户端需要的上限经 S2CHello 下发，不直接读这里。键、默认值、范围见设计 9.1。
- */
+// 服务端和内置服读；客户端需要的上限经 S2CHello 下发，不直接读这里。
 public final class SwConfig {
     public static final ForgeConfigSpec SPEC;
 
-    // worldgen
     public static final ForgeConfigSpec.BooleanValue WORLDGEN_ENABLED;
     public static final ForgeConfigSpec.ConfigValue<List<? extends String>> WORLDGEN_DIMENSION_BLACKLIST;
     public static final ForgeConfigSpec.BooleanValue WORLDGEN_LOG_PLACEMENTS;
@@ -21,55 +17,47 @@ public final class SwConfig {
     public static final ForgeConfigSpec.IntValue WORLDGEN_LOCATE_TIME_LIMIT;
     public static final ForgeConfigSpec.EnumValue<SubstituteOverlap> WORLDGEN_SUBSTITUTE_OVERLAP;
 
-    // permissions
     public static final ForgeConfigSpec.IntValue PERM_VIEW;
     public static final ForgeConfigSpec.IntValue PERM_EDIT;
     public static final ForgeConfigSpec.IntValue PERM_PLACE;
     public static final ForgeConfigSpec.IntValue PERM_ADMIN;
     public static final ForgeConfigSpec.BooleanValue PERM_ALLOW_SINGLEPLAYER_OWNER_WITHOUT_CHEATS;
 
-    // selection
     public static final ForgeConfigSpec.IntValue SELECTION_MAX_AXIS;
     public static final ForgeConfigSpec.IntValue SELECTION_MAX_VOLUME;
     public static final ForgeConfigSpec.IntValue SELECTION_MAX_CHUNKS;
     public static final ForgeConfigSpec.IntValue SELECTION_MAX_PICK_DISTANCE;
 
-    // capture
     public static final ForgeConfigSpec.IntValue CAPTURE_TICK_BUDGET_MS;
     public static final ForgeConfigSpec.IntValue CAPTURE_CHUNK_WAIT_SECONDS;
     public static final ForgeConfigSpec.IntValue CAPTURE_MAX_ENTITIES;
     public static final ForgeConfigSpec.BooleanValue CAPTURE_STRIP_COMMAND_BLOCKS;
     public static final ForgeConfigSpec.ConfigValue<List<? extends String>> CAPTURE_REMAP;
 
-    // placement
     public static final ForgeConfigSpec.IntValue PLACEMENT_TICK_BUDGET_MS;
     public static final ForgeConfigSpec.IntValue PLACEMENT_MAX_TEST_DISTANCE;
     public static final ForgeConfigSpec.IntValue PLACEMENT_UNDO_PER_PLAYER;
     public static final ForgeConfigSpec.IntValue PLACEMENT_MAX_UNDO_VOLUME;
 
-    // storage
     public static final ForgeConfigSpec.IntValue STORAGE_HISTORY_KEEP;
     public static final ForgeConfigSpec.IntValue STORAGE_TRASH_KEEP_DAYS;
     public static final ForgeConfigSpec.BooleanValue STORAGE_WATCH_FOLDER;
     public static final ForgeConfigSpec.BooleanValue LIBRARY_PRESET_CATEGORIES;
 
-    // network
     public static final ForgeConfigSpec.IntValue NETWORK_PREVIEW_BYTES_PER_TICK;
     public static final ForgeConfigSpec.IntValue NETWORK_MAX_PREVIEW_BYTES;
     public static final ForgeConfigSpec.BooleanValue NETWORK_ALLOW_UPLOAD;
     public static final ForgeConfigSpec.BooleanValue NETWORK_ALLOW_DOWNLOAD;
     public static final ForgeConfigSpec.IntValue NETWORK_UPLOAD_MAX_BYTES;
 
-    // natives
     public static final ForgeConfigSpec.BooleanValue NATIVES_ENABLED;
     public static final ForgeConfigSpec.BooleanValue NATIVES_RECONCILE;
     public static final ForgeConfigSpec.IntValue NATIVES_TEMPLATE_SCAN_LIMIT;
     public static final ForgeConfigSpec.ConfigValue<String> NATIVES_FALLBACK_LANGUAGE;
 
-    // command
     public static final ForgeConfigSpec.ConfigValue<String> COMMAND_ALIAS;
 
-    /** capture.remap 的默认值：Lootr 的几种箱子换回原版方块（抓取时用，格式 "源方块=目标方块"）。 */
+    // Lootr 的几种箱子换回原版方块，格式「源方块=目标方块」
     public static final List<String> DEFAULT_REMAP = List.of(
             "lootr:lootr_chest=minecraft:chest",
             "lootr:lootr_inventory=minecraft:chest",
@@ -118,7 +106,7 @@ public final class SwConfig {
                 .defineInRange("place", 2, 0, 4);
         PERM_ADMIN = b.comment("OP level for structworkshop.admin (purge trash, reload, cache prune, debug).")
                 .defineInRange("admin", 3, 0, 4);
-        // 键名换过（原来叫 allowSingleplayerOwnerWithoutCheats、默认 false）：旧配置文件里的 false 作废，用新默认值
+        // 旧键 allowSingleplayerOwnerWithoutCheats 默认 false，改键名是为了让旧配置文件里的 false 作废、用新默认值
         PERM_ALLOW_SINGLEPLAYER_OWNER_WITHOUT_CHEATS = b.comment(
                         "Let the owner of a singleplayer world use every function even with cheats off.",
                         "Other players who join through Open to LAN, and every player on a dedicated server,",
@@ -127,7 +115,7 @@ public final class SwConfig {
         b.pop();
 
         b.push("selection");
-        // 键名换过（原来的 maxAxis / maxVolume / maxPickDistance 上限太小）：旧配置文件里的值作废，用新默认值
+        // 旧键 maxAxis / maxVolume / maxPickDistance 上限太小，改键名是为了让旧配置文件里的值作废、用新默认值
         SELECTION_MAX_AXIS = b.comment("Maximum selection length along each axis.")
                 .defineInRange("axisLimit", 8192, 16, 30000);
         // 抓取数组和拼模板时的数组同时在内存里，每格约 8 字节；两人同时保存时默认上限下合计约 1 GB

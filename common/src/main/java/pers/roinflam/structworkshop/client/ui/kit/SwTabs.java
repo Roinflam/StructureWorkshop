@@ -14,11 +14,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
-/**
- * 文字标签页（设计 10.5）：当前页 TEXT_PRIMARY，其余辅助色、悬停变次级色；底下一条铜色指示条 BASE 时长滑到当前页；
- * 有错误的页标题右上角一个红点；整排底部一条分隔线。页内容的「从 x+6 透明 0 过渡进来」由 {@link #contentShift()} /
- * {@link #contentAlpha()} 给出，界面画内容时套上（每页单独一个滚动视图、滚动位置分开记，由界面自己持有）。
- */
+// 切页时内容的位移和透明度过渡由 contentShift() / contentAlpha() 给出，界面画内容时自己套上。
 public class SwTabs extends SwWidget {
     private static final float GAP = UiTheme.S6;
     private static final float LEFT = UiTheme.S4;
@@ -61,12 +57,10 @@ public class SwTabs extends SwWidget {
         this.labels = List.copyOf(labels);
     }
 
-    /** 每页的图标键（规格 4.5 对照表），只有画成一列标签的主题用；和 labels 一一对应。 */
     public void setIcons(List<String> keys) {
         this.icons = List.copyOf(keys);
     }
 
-    /** 主题把页签画成贴窗口边的一列标签、给的区域又是竖条时返回那一列的画法。 */
     @Nullable
     private TabColumn column() {
         TabColumn c = Ui.skin().tabColumn();
@@ -80,17 +74,14 @@ public class SwTabs extends SwWidget {
         return c.cell(row, i == index, c.left(area));
     }
 
-    /** 标签右上角的红点（该页里有校验错误）。 */
     public void setErrorDot(int tab, boolean on) {
         errorDots.set(tab, on);
     }
 
-    /** 切页后内容该往右偏多少（界面像素，从 6 过渡到 0）。 */
     public float contentShift() {
         return 6f * (1f - content.value());
     }
 
-    /** 切页后内容的透明度（0 → 1）。 */
     public float contentAlpha() {
         return Math.max(0f, Math.min(1f, content.value()));
     }
@@ -100,8 +91,6 @@ public class SwTabs extends SwWidget {
         return 20f;
     }
 
-    // ================================================================ 几何
-
     private float tabX(int i) {
         float x = fx() + LEFT;
         for (int k = 0; k < i; k++) {
@@ -110,7 +99,6 @@ public class SwTabs extends SwWidget {
         return x;
     }
 
-    /** 一排等宽按钮（主题 buttonRows）时第 i 格的 x 和宽：整数均分、隔 tabGap，除不尽的给最后一个。 */
     private float[] buttonCell(int i) {
         int n = Math.max(1, labels.size());
         int gap = Ui.metrics().tabGap();
@@ -120,20 +108,14 @@ public class SwTabs extends SwWidget {
         return new float[] {x, i == n - 1 ? total - (n - 1) * (w + gap) : w};
     }
 
-    /** 竖排的索引签（图册夹在书右边）：给的区域比宽高出一倍以上就竖着排。 */
     private boolean vertical() {
         return fh() > 2f * fw();
     }
 
-    /** 一张签的字数：竖排一行一个字。 */
     private int glyphs(int i) {
         return Math.max(1, labels.get(i).getString().codePointCount(0, labels.get(i).getString().length()));
     }
 
-    /**
-     * 竖排第 i 张签的 x、y、宽、高：没翻到的 tabW 宽贴在区域右边，翻到的占满区域宽（向左伸过封皮）；
-     * 高至少 tabH，字多的签按一个字 9 往下长；签之间隔 tabGap。
-     */
     private float[] verticalCell(int i) {
         Metrics m = Ui.metrics();
         float y = (float) Math.floor(fy());
@@ -253,8 +235,6 @@ public class SwTabs extends SwWidget {
         return key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_RIGHT;
     }
 
-    // ================================================================ 绘制
-
     @Override
     protected void draw(GuiGraphics g, float mx, float my, float pt) {
         hoverAmount();
@@ -270,6 +250,10 @@ public class SwTabs extends SwWidget {
         }
         if (Ui.skin().buttonRows()) {
             drawButtonRow(g, hov);
+            return;
+        }
+        if (pers.roinflam.structworkshop.client.ui.theme.MoonlitKit.on()) {
+            drawFolders(g, hov);
             return;
         }
         if (index >= 0 && index < labels.size()) {
@@ -301,13 +285,40 @@ public class SwTabs extends SwWidget {
                 }
             }
             if (index >= 0 && index < labels.size()) {
-                // 选中线在页签之间滑动，传它此刻的横向位置
                 Ui.paint(b, Part.TAB_INDICATOR, PartState.NORMAL.withSelected(true), barX.value(), fy(), barW.value(), fh());
             }
         }
     }
 
-    /** 一排等宽按钮：当前页照选中画（再点没反应），字在格里居中，放不下截短。 */
+    private void drawFolders(GuiGraphics g, int hov) {
+        float base = (float) Math.floor(fy() + fh()) - 1f;
+        float half = GAP / 2f - 1f;
+        try (UiBatch b = UiBatch.begin(g)) {
+            pers.roinflam.structworkshop.client.ui.theme.MoonlitKit.tabBase(b, fx(), base, fw());
+            for (int pass = 0; pass < 2; pass++) {
+                for (int i = 0; i < labels.size(); i++) {
+                    boolean on = i == index;
+                    if (on != (pass == 1)) {
+                        continue;
+                    }
+                    float x = tabX(i);
+                    float w = UiText.width(labels.get(i), TextRole.BODY);
+                    pers.roinflam.structworkshop.client.ui.theme.MoonlitKit.folderTab(b, x - half, base, w + 2f * half, on,
+                            i == hov ? 1f : 0f);
+                    float ty = base - (on ? 11f : 10f);
+                    b.text(labels.get(i), x, ty, TextRole.BODY,
+                            pers.roinflam.structworkshop.client.ui.theme.MoonlitKit.tabText(on, i == hov));
+                    if (errorDots.get(i)) {
+                        b.quad(x + w + 2f, ty - 1f, x + w + 4f, ty + 1f, Ui.text(Tone.DANGER));
+                    }
+                    if (showFocusRing() && on) {
+                        drawFocus(b, Part.TAB, x - half, base - 16f, w + 2f * half, 17f);
+                    }
+                }
+            }
+        }
+    }
+
     private void drawButtonRow(GuiGraphics g, int hov) {
         boolean dis = !interactive();
         try (UiBatch b = UiBatch.begin(g)) {
@@ -333,10 +344,6 @@ public class SwTabs extends SwWidget {
         }
     }
 
-    /**
-     * 竖排的索引签：先画没翻到的，再画翻到的那张（它向左伸过封皮，压在别的签上面）。字竖着一行一个，
-     * 在签露在书外的那 tabW 宽里居中；没翻到的褪色墨字，悬停和翻到的黑字。
-     */
     private void drawVertical(GuiGraphics g, int hov) {
         boolean dis = !interactive();
         Metrics m = Ui.metrics();
@@ -377,7 +384,6 @@ public class SwTabs extends SwWidget {
         }
     }
 
-    /** 贴窗口边的一列标签：先画没选中的，再画选中的那张（它比格宽，压在邻近的窗口框上）。 */
     private void drawColumn(GuiGraphics g, TabColumn col, int hov) {
         boolean dis = !interactive();
         Rect area = new Rect(fx(), fy(), fw(), fh());

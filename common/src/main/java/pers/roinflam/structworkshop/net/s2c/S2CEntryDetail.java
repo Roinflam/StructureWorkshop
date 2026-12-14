@@ -8,11 +8,10 @@ import pers.roinflam.structworkshop.data.FieldError;
 import pers.roinflam.structworkshop.data.Wire;
 import pers.roinflam.structworkshop.net.NetIo;
 
-/** 回 C2SEntryRequest：一个结构的完整参数（JSON 文本）、版本号、状态位和校验问题。 */
 public record S2CEntryDetail(int reqId, String id, int revision, String json, int flags,
                              List<FieldError> errors) {
     public static final int MAX_ID = 64, MAX_JSON_CHARS = 262144;
-    /** 校验问题最多带 32 条，多的写端直接截掉（包总长要压在 1 MB 以内）。 */
+    // 多的写端直接截掉，包总长要压在 1 MB 以内。
     public static final int MAX_ERRORS = 32;
 
     public void write(FriendlyByteBuf buf) {
@@ -33,7 +32,6 @@ public record S2CEntryDetail(int reqId, String id, int revision, String json, in
         return new S2CEntryDetail(reqId, id, revision, json, flags, Wire.readList(buf, MAX_ERRORS, FieldError::read));
     }
 
-    /** 客户端收到：先交给登记了回调的发起方，没人认领才交给接收接口。 */
     public void handle() {
         if (!ClientRequests.dispatch(reqId, this)) {
             SwClientServices.library().onEntryDetail(this);

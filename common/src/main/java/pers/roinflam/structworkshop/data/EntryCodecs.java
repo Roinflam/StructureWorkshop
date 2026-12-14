@@ -53,20 +53,14 @@ import pers.roinflam.structworkshop.data.StructureEntry.TerrainRules;
 import pers.roinflam.structworkshop.data.StructureEntry.Transform;
 import pers.roinflam.structworkshop.data.StructureEntry.Where;
 
-/**
- * StructureEntry 的 JSON / NBT 编解码，以及参数文件的排版（设计 4.2）。
- *
- * <p>除 format 外每个字段都用 {@link #opt}：缺了取默认值，值的类型不对也悄悄取默认值（DFU 自带的
- * optionalFieldOf 会在值等于默认值时省略不写，这里要每个字段都写出来，所以自己实现）。
- * 被悄悄换掉的字段由 {@link #readJson} 解析完再编码、和原文比对找出来，记成警告。
- */
+// 除 format 外每个字段都用 opt：缺了取默认值，值的类型不对也悄悄取默认值（DFU 自带的 optionalFieldOf 会在值等于默认值时省略不写，这里要每个字段都写出来，所以自己实现）。
+// 被悄悄换掉的字段由 readJson 解析完再编码、和原文比对找出来，记成警告。
 public final class EntryCodecs {
     private static final Pattern LINE_IN_MESSAGE = Pattern.compile("line (\\d+)");
 
     private EntryCodecs() {
     }
 
-    /** 总是写出字段的可选字段：缺失或解析失败取 def。 */
     static <A> MapCodec<A> opt(Codec<A> codec, String name, A def) {
         return new MapCodec<A>() {
             @Override
@@ -99,7 +93,6 @@ public final class EntryCodecs {
         };
     }
 
-    /** ISO-8601，写到秒（例如 2026-10-31T14:30:00Z）。 */
     private static final Codec<Instant> INSTANT = Codec.STRING.comapFlatMap(s -> {
         try {
             return DataResult.success(Instant.parse(s));
@@ -110,8 +103,6 @@ public final class EntryCodecs {
 
     private static final Codec<List<String>> STRINGS = Codec.STRING.listOf();
     private static final Codec<List<ResourceLocation>> RLS = ResourceLocation.CODEC.listOf();
-
-    // ---- 各段 ----
 
     public static final Codec<Meta> META = RecordCodecBuilder.create(i -> i.group(
             opt(Codec.STRING, "name", Meta.DEFAULT.name()).forGetter(Meta::name),
@@ -250,7 +241,6 @@ public final class EntryCodecs {
         ).apply(i, BlockRules::new);
     });
 
-    /** morePlaces 的一项（设计 3.3a）：缺的字段取主放法那几项的出厂默认。 */
     public static final Codec<StructureEntry.PlaceOption> PLACE_OPTION = RecordCodecBuilder.create(i -> {
         StructureEntry.PlaceOption d = StructureEntry.PlaceOption.DEFAULT;
         return i.group(
@@ -267,18 +257,14 @@ public final class EntryCodecs {
             opt(Codec.BOOL, "persistent", EntityRules.DEFAULT.persistent()).forGetter(EntityRules::persistent)
     ).apply(i, EntityRules::new));
 
-    /**
-     * 单设一项（设计 15.3）：pos 必填；mode 缺了取 table（旧写法 {pos, table}），写了却认不出就整项无效；
-     * table 可以不写。写出时 mode 总是写，table 有值就写、不看 mode——读文件和应用补丁时会把原文和
-     * 重新编码的结果逐键比对，按 mode 丢掉 table 会让带这种项的补丁被拒。
-     */
+    // mode 缺了取 table（旧写法 {pos, table}），写了却认不出就整项无效。
+    // 写出时 table 有值就写、不看 mode：读文件和应用补丁时会把原文和重新编码的结果逐键比对，按 mode 丢掉 table 会让带这种项的补丁被拒。
     static final Codec<LootOverride> LOOT_OVERRIDE = RecordCodecBuilder.create(i -> i.group(
             BlockPos.CODEC.fieldOf("pos").forGetter(LootOverride::pos),
             strictOpt(LootMode.CODEC, "mode").forGetter(o -> java.util.Optional.of(o.mode())),
             strictOpt(ResourceLocation.CODEC, "table").forGetter(o -> java.util.Optional.ofNullable(o.table()))
     ).apply(i, (pos, mode, table) -> new LootOverride(pos, mode.orElse(LootMode.TABLE), table.orElse(null))));
 
-    /** 单设列表：坏的那一项丢掉、其余留着（警告由 {@link #findReplaced} 按下标记）。 */
     static final Codec<List<LootOverride>> LOOT_OVERRIDES = lenientList(LOOT_OVERRIDE);
 
     public static final Codec<LootRules> LOOT = RecordCodecBuilder.create(i -> i.group(
@@ -287,7 +273,7 @@ public final class EntryCodecs {
             opt(LOOT_OVERRIDES, "overrides", List.<LootOverride>of()).forGetter(LootRules::overrides)
     ).apply(i, LootRules::new));
 
-    /** 可以不写的字段：缺了是 empty；写了但解析不了算整条记录解析失败（不像 {@link #opt} 那样悄悄取默认）。 */
+    // 写了但解析不了算整条记录解析失败，不像 opt 那样悄悄取默认
     private static <A> MapCodec<java.util.Optional<A>> strictOpt(Codec<A> codec, String name) {
         return new MapCodec<>() {
             @Override
@@ -314,7 +300,6 @@ public final class EntryCodecs {
         };
     }
 
-    /** 逐项容错的列表：哪一项解析失败就跳过哪一项；整个值不是列表才算失败。写出和普通列表一样。 */
     private static <A> Codec<List<A>> lenientList(Codec<A> elem) {
         Codec<List<A>> strict = elem.listOf();
         return new Codec<>() {
@@ -340,7 +325,6 @@ public final class EntryCodecs {
         };
     }
 
-    /** 原文 loot.overrides 里解析不了、读的时候被丢掉的项的下标（从 0 起）。 */
     private static List<Integer> droppedOverrides(JsonElement original) {
         List<Integer> out = new ArrayList<>();
         if (original == null || !original.isJsonArray()) {
@@ -367,7 +351,6 @@ public final class EntryCodecs {
             opt(Vec3i.CODEC, "size", Vec3i.ZERO).forGetter(Origin::size)
     ).apply(i, Origin::new));
 
-    /** 整个条目。format 必填，其余缺了取默认值。 */
     public static final Codec<StructureEntry> CODEC = RecordCodecBuilder.create(i -> i.group(
             Codec.INT.fieldOf("format").forGetter(StructureEntry::format),
             opt(Codec.STRING, "id", "").forGetter(StructureEntry::id),
@@ -388,16 +371,10 @@ public final class EntryCodecs {
             opt(ORIGIN, "origin", Origin.NONE).forGetter(StructureEntry::origin)
     ).apply(i, StructureEntry::new));
 
-    // ---- 读写 ----
-
-    /**
-     * 读文件的结果。entry 里已经把无效字段换成默认值；unknownTopLevel 是顶层不认识的键（写回时原样保留）；
-     * warnings 里每条是「字段 X 的值无效，已按默认值处理」。
-     */
     public record ReadResult(StructureEntry entry, JsonObject unknownTopLevel, List<FieldError> warnings) {
     }
 
-    /** 读参数文件。语法错带行号抛 {@link EntryFormatException}；值被回落成默认的记警告。format 比当前新也照常读。 */
+    // format 比当前新也照常读
     public static ReadResult readJson(String text) throws EntryFormatException {
         if (!text.isEmpty() && text.charAt(0) == (char) 0xFEFF) {
             text = text.substring(1);
@@ -455,11 +432,9 @@ public final class EntryCodecs {
         return new LinkedHashSet<>(EntryPaths.KEY_ORDER.get(""));
     }
 
-    /** 重新编码后和原文逐叶子比对，原文有、但值被换掉的字段记一条警告。 */
     private static List<FieldError> findReplaced(JsonObject original, StructureEntry entry) {
         List<FieldError> out = new ArrayList<>();
         JsonObject again = toTree(entry);
-        // 本该是对象的地方给了别的类型
         for (String objPath : EntryPaths.KEY_ORDER.keySet()) {
             if (objPath.isEmpty()) {
                 continue;
@@ -476,7 +451,6 @@ public final class EntryCodecs {
             }
             JsonElement now = EntryPaths.get(again, info.path());
             if (info.path().equals("loot.overrides") && was.isJsonArray()) {
-                // 单设逐项容错：丢掉的项各记一条带序号的警告，剩下的再和重新编码的结果比
                 List<Integer> dropped = droppedOverrides(was);
                 if (!dropped.isEmpty()) {
                     JsonArray left = new JsonArray();
@@ -536,14 +510,12 @@ public final class EntryCodecs {
         return a.equals(b);
     }
 
-    /** 条目 → JSON 树（键顺序不保证，要排版写文件用 {@link #writeJson}）。 */
     public static JsonObject toTree(StructureEntry e) {
         JsonElement el = CODEC.encodeStart(JsonOps.INSTANCE, e).result()
                 .orElseThrow(() -> new IllegalStateException("cannot encode entry " + e.id()));
         return el.getAsJsonObject();
     }
 
-    /** JSON 树 → 条目。有任何字段无效（会被回落成默认值）就抛异常，消息里带出问题字段的路径；补丁应用走这里。 */
     public static StructureEntry fromTree(JsonObject tree) throws EntryFormatException {
         ReadResult r = decode(tree);
         if (!r.warnings().isEmpty()) {
@@ -566,9 +538,6 @@ public final class EntryCodecs {
         }
     }
 
-    // ---- 排版（设计 4.2） ----
-
-    /** 两格缩进、LF、键按 {@link EntryPaths#PATHS} 的顺序；顶层不认识的键排在最后原样写出。以换行结尾。 */
     public static String writeJson(StructureEntry e, @Nullable JsonObject unknownTopLevel) {
         JsonObject tree = toTree(e);
         // 只有一种放法时不写 morePlaces，文件和多选之前逐字相同（比对用的 toTree 里照样有，删光时才比得出差异）
@@ -707,7 +676,6 @@ public final class EntryCodecs {
         return true;
     }
 
-    /** 元素全是「只含标量的数组」或「≤ 4 个字段、字段是标量或标量数组的对象」。 */
     private static boolean inlineArray(JsonArray a) {
         for (JsonElement e : a) {
             if (e.isJsonArray()) {
@@ -732,7 +700,6 @@ public final class EntryCodecs {
         return true;
     }
 
-    /** 对象字段的值：≤ 4 个字段且全是标量才写成一行。 */
     private static boolean inlineObject(JsonObject o) {
         if (o.size() > 4) {
             return false;

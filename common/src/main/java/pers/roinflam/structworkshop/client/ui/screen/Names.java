@@ -33,10 +33,7 @@ import pers.roinflam.structworkshop.data.WaterRule;
 import pers.roinflam.structworkshop.data.WaterlogMode;
 import pers.roinflam.structworkshop.data.WorkshopStage;
 
-/**
- * 界面文字的统一出口：语言键前缀、字段名、枚举名、维度名、群系名。
- * 只用 Component，不碰客户端类（生成摘要在 GameTest 里也要能拼）。
- */
+// 只用 Component，不碰客户端类，生成摘要在 GameTest 里也要能拼
 public final class Names {
     public static final String NS = "structworkshop.";
 
@@ -71,24 +68,20 @@ public final class Names {
         return Component.translatable(NS + key, args);
     }
 
-    /** 字段的中文名（param.&lt;路径&gt;）。 */
     public static MutableComponent param(String path) {
         return t("param." + path);
     }
 
-    /** 字段的悬停说明（param.&lt;路径&gt;.help）。 */
     public static MutableComponent help(String path) {
         return t("param." + path + ".help");
     }
 
-    /** 枚举值的名字：enum.&lt;类型&gt;.&lt;序列化名&gt;。 */
     public static MutableComponent enumName(Enum<?> e) {
         String type = ENUM_KEYS.getOrDefault(e.getDeclaringClass(), e.getDeclaringClass().getSimpleName()
                 .toLowerCase(Locale.ROOT));
         return t("enum." + type + "." + serialized(e));
     }
 
-    /** 枚举值的说明（下拉项下面那行小字）。 */
     public static MutableComponent enumDesc(Enum<?> e) {
         String type = ENUM_KEYS.getOrDefault(e.getDeclaringClass(), e.getDeclaringClass().getSimpleName()
                 .toLowerCase(Locale.ROOT));
@@ -118,7 +111,6 @@ public final class Names {
         return t("simple.integrity." + i.getSerializedName());
     }
 
-    /** 维度名：原版三个用固定译名，其它试 dimension.&lt;ns&gt;.&lt;path&gt;，没有就显示 ID。 */
     public static MutableComponent dim(ResourceLocation id) {
         if ("minecraft".equals(id.getNamespace())) {
             switch (id.getPath()) {
@@ -136,7 +128,6 @@ public final class Names {
                 id.toString());
     }
 
-    /** 群系条件（ID 或 #标签）的显示名：常用标签用卡片名，单个群系用游戏翻译（没有就把路径美化）。 */
     public static MutableComponent biome(String ref) {
         if (ref.startsWith("#")) {
             for (SimpleMappings.BiomeCard c : SimpleMappings.BIOME_CARDS) {
@@ -154,7 +145,6 @@ public final class Names {
                 pretty(id.getPath()));
     }
 
-    /** cherry_grove → Cherry Grove。 */
     public static String pretty(String path) {
         String last = path.contains("/") ? path.substring(path.lastIndexOf('/') + 1) : path;
         StringBuilder sb = new StringBuilder();
@@ -170,7 +160,6 @@ public final class Names {
         return sb.toString();
     }
 
-    /** 把几个名字用「、」连起来；超过 max 个时后面写「等 N 个」。 */
     public static MutableComponent joined(List<? extends Component> parts, int max) {
         MutableComponent out = Component.empty();
         int n = Math.min(parts.size(), max);
@@ -186,7 +175,6 @@ public final class Names {
         return out;
     }
 
-    /** 1204 → 1.2k，给列表第二行用。 */
     public static String shortCount(long n) {
         if (n < 1000) {
             return Long.toString(n);
@@ -199,7 +187,6 @@ public final class Names {
         return (m < 10 ? String.format(Locale.ROOT, "%.1f", m) : Long.toString(Math.round(m))) + "M";
     }
 
-    /** 1204 → 1,204。 */
     public static String grouped(long n) {
         return String.format(Locale.ROOT, "%,d", n);
     }

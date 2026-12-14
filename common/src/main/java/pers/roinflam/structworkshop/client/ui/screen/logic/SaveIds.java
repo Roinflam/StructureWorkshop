@@ -8,16 +8,13 @@ import java.util.regex.Pattern;
 import javax.annotation.Nullable;
 import pers.roinflam.structworkshop.data.EntrySummary;
 
-/**
- * 保存框里的 ID 推算和重名检查（设计 6.3）。客户端先按列表摘要算一遍给人看，最终以服务端为准。
- */
+// 客户端先按列表摘要算一遍给人看，最终以服务端为准
 public final class SaveIds {
     public static final Pattern ID = Pattern.compile("[a-z0-9_.-]{0,63}[a-z0-9_-]");
 
     private SaveIds() {
     }
 
-    /** 名称转 slug：ASCII 字母数字转小写，空格变 _，其它字符去掉。 */
     public static String slug(String name) {
         StringBuilder sb = new StringBuilder();
         for (char c : name.trim().toCharArray()) {
@@ -38,7 +35,7 @@ public final class SaveIds {
         return sb.toString();
     }
 
-    /** 由名称推一个没被占用的 ID；纯中文名去完是空的，用 structure_001 这样的递增编号。 */
+    // 纯中文名去完是空的，用 structure_001 这样的递增编号
     public static String suggest(String name, Collection<String> taken) {
         Set<String> used = new HashSet<>(taken);
         String base = slug(name);
@@ -67,10 +64,7 @@ public final class SaveIds {
         return ID.matcher(id).matches();
     }
 
-    /**
-     * 「另存为新的」时服务端给名字加的「 (2)」「 (3)」……，规则同服务端 EntryOps.freeName：
-     * 名字没人用就原样，否则从 2 起找第一个没人用的，超过 64 字时截掉原名尾巴。
-     */
+    // 规则同服务端 EntryOps.freeName：没人用就原样，否则从 2 起找第一个没人用的，超过 64 字时截掉原名尾巴
     public static String freeName(String name, Collection<EntrySummary> all) {
         Set<String> used = new HashSet<>();
         for (EntrySummary s : all) {
@@ -91,7 +85,6 @@ public final class SaveIds {
         }
     }
 
-    /** 名称同名的已有结构：去掉首尾空白、忽略大小写比较；没有返回 null。 */
     @Nullable
     public static EntrySummary sameName(String name, Collection<EntrySummary> all) {
         String n = name.trim();

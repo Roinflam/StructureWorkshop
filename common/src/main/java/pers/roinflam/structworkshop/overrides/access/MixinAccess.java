@@ -38,8 +38,7 @@ import pers.roinflam.structworkshop.overrides.access.mixin.StructureStateAccesso
 import pers.roinflam.structworkshop.overrides.access.mixin.TemplatePoolAccessor;
 import pers.roinflam.structworkshop.platform.PlatformWorldgen;
 
-// mixin 配置是 required = false：哪个 accessor 没应用上（配置没加载、目标类被别的转换器先加载了），
-// 目标对象就不是那个接口，强转抛 ClassCastException；接口加上了方法却没生成，调用抛 AbstractMethodError。
+// mixin 配置是 required = false：accessor 没应用上时目标对象不是那个接口，强转抛 ClassCastException，方法没生成则抛 AbstractMethodError；
 // 两种都包成 AccessException，开服自检先探一遍降档，不让它们炸到生成线程上。
 final class MixinAccess implements VanillaAccess {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -47,8 +46,8 @@ final class MixinAccess implements VanillaAccess {
     // StructureTemplatePool.SIZE_UNSET，getMaxSize 见到它才重算
     private static final int POOL_SIZE_UNSET = Integer.MIN_VALUE;
 
-    // 查别的模组的子类有没有覆写，按名字找声明。运行时的名字随映射走：Forge 1.20.1 正式环境是 SRG，
-    // Fabric 是 intermediary，开发环境和 NeoForge 1.21.1 是 Mojang 名；三套都列上，哪个平台上都只会对上自己那套
+    // 查别的模组的子类有没有覆写，按名字找声明。运行时的名字随映射走：SRG（Forge）、intermediary（Fabric）、Mojang 名（开发环境和 NeoForge）；
+    // 三套都列上，哪个平台上都只会对上自己那套
     private final String[] spacingNames = {"m_205003_", "method_41632", "spacing"};
     private final String[] separationNames = {"m_205004_", "method_41633", "separation"};
     private final String[] potentialNames = {"m_227008_", "method_40169", "getPotentialStructureChunk"};
@@ -120,7 +119,6 @@ final class MixinAccess implements VanillaAccess {
         return check;
     }
 
-    // 接口挂上了、而且每个 accessor 方法都真的生成进了目标类，才算应用上
     private static boolean applied(Class<?> target, Class<?> accessor, List<String> missing) {
         String item = target.getSimpleName() + " (" + accessor.getSimpleName() + ")";
         try {
@@ -154,7 +152,6 @@ final class MixinAccess implements VanillaAccess {
         return false;
     }
 
-    // 先核对写入的字段，再由 inPlaceSpacing 独立核对间距和间隔。
     private boolean trialPlacement() {
         RandomSpreadStructurePlacement r = new RandomSpreadStructurePlacement(10, 4, RandomSpreadType.LINEAR, 1234);
         writeSpacing(r, 23);
@@ -200,7 +197,7 @@ final class MixinAccess implements VanillaAccess {
         }
     }
 
-    // 从实际类往上查到基类为止，任何一层自己声明了这三个方法就算「自己另存间距」；查的时候出错也按另存算
+    // 查的时候出错也按「自己另存间距」算
     private boolean overridesSpacing(Class<?> cls) {
         for (Class<?> k = cls; k != null && k != RandomSpreadStructurePlacement.class; k = k.getSuperclass()) {
             try {
@@ -350,8 +347,7 @@ final class MixinAccess implements VanillaAccess {
         StructurifyCompat.unpinBiomes(s);
     }
 
-    // 不换对象、不动注册表：把 next 的两项抄进 Holder 现在绑着的那个对象，拿着它的地方（注册表、别的集的排除区、
-    // 别的模组）都立刻看到新权重。next 本身不挂到任何地方，previousOwn 用不着。
+    // 不换对象、不动注册表：把 next 的两项抄进 Holder 现在绑着的那个对象，拿着它的地方（注册表、别的集的排除区、别的模组）都立刻看到新权重。
     @Override
     public void swapSet(Registry<StructureSet> reg, Holder.Reference<StructureSet> holder, StructureSet next,
                         StructureSet previousOwn) {

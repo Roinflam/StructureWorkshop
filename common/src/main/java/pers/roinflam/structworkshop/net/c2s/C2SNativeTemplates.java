@@ -7,7 +7,6 @@ import net.minecraft.server.level.ServerPlayer;
 import pers.roinflam.structworkshop.core.SwServices;
 import pers.roinflam.structworkshop.net.NetIo;
 
-/** 列一个结构用到的模板，回 S2CNativeTemplates；structure 为空时按模板 ID 查找 query。 */
 public record C2SNativeTemplates(int reqId, @Nullable ResourceLocation structure, String query, int page) {
     public static final int MAX_QUERY_BYTES = 256;
 

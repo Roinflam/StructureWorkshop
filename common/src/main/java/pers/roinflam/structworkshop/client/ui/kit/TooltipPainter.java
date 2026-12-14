@@ -6,23 +6,17 @@ import pers.roinflam.structworkshop.client.ui.theme.PartState;
 import pers.roinflam.structworkshop.client.ui.theme.Surface;
 import pers.roinflam.structworkshop.client.ui.theme.Tone;
 import pers.roinflam.structworkshop.client.ui.theme.Ui;
+import pers.roinflam.structworkshop.client.ui.theme.MoonlitKit;
 import java.util.List;
 import javax.annotation.Nullable;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.util.FormattedCharSequence;
 
-/**
- * 悬停提示的绘制（设计 10.5 SwTooltip）：最宽 180、内边距 S4、R_MD、TOOLTIP_BG + 1px BORDER_STRONG，顶边一条短的铜→琥珀线；
- * 标题 BODY、正文 CAPTION / SECONDARY、脚注 CAPTION / TERTIARY（上面一条分隔线）。
- * 位置按界面宽高夹，不调原版 renderTooltip（它按 guiWidth / guiHeight 夹，缩放 pose 下会摆错）。
- */
+// 位置按界面宽高夹，不调原版 renderTooltip：它按 guiWidth / guiHeight 夹，缩放 pose 下会摆错。
 final class TooltipPainter {
     private TooltipPainter() {
     }
 
-    /**
-     * anchor 为空时跟着鼠标（右下方，放不下就翻到左 / 上）；不为空时锚在那个矩形上方居中，上面放不下放下方。
-     */
     static void draw(GuiGraphics g, SwTooltip tip, float mx, float my, @Nullable float[] anchor, float uiW, float uiH,
                      float alpha) {
         Metrics m = Ui.metrics();
@@ -95,7 +89,11 @@ final class TooltipPainter {
             }
             if (!foot.isEmpty()) {
                 cy += UiTheme.S2;
-                b.quad(x + pad, b.snap(cy), x + w - pad, b.snap(cy) + b.px(), Ui.palette().divider());
+                if (MoonlitKit.on()) {
+                    MoonlitKit.rule(b, x + pad, b.snap(cy), w - 2f * pad);
+                } else {
+                    b.quad(x + pad, b.snap(cy), x + w - pad, b.snap(cy) + b.px(), Ui.palette().divider());
+                }
                 cy += UiTheme.S2;
                 for (FormattedCharSequence l : foot) {
                     b.text(l, x + pad, cy, TextRole.CAPTION, Ui.text(Tone.HINT, Surface.TOOLTIP));

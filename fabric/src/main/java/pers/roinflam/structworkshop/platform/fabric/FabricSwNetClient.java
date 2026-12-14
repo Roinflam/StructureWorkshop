@@ -10,7 +10,7 @@ import pers.roinflam.structworkshop.core.SwIds;
 import pers.roinflam.structworkshop.net.s2c.S2CHello;
 import pers.roinflam.structworkshop.platform.PacketDef;
 
-/** {@link FabricSwNet} 的客户端一半；只在客户端加载（专用服上没有这些客户端类）。 */
+// 只在客户端加载（专用服上没有这些客户端类）
 final class FabricSwNetClient {
     private static final Logger LOGGER = LogUtils.getLogger();
 

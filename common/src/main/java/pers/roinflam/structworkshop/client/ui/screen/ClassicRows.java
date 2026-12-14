@@ -17,10 +17,6 @@ import pers.roinflam.structworkshop.client.ui.screen.logic.RarityBadge;
 import pers.roinflam.structworkshop.data.EntrySummary;
 import pers.roinflam.structworkshop.data.PlacementMode;
 
-/**
- * 经典菜单的结构行（选择世界那种 36 高的行）：32×32 缩略图从 (3,3) 起，三行字从 x = 38 起、y = 4 / 15 / 26
- * （名称、尺寸和方块数、稀有度信号格和档名）；右端 20×20 复选框管启用，离右 3、y = 8，问题感叹号在它左边隔 4。
- */
 final class ClassicRows {
     static final float ROW_H = 36f;
     private static final int CHECK = 20;
@@ -28,7 +24,6 @@ final class ClassicRows {
     private ClassicRows() {
     }
 
-    /** 画一行，返回复选框的 {x, y, w, h}。 */
     static float[] structureRow(GuiGraphics g, EntrySummary s, String id, boolean dirty, float fx, float fy,
                                 float fw, SwList.RowState state, float mx, float my) {
         int x = (int) Math.floor(fx);
@@ -71,7 +66,6 @@ final class ClassicRows {
         return new float[] {cbx, cby, CHECK, CHECK};
     }
 
-    /** 第三行：网格分布是六根信号格 + 档名（档色），别的放法只写灰字；停用的后面跟红字「 · 已停用」。 */
     private static void line3(UiBatch b, EntrySummary s, int x, int y, int right) {
         RarityBadge badge = RarityBadge.of(s);
         int cx = x;
@@ -80,7 +74,6 @@ final class ClassicRows {
         if (badge.mode() == PlacementMode.GRID) {
             int tier = badge.tier();
             color = Ui.palette().rarity(tier);
-            // 六根 2 宽竖条，高 3～8、间隔 1，底边齐字的底；到当前档为止亮，后面的压暗
             int base = y + 8;
             for (int i = 0; i < 6; i++) {
                 int bh = 3 + i;
@@ -104,7 +97,6 @@ final class ClassicRows {
         }
     }
 
-    /** (mx, my) 在问题感叹号上（行从 (x, y) 起、宽 w）。 */
     static boolean overFlag(float mx, float my, float x, float y, float w) {
         int fx = (int) Math.floor(x) + (int) Math.floor(w) - 3 - CHECK - 4 - 6;
         int fy = (int) Math.floor(y) + 7;

@@ -62,10 +62,7 @@ import pers.roinflam.structworkshop.worldgen.NoiseTerrainSampler;
 import pers.roinflam.structworkshop.worldgen.TerrainSampler;
 import pers.roinflam.structworkshop.worldgen.WorldgenServiceImpl;
 
-/**
- * 世界生成判定的测试（设计 12.3 WG）：网格、概率、确定性、自家不重叠、预筛、避让、出生点、快照时机、
- * 各维度高度区间、固定点落盘、尺寸上限、高度模式。都在手建的固定种子世界上算，不生成区块。
- */
+// 都在手建的固定种子世界上算，不生成区块
 public final class TestWorldgen {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String EMPTY = "empty";
@@ -95,7 +92,6 @@ public final class TestWorldgen {
         }
     }
 
-    /** 一个区块上判定通过的那个（平地取样，只关心水平位置）。 */
     private static Decision decideFlat(LevelInfo li, GenSnapshot snap, WgTestWorld w, int cx, int cz) {
         List<CandidateResolver.Cand> cands = CandidateResolver.candidates(li, snap, cx, cz);
         TerrainSampler flat = new WgTestWorld.Flat(w.access, 64);
@@ -116,8 +112,6 @@ public final class TestWorldgen {
         }
         return sb.toString();
     }
-
-    // ------------------------------------------------------------------
 
     @GameTest(template = EMPTY)
     public static void gridMatchesVanilla(GameTestHelper helper) {
@@ -263,7 +257,7 @@ public final class TestWorldgen {
             }
             double us = (System.nanoTime() - t0) / 1000.0 / n;
             LOGGER.info("structworkshop test: isPlacementChunk with 300 entries, {} us per chunk", us);
-            // 设计目标 ≤ 50 µs；GameTest 服上和别的测试抢 CPU，这里只拦数量级的退化
+            // 目标 ≤ 50 µs；GameTest 服上和别的测试抢 CPU，这里只拦数量级的退化
             check(us < 500, "300 个条目每区块判定太慢：" + us + " µs");
         });
     }
@@ -326,7 +320,6 @@ public final class TestWorldgen {
             check(d1.equals(sD.getOrDefault("desert", Set.of())), "沙漠结构被雪原结构挡了位置");
             check(s1.equals(sS.getOrDefault("snowy", Set.of())), "雪原结构被沙漠结构挡了位置");
 
-            // 固定点永远赢过网格
             StructureEntry fixed = WgTestWorld.height(WgTestWorld.entry("fx", 16, 8, 16), HeightMode.ABSOLUTE, 100,
                     100);
             StructureEntry.PlacementRules p = fixed.placement();
@@ -438,10 +431,8 @@ public final class TestWorldgen {
         });
     }
 
-    /**
-     * 取消标记先取消再找：搜索线程马上收工，future 照样完成（空列表、不是异常），
-     * 原版 /locate 的占位、命令回调都靠它放开。完成是排到主线程上做的，所以隔几 tick 再看。
-     */
+    // 取消后搜索线程马上收工，future 照样完成（空列表、不是异常），原版 /locate 的占位和命令回调靠它放开；
+    // 完成排到主线程上做，所以隔几 tick 再看
     @GameTest(template = EMPTY, timeoutTicks = 200)
     public static void cancelledLocateStillCompletes(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -465,7 +456,6 @@ public final class TestWorldgen {
         });
     }
 
-    /** 范围内（±half 区块）每个区块按噪声判定选中谁，按条目分组。 */
     private static Map<String, Set<Long>> starts(LevelInfo li, GenSnapshot snap, WgTestWorld w, int half) {
         Map<String, Set<Long>> out = new HashMap<>();
         for (GenEntry g : snap.dim(w.dim).grid()) {
@@ -678,7 +668,6 @@ public final class TestWorldgen {
                 f1.saveNow();
                 check(Files.isRegularFile(file), "解出来应该写进 fixed.json");
 
-                // 改参数（版本 +1、高度模式和起伏都换掉）、换一份快照、重启后读回：同一个点的解不变
                 StructureEntry changed = e.withRevision(e.revision() + 1)
                         .withPosition(new StructureEntry.PositionRules(HeightMode.SURFACE, pos.sample(), 0, 0, true,
                                 false, -1, 0, WaterRule.LAND_ONLY, 1, 0, 0, 4, 0.6f, true));
@@ -694,7 +683,6 @@ public final class TestWorldgen {
                 check(Math.abs(cx - (800 >> 4)) <= FixedResolver.SEARCH && Math.abs(cz - (-1200 >> 4)) <= FixedResolver.SEARCH,
                         "解应该在指定点附近 8 区块内");
 
-                // 环形：照原版要塞环的排法，个数对、半径大致是 4 × 环距起、同一组参数两次算出一样
                 StructureEntry.Rings rings = new StructureEntry.Rings(7, 8, 3);
                 long[] r1 = FixedResolver.ringPositions(w.seed ^ 99, rings);
                 long[] r2 = FixedResolver.ringPositions(w.seed ^ 99, rings);
@@ -709,7 +697,6 @@ public final class TestWorldgen {
         });
     }
 
-    /** 分块：盒子里每一列只属于一块，每块外扩 12 格后还在自己中心区块的 ±8 区块里。 */
     @GameTest(template = EMPTY)
     public static void relayTiles(GameTestHelper helper) {
         run(helper, () -> {
@@ -858,10 +845,6 @@ public final class TestWorldgen {
         });
     }
 
-    /**
-     * 「放在」多选（设计 3.3a）：地表 + 水面在平原落地表、深海落水面，落下的那种带着自己的空气 / 融入地形；
-     * 同一处判两次结果一样；尝试顺序是确定的排列，试放按列表顺序；两种都放得下时用的是顺序里第一种。
-     */
     @GameTest(template = EMPTY, timeoutTicks = 800)
     public static void multiPlaces(GameTestHelper helper) {
         run(helper, () -> {
@@ -912,7 +895,6 @@ public final class TestWorldgen {
             }
             check(land > 0 && sea > 0, "地表 + 水面应两种落点都有：地表 " + land + "，水面 " + sea);
 
-            // 地表 + 空中：平原上两种都放得下，用的应是打乱后顺序里的第一种，而且两种都出现过
             StructureEntry skyLand = SimpleMappings.togglePlace(SimpleMappings.withPlace(base, SimplePlace.SURFACE),
                     SimplePlace.SKY);
             GenEntry gs = compile(w, skyLand);

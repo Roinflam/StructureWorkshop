@@ -18,10 +18,7 @@ import pers.roinflam.structworkshop.client.ui.theme.BookSkin;
 import pers.roinflam.structworkshop.client.ui.theme.Ui;
 import pers.roinflam.structworkshop.client.ui.theme.masks.BookMasks;
 
-/**
- * 图册里选群系、选方块、选表几本小册子共用的：搜索行（前面可放圈字，放大镜 + 一条横线，后面可放下拉）和书高上限。
- * 小册子的正文比书页窄出滚动条那 6，原型里搜索行和列表都在滚动区外面、占满整页宽，所以这几样都往右多伸 6。
- */
+// 小册子的正文比书页窄出滚动条那 6，搜索行和列表都在滚动区外面、占满整页宽，所以这几样都往右多伸 6。
 final class BookPicker {
     static final float HEAD_H = 16f, HEAD_GAP = 2f, EXTRA = 6f;
     private static final float LENS_W = 7f, LENS_GAP = 3f, LEAD_GAP = 8f, TRAIL_GAP = 6f;
@@ -33,10 +30,7 @@ final class BookPicker {
         return Ui.skin() instanceof BookSkin;
     }
 
-    /**
-     * 正文最多能有多高。原型给每本册子定了书高上限（选群系 420，别的 400），再不超过结构库那本书
-     * （界面高 − 42，矮界面 − 32）。
-     */
+    // 书高上限：选群系 420，别的 400，再不超过结构库那本书（界面高 − 42，矮界面 − 32）。
     static float maxBodyH(@Nullable SwScreen s, float designMax) {
         float uiH = s == null ? 540f : s.uiH();
         float m = uiH < BookLayout.SHORT_BELOW ? 32f : 42f;
@@ -44,12 +38,10 @@ final class BookPicker {
         return Math.max(BookDialog.MIN_H, book) - BookDialog.CHROME;
     }
 
-    /** 下拉画成可点文字时的宽：当前项的字 + 小三角。 */
     static float linkW(Component label) {
         return (float) Math.ceil(UiText.width(label, TextRole.BODY)) + SwButton.CARET_GAP + SwButton.CARET_W;
     }
 
-    /** 16 高的搜索行：圈字在行顶下 1，放大镜下 5，横线（12 高）下 2，下拉贴右边。 */
     static final class SearchRow extends Box {
         private final SwTextField field;
         @Nullable

@@ -5,10 +5,8 @@ import java.util.Map;
 import net.minecraft.client.Minecraft;
 import org.lwjgl.glfw.GLFW;
 
-/**
- * 系统鼠标指针（设计 10.2）：GLFW 标准光标第一次用时 glfwCreateStandardCursor 建好留着；
- * 只在形状变了时调 glfwSetCursor。界面关掉时 {@link #reset()} 设回 0（系统默认箭头）。只在渲染线程用。
- */
+// GLFW 标准光标第一次用时 glfwCreateStandardCursor 建好留着，只在形状变了时调 glfwSetCursor。
+// 界面关掉时 reset() 设回 0（系统默认箭头）。只在渲染线程用
 final class Cursors {
     private static final Map<Cursor, Long> HANDLES = new EnumMap<>(Cursor.class);
     private static Cursor applied = Cursor.DEFAULT;

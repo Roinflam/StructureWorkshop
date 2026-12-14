@@ -4,7 +4,6 @@ import com.mojang.serialization.Codec;
 import java.util.Locale;
 import net.minecraft.util.StringRepresentable;
 
-/** 简易页「完整度」四档。序列化名是小写下划线。 */
 public enum IntegrityTier implements StringRepresentable {
     INTACT, WORN, WEATHERED, RUINED;
 

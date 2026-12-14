@@ -28,27 +28,16 @@ import org.slf4j.Logger;
 import pers.roinflam.structworkshop.data.CategoryKeys;
 import pers.roinflam.structworkshop.data.StructureEntry;
 
-/**
- * 服务端的分类表（设计 15.2）：自建分类的名字和顺序，存在 {@code config/structworkshop/categories.json}。
- * 自带分类写死在 {@link CategoryKeys#PRESETS}，不进表；每个分类有几个结构不存，现数。
- *
- * <p>内存里的表只在服务端主线程上改；读文件在开服时（当场等它读完）和 {@code /sw reload} 时（排在 IO 线程上，
- * 在之前排队的写入之后读），写文件一律排在 IO 线程上、先写临时文件再原子改名。
- *
- * <p>改表的地方只置「表脏了」的标记，不自己发包、不自己写文件：由 {@link LibraryStore#publish} 统一走到
- * {@code Library.onPublish}，那里先发表、再发结构变动，发完清标记、排队写文件。
- */
+// 改表的地方只置「表脏了」标记，不自己发包、不自己写文件，由 LibraryStore.publish 统一走到 Library.onPublish：先发表、再发结构变动，发完清标记、排队写文件。
+// 内存里的表只在服务端主线程上改；写文件一律排在 IO 线程上，先写临时文件再原子改名。
 public final class CategoryTable {
     private static final Logger LOGGER = LogUtils.getLogger();
     public static final int FORMAT = 1;
-    /** 一次推送里最多带几条改名（同一次发布里一般只有一条）。 */
     public static final int MAX_RENAMES = 16;
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 
-    /**
-     * 读文件的结果。broken：读不出来，custom 为空；语法错时文件已经（尽量）改名成 .broken，读盘出错时不动文件。
-     * unreadable：这次运行不写文件（坏文件没能改名留底、读盘出错、或者是更新版本写的格式）。
-     */
+    // broken：读不出来；语法错时文件已（尽量）改名成 .broken，读盘出错时不动文件。
+    // unreadable：这次运行不写文件（坏文件没能改名留底、读盘出错、或是更新版本写的格式）。
     public record Loaded(List<String> custom, JsonObject extra, boolean missing, boolean broken,
                          boolean unreadable) {
         static Loaded empty() {
@@ -56,37 +45,27 @@ public final class CategoryTable {
         }
     }
 
-    /** 改名 / 合并：旧键换成了哪个键，推给客户端让它把筛选里的旧键换掉。 */
     public record Renamed(String from, String to) {
     }
 
     private final List<String> custom = new ArrayList<>();
-    /** 文件里本版本不认识的顶层字段，写回时原样带上。 */
+    // 文件里本版本不认识的顶层字段，写回时原样带上
     private JsonObject extra = new JsonObject();
     private boolean dirty;
-    /** 每改一次表加一，{@code /sw reload} 用它判断读文件期间表有没有被别人改过。 */
+    // 每改一次表加一，/sw reload 用它判断读文件期间表有没有被改过
     private int mods;
     private final List<Renamed> renamed = new ArrayList<>();
-    /** 表满时只在第一次记日志；表不满了再满时再记。 */
     private boolean fullLogged;
-    /** 开服时文件存在却读不出、也没能改名留底：这次运行不写文件，免得把它盖掉。 */
+    // 开服时文件存在却读不出、也没能改名留底：这次运行不写文件，免得盖掉它
     private boolean writeBlocked;
     @Nullable
     private byte[] lastWritten;
-    /** 上次推给客户端时「自带分类」开关的值；配置热改后不一样了才重发。 */
     private @Nullable Boolean sentPresets;
 
-    // ---- 读文件（IO 线程或开服时的当前线程） ----
-
-    /**
-     * 读 categories.json。没有文件 = 空表；读不出来（语法错、custom 不是字符串数组）时记一行日志，
-     * 把坏文件改名成 categories.json.broken（已有就覆盖），按空表继续。数组里不合规的项、重复的项丢掉，
-     * 超过 {@link CategoryKeys#MAX_CUSTOM} 个的截掉后面的。
-     *
-     * <p>读盘出错（文件被别的程序占着、没有权限）不算坏文件：不改名，这次运行不写，免得把一份好文件挪走。
-     * format 比 {@link #FORMAT} 大是更新版本写的：custom 还是字符串数组就照读，读不懂也不改名；两种情况都不写回，
-     * 免得把新格式降回旧格式。
-     */
+    // 读盘出错（文件被别的程序占着、没有权限）不算坏文件：不改名，这次运行不写，免得把一份好文件挪走。
+    // format 比 FORMAT 大是更新版本写的：custom 还是字符串数组就照读，读不懂也不改名；
+    // 两种情况都不写回，免得把新格式降回旧格式。
+    // 语法错的坏文件改名成 categories.json.broken（已有就覆盖），按空表继续。
     public static Loaded read(Path file) {
         byte[] bytes;
         try {
@@ -162,7 +141,6 @@ public final class CategoryTable {
         }
     }
 
-    /** 坏文件改名留底；返回是否改成了（或者文件已经不在了）。 */
     private static boolean moveBroken(Path file) {
         try {
             if (!Files.exists(file)) {
@@ -176,9 +154,6 @@ public final class CategoryTable {
         }
     }
 
-    // ---- 换上读到的内容（主线程） ----
-
-    /** 开服：换上读到的表。坏文件没能改名留底时，这次运行不写文件。 */
     public void load(Loaded l) {
         custom.clear();
         custom.addAll(l.custom());
@@ -195,14 +170,8 @@ public final class CategoryTable {
         mods++;
     }
 
-    /**
-     * {@code /sw reload}：换上重读的内容。读文件期间表被改过（{@code modsAtRead} 对不上）就不换——那次改动
-     * 已经排在读之后写进文件，内存里的才是最新的。文件坏了保留内存里的表、标脏，好让文件按内存重写；
-     * 文件被删了按空表算，对账会把结构在用的补回来。表的内容没变就什么都不做：不重写文件（手写的注释、排版留着），
-     * 也不给订阅者重发。
-     *
-     * @return 读到的内容换上了（或者本来就一样）；false 表示读文件期间表被改过、手改的内容没有生效
-     */
+    // 读文件期间表被改过（modsAtRead 对不上）就不换，那次改动已经排在读之后写进文件，内存里的才是最新的。
+    // 文件坏了保留内存里的表并标脏，好让文件按内存重写；表的内容没变就什么都不做，不重写文件，手写的注释、排版留着。
     public boolean reloaded(Loaded l, int modsAtRead) {
         if (mods != modsAtRead) {
             LOGGER.info("structworkshop: category list changed while reloading categories.json; kept the "
@@ -226,8 +195,6 @@ public final class CategoryTable {
         return true;
     }
 
-    // ---- 查询 ----
-
     public List<String> custom() {
         return Collections.unmodifiableList(custom);
     }
@@ -244,7 +211,6 @@ public final class CategoryTable {
         return custom.contains(key);
     }
 
-    /** 表里和 name 同名（不分大小写）、但不是 except 的那一个；没有返回 null。 */
     public @Nullable String findSame(String name, @Nullable String except) {
         for (String k : custom) {
             if (CategoryKeys.same(k, name) && !k.equals(except)) {
@@ -266,8 +232,6 @@ public final class CategoryTable {
         return List.copyOf(renamed);
     }
 
-    // ---- 改表（主线程） ----
-
     private void changed() {
         dirty = true;
         mods++;
@@ -276,22 +240,17 @@ public final class CategoryTable {
         }
     }
 
-    /** 标脏但内容没变（配置热改后要重发）。 */
     public void markDirty() {
         dirty = true;
     }
 
-    /**
-     * 自带分类开关变了才标脏（配置热改用）。开服以来一份表都没发过时不知道客户端手里是什么，按变了算，
-     * 多发一次没有坏处。
-     */
+    // 开服以来一份表都没发过时不知道客户端手里是什么，按变了算，多发一次没有坏处
     public void presetsMaybeChanged(boolean presets) {
         if (sentPresets == null || sentPresets != presets) {
             dirty = true;
         }
     }
 
-    /** 记下这次发给某个客户端的表里「自带分类」开关的值（订阅时单发的那份也算）。 */
     void presetsSent(boolean presets) {
         sentPresets = presets;
     }
@@ -307,7 +266,6 @@ public final class CategoryTable {
         }
     }
 
-    /** 原位换名。 */
     public void replace(String from, String to) {
         int i = custom.indexOf(from);
         if (i >= 0) {
@@ -316,7 +274,6 @@ public final class CategoryTable {
         }
     }
 
-    /** 把 key 挪到 before 前面；before 为空或找不到就挪到最后。 */
     public void move(String key, String before) {
         int from = custom.indexOf(key);
         if (from < 0 || key.equals(before)) {
@@ -333,9 +290,7 @@ public final class CategoryTable {
         }
     }
 
-    /**
-     * 记一条改名，并标脏：改名记录只能跟着表推出去，表本身没变（把表外的旧名字并进已有分类）也要推一次。
-     */
+    // 改名记录只能跟着表推出去，表本身没变（把表外的旧名字并进已有分类）也要推一次
     public void noteRenamed(String from, String to) {
         dirty = true;
         if (renamed.size() < MAX_RENAMES) {
@@ -345,10 +300,7 @@ public final class CategoryTable {
         }
     }
 
-    /**
-     * 对账（设计 15.2）：结构用到、表里没有的合规自建名，按中文排序补到表尾。不合规的名字不进表；
-     * 表满了不补，只在第一次满时记日志。
-     */
+    // 结构用到、表里没有的合规自建名，按中文排序补到表尾；表满了不补，只在第一次满时记日志
     public void reconcile(Collection<StructureEntry> entries) {
         Set<String> want = new LinkedHashSet<>();
         for (StructureEntry e : entries) {
@@ -381,12 +333,7 @@ public final class CategoryTable {
         }
     }
 
-    // ---- 发出去之后（主线程） ----
-
-    /**
-     * 表已经推出去了：清标记和改名记录，排队写文件（内容和上次写的一样就不写）。写失败时回主线程清掉
-     * 「上次写的内容」并标脏，下一次发布照样重写，不会因为内容没变就一直不写、重启后丢掉新建的分类和顺序。
-     */
+    // 写失败时回主线程清掉「上次写的内容」并标脏，下一次发布照样重写，免得内容没变就一直不写、重启后丢掉新建的分类和顺序
     void sent(boolean presets, IoExecutor io, java.util.concurrent.Executor main, Path file) {
         dirty = false;
         renamed.clear();
@@ -428,7 +375,6 @@ public final class CategoryTable {
         return (GSON.toJson(o) + "\n").getBytes(StandardCharsets.UTF_8);
     }
 
-    /** 关服：清空内存。 */
     void clear() {
         custom.clear();
         extra = new JsonObject();

@@ -7,7 +7,6 @@ import pers.roinflam.structworkshop.core.SwServices;
 import pers.roinflam.structworkshop.data.NativeKind;
 import pers.roinflam.structworkshop.net.NetIo;
 
-/** 要一个游戏内结构 / 集 / 模板池的详情，回 S2CNativeDetail。 */
 public record C2SNativeDetail(int reqId, NativeKind kind, ResourceLocation id) {
     public void write(FriendlyByteBuf buf) {
         buf.writeVarInt(reqId);

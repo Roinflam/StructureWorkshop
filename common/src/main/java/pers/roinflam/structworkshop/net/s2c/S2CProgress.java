@@ -7,7 +7,6 @@ import pers.roinflam.structworkshop.core.SwClientServices;
 import pers.roinflam.structworkshop.data.Phase;
 import pers.roinflam.structworkshop.net.NetIo;
 
-/** 长任务的进度；任务没结束前回调一直保留。 */
 public record S2CProgress(int reqId, Phase phase, float fraction, Component detail) {
     public void write(FriendlyByteBuf buf) {
         buf.writeVarInt(reqId);
@@ -23,7 +22,6 @@ public record S2CProgress(int reqId, Phase phase, float fraction, Component deta
         return new S2CProgress(reqId, phase, fraction, NetIo.readComponent(buf));
     }
 
-    /** 客户端收到：先交给登记了回调的发起方，没人认领才交给接收接口。 */
     public void handle() {
         if (!ClientRequests.dispatch(reqId, this)) {
             SwClientServices.library().onProgress(this);

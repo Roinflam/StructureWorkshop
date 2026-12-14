@@ -11,10 +11,7 @@ import java.nio.file.WatchService;
 import javax.annotation.Nullable;
 import org.slf4j.Logger;
 
-/**
- * storage.watchFolder（默认关）：监视 structures/，有改动后等 2 秒没有新改动再重载（设计 4.5）。
- * 监视线程只记「最后一次改动的时间」，重载本身由服务端 tick 发起，库的内存状态照旧只在主线程上改。
- */
+// 监视线程只记最后一次改动的时间，重载由服务端 tick 发起，库的内存状态照旧只在主线程上改
 public final class FolderWatcher {
     private static final Logger LOGGER = LogUtils.getLogger();
     public static final long QUIET_NANOS = 2_000_000_000L;
@@ -69,7 +66,6 @@ public final class FolderWatcher {
         }
     }
 
-    /** 主线程每 tick 调：安静够 2 秒、上一次重载也做完了就再重载一次。 */
     void tick(LibraryStore store) {
         if (!pending || reloading || System.nanoTime() - lastEvent < QUIET_NANOS) {
             return;

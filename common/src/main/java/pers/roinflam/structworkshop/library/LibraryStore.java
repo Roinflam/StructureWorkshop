@@ -48,32 +48,22 @@ import pers.roinflam.structworkshop.service.LibrarySnapshot;
 import pers.roinflam.structworkshop.template.SwTemplate;
 import pers.roinflam.structworkshop.template.SwTemplateIO;
 
-/**
- * 结构库本体（设计 4.1~4.5）：内存里每个结构一条 {@link StoredItem}，磁盘上 structures/&lt;id&gt;.json + .swt 一对。
- *
- * <p>规矩：内存状态只在服务端主线程上改；读盘、写盘、挪文件都排到 {@link IoExecutor} 上。每次改完调
- * {@link #publish()} 编一份不可变的 {@link LibrarySnapshot}，整体换上去再通知订阅者，生成线程只读快照。
- *
- * <p>重载分两步：IO 线程扫描磁盘得到 {@link ScanResult}，主线程 {@link #apply} 合进内存。扫描期间主线程上又改过的条目
- * （代号 gen 变了）以内存为准跳过，免得读到还没落盘的旧文件把新改动冲掉。
- */
+// 内存状态只在服务端主线程上改；读盘、写盘、挪文件都排到 IoExecutor 上。每次改完调 publish() 编一份不可变快照整体换上去再通知订阅者，生成线程只读快照。
+// 重载分两步：IO 线程扫描磁盘得到 ScanResult，主线程 apply 合进内存；扫描期间又改过的条目（代号 gen 变了）以内存为准跳过，免得读到还没落盘的旧文件把新改动冲掉。
 public final class LibraryStore {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final ResourceKey<Level> OVERWORLD = Level.OVERWORLD;
 
-    /** 一个结构在内存里的全部状态。字段只在主线程上读写。 */
     public static final class StoredItem {
         public final String id;
         @Nullable StructureEntry entry;
         JsonObject unknown = new JsonObject();
-        /** JSON 语法错的行号；-1 = 没错。 */
         int jsonLine = -1;
         boolean jsonPresent;
         boolean swtPresent;
         boolean swtBroken;
         String fileHash = "";
         List<String> missingBlocks = List.of();
-        /** 当前模板文件的容器清单（探测时顺手算的，对应 fileHash）；模板读不出来时为空。 */
         @Nullable ContainerScan.Listing containers;
         List<FieldError> readWarnings = List.of();
         List<FieldError> validation = List.of();
@@ -104,7 +94,6 @@ public final class LibraryStore {
             return fileHash;
         }
 
-        /** 读文件时的警告 + 校验结果（详情页、info 命令里列出来）。 */
         public List<FieldError> problems() {
             List<FieldError> out = new ArrayList<>(readWarnings);
             out.addAll(validation);
@@ -121,7 +110,7 @@ public final class LibraryStore {
         }
     }
 
-    /** 模板文件的概况，按 (路径, 大小, 修改时间) 缓存，重载时没动过的文件不再解压。 */
+    // 按 (路径, 大小, 修改时间) 缓存，重载时没动过的文件不再解压
     public record SwtProbe(long size, long mtime, @Nullable String hash, @Nullable String error, Vec3i dims,
                            int nonAir, int blockEntities, int entities, List<BlockPos> containers,
                            List<String> missing, int groundLayer, ContainerScan.Listing containerList) {
@@ -130,7 +119,6 @@ public final class LibraryStore {
         }
     }
 
-    /** 扫描到的一个结构。read 为 null 且 jsonPresent 时 jsonLine 是语法错的行号。 */
     public record Scanned(String id, @Nullable String originalName, boolean jsonPresent,
                           @Nullable EntryCodecs.ReadResult read, int jsonLine, boolean swtPresent,
                           @Nullable SwtProbe probe) {
@@ -140,15 +128,11 @@ public final class LibraryStore {
                              boolean full) {
     }
 
-    /**
-     * 一次发布：新快照，以及和上一次比哪些摘要变了、哪些没了、哪些改了 ID。structures 为假时结构一个没变、
-     * 快照还是上一份（只是分类表变了）；categories 为真时分类表要推给订阅者（设计 15.2「同步」）。
-     */
+    // structures 为假时结构一个没变、快照还是上一份（只是分类表变了）
     public record Published(LibrarySnapshot snapshot, List<EntrySummary> upserted, List<String> removed,
                             List<RenamePair> renamed, boolean structures, boolean categories) {
     }
 
-    /** 重载完成后的统计：结构数、有问题的数目。 */
     public record ReloadStats(int total, int problems) {
     }
 
@@ -167,7 +151,6 @@ public final class LibraryStore {
     private final Set<String> newImports = new HashSet<>();
     private Set<String> trashIds = new HashSet<>();
     private final Map<Path, SwtProbe> probeCache = new ConcurrentHashMap<>();
-    /** 探测时真正读了几次模板文件（测试用来确认容器清单没有为请求去读盘）。 */
     private final java.util.concurrent.atomic.AtomicInteger probeReads = new java.util.concurrent.atomic.AtomicInteger();
     private volatile LibrarySnapshot snapshot = LibrarySnapshot.EMPTY;
     private long version;
@@ -185,7 +168,7 @@ public final class LibraryStore {
         this.onPublish = onPublish;
     }
 
-    /** 分类表：每次发布前对账，表脏了即使结构没变也照样走到推送。 */
+    // 每次发布前对账，表脏了即使结构没变也照样走到推送
     void attachCategories(CategoryTable categories) {
         this.categories = categories;
     }
@@ -217,8 +200,6 @@ public final class LibraryStore {
     public ServerValidationContext.ContextFactory validation() {
         return validation;
     }
-
-    // ---- 查询（主线程） ----
 
     public LibrarySnapshot snapshot() {
         return snapshot;
@@ -253,10 +234,7 @@ public final class LibraryStore {
         busy.remove(id);
     }
 
-    /**
-     * 占用的 ID：库里的、正在新建的、回收站里的（编号不复用回收站里的，恢复时少撞车），
-     * 以及 structures/ 里已经有文件、还没重载进来的（手动拷进来的）。
-     */
+    // 编号不复用回收站里的，恢复时少撞车；structures/ 里已有文件、还没重载进来的（手动拷进来的）也算占用
     public Set<String> usedIds() {
         Set<String> used = new HashSet<>(items.keySet());
         used.addAll(reserved);
@@ -274,10 +252,8 @@ public final class LibraryStore {
         return used;
     }
 
-    /**
-     * 占一个新 ID。磁盘上已经有同名文件（手动拷进来、还没重载）也算占用：新建、复制、恢复、导入、改 ID
-     * 写文件都是直接替换，不查这一下就会把它覆盖掉。
-     */
+    // 磁盘上已经有同名文件（手动拷进来、还没重载）也算占用：
+    // 新建、复制、恢复、导入、改 ID 写文件都是直接替换，不查这一下就会把它覆盖掉。
     boolean reserve(String id) {
         if (items.containsKey(id) || reserved.contains(id) || onDisk(id)) {
             return false;
@@ -286,7 +262,6 @@ public final class LibraryStore {
         return true;
     }
 
-    /** structures/ 里有没有这个 ID 的 .swt 或 .json。 */
     boolean onDisk(String id) {
         return Files.exists(layout.swt(id)) || Files.exists(layout.json(id));
     }
@@ -303,7 +278,6 @@ public final class LibraryStore {
         trashIds.add(id);
     }
 
-    /** 名称重名查找：去掉首尾空白、忽略大小写；except 是自己（更新模板时不算撞自己）。 */
     public @Nullable String findByName(String name, @Nullable String except) {
         String key = Ids.nameKey(name);
         if (key.isEmpty()) {
@@ -321,9 +295,6 @@ public final class LibraryStore {
         newImports.add(id);
     }
 
-    // ---- 扫描（IO 线程，或开服时的主线程） ----
-
-    /** 扫整个 structures/（只一层）、history/ 和回收站。不合规的文件名在这里就改掉。 */
     public ScanResult scanAll() {
         Path dir = layout.structures();
         Map<String, boolean[]> found = new TreeMap<>();
@@ -406,7 +377,6 @@ public final class LibraryStore {
         return new ScanResult(out, refs, trash, true);
     }
 
-    /** 只重读一个结构（RELOAD_FILE）。 */
     public ScanResult scanOne(String id) {
         boolean json = Files.isRegularFile(layout.json(id));
         boolean swt = Files.isRegularFile(layout.swt(id));
@@ -501,7 +471,7 @@ public final class LibraryStore {
         }
     }
 
-    /** 读模板文件的概况；文件没动过就用缓存。读出来的模板顺手放进内存缓存，之后预览、生成不用再读。 */
+    // 读出来的模板顺手放进内存缓存，之后预览、生成不用再读
     public SwtProbe probe(Path p) {
         long size = -1, mtime = -1;
         try {
@@ -536,7 +506,7 @@ public final class LibraryStore {
                 SmartAir.groundLayer(t), ContainerScan.list(t));
     }
 
-    /** 由模板概况拼出参数文件里的 template 段；空气方式、嵌入层数由调用方给（抓取时定的，文件里看不出来）。 */
+    // 空气方式、嵌入层数由调用方给：抓取时定的，文件里看不出来
     public static StructureEntry.TemplateInfo infoOf(SwtProbe p, CaptureAir air, int groundLayer) {
         if (p.hash() == null) {
             throw new IllegalStateException("template unreadable: " + p.error());
@@ -545,7 +515,6 @@ public final class LibraryStore {
                 p.blockEntities(), p.entities(), air, groundLayer, p.containers(), p.missing());
     }
 
-    /** 换上新的 template 段，并去掉坐标已经不是容器的单设（设计 15.3「模板换了以后」）。 */
     public static StructureEntry withTemplatePruned(StructureEntry e, StructureEntry.TemplateInfo info) {
         StructureEntry next = e.withTemplate(info);
         StructureEntry.LootRules pruned = next.loot().pruned(info.containers());
@@ -560,15 +529,11 @@ public final class LibraryStore {
         probeCache.remove(p);
     }
 
-    /** 探测时真正读模板文件的次数。 */
     public int probeReads() {
         return probeReads.get();
     }
 
-    /**
-     * 某个结构当前模板的容器清单（扫描、保存、导入时顺手算好的）。结构不存在、模板缺失或读不出、
-     * 清单还没算过时返回 null。主线程上调。
-     */
+    // 扫描、保存、导入时顺手算好的；清单还没算过时返回 null。主线程上调
     public @Nullable ContainerScan.Listing containersOf(String id) {
         StoredItem it = items.get(id);
         if (it == null || it.entry == null || !it.swtPresent || it.swtBroken || it.fileHash.isEmpty()) {
@@ -577,16 +542,13 @@ public final class LibraryStore {
         return it.containers;
     }
 
-    /**
-     * 清单不在手上时补算：在 IO 线程上调，读一次模板文件（文件没动过就用探测缓存）；
-     * 回主线程后由 {@link #acceptContainers} 记下。读不出来返回 null。
-     */
+    // 在 IO 线程上调，读一次模板文件（文件没动过就用探测缓存）；回主线程后由 acceptContainers 记下
     public @Nullable SwtProbe probeForContainers(String id) {
         SwtProbe p = probe(layout.swt(id));
         return p.ok() ? p : null;
     }
 
-    /** 主线程上记下补算出来的清单；模板在这期间又换过（哈希对不上）就不记，返回 false。 */
+    // 模板在这期间又换过（哈希对不上）就不记，返回 false
     public boolean acceptContainers(String id, SwtProbe p) {
         StoredItem it = items.get(id);
         if (it == null || p.hash() == null || !p.hash().equals(it.fileHash)) {
@@ -596,7 +558,6 @@ public final class LibraryStore {
         return true;
     }
 
-    /** 测试用：丢掉某个结构记着的清单，模拟探测缓存被清的情况。 */
     public void forgetContainersForTest(String id) {
         StoredItem it = items.get(id);
         if (it != null) {
@@ -605,16 +566,14 @@ public final class LibraryStore {
         }
     }
 
-    // ---- 合并扫描结果（主线程） ----
-
-    /** 主线程上记下每个条目当前的代号，扫描完再比，判断扫描期间内存有没有被改过。 */
+    // 扫描完再比，判断扫描期间内存有没有被改过
     public Map<String, Long> gens() {
         Map<String, Long> m = new HashMap<>();
         items.forEach((k, v) -> m.put(k, v.gen));
         return m;
     }
 
-    /** 开服时的第一次加载：在 IO 线程上扫描并等它扫完（这时候没有别的写入），再合进内存并发出第一份快照。 */
+    // 在 IO 线程上扫描并等它扫完（这时候没有别的写入）
     public ReloadStats loadInitial() {
         ScanResult scan = io.isDirect() ? scanAll() : io.supply(this::scanAll).join();
         ReloadStats stats = apply(scan, Map.of(), "");
@@ -622,7 +581,6 @@ public final class LibraryStore {
         return stats;
     }
 
-    /** /sw reload、面板的「重新加载」、文件夹监视：异步扫描，扫完在主线程合并、发布，再回调。 */
     public void reloadAll(String by, Consumer<ReloadStats> done) {
         Map<String, Long> gens = gens();
         io.execute(() -> {
@@ -635,7 +593,6 @@ public final class LibraryStore {
         });
     }
 
-    /** RELOAD_FILE：只重读一个结构。 */
     public void reloadOne(String id, String by, Consumer<ReloadStats> done) {
         Map<String, Long> gens = gens();
         io.execute(() -> {
@@ -654,10 +611,8 @@ public final class LibraryStore {
         });
     }
 
-    /**
-     * 把扫描结果合进内存。gens 是扫描开始时各条目的代号（开服第一次为空表）。
-     * 手动替换了 .swt（哈希和 JSON 不符）或手改了 .json 的条目 revision + 1 并写回，修改记录记成「全部路径」。
-     */
+    // gens 是扫描开始时各条目的代号（开服第一次为空表）。
+    // 手动替换了 .swt（哈希和 JSON 不符）或手改了 .json 的条目 revision + 1 并写回，修改记录记成「全部路径」。
     public ReloadStats apply(ScanResult scan, Map<String, Long> gens, String by) {
         Set<String> seen = new HashSet<>();
         List<String> touched = new ArrayList<>();
@@ -740,7 +695,7 @@ public final class LibraryStore {
                 write = true;
             }
             if (probe != null && probe.ok() && !probe.hash().equals(e.template().hash())) {
-                // 手动换了模板文件：以文件为准更新 template 段，坐标已经不是容器的单设去掉（设计 15.3）
+                // 手动换了模板文件：以文件为准更新 template 段，坐标已经不是容器的单设去掉
                 e = withTemplatePruned(e, infoOf(probe, e.template().airMode(), probe.groundLayer()));
                 int dropped = s.read().entry().loot().overrides().size() - e.loot().overrides().size();
                 if (dropped > 0) {
@@ -749,7 +704,7 @@ public final class LibraryStore {
                 }
                 changed = true;
             } else if (probe != null && probe.ok() && !probe.missing().equals(e.template().missingBlocks())) {
-                // 模板没换，但认不认得某个方块跟着装的模组变了（或 JSON 被手改过）：缺失方块清单以模板为准（设计 15.4「只读字段」）
+                // 模板没换，但认不认得某个方块跟着装的模组变了（或 JSON 被手改过）：缺失方块清单以模板为准
                 StructureEntry.TemplateInfo t = e.template();
                 e = e.withTemplate(new StructureEntry.TemplateInfo(t.hash(), t.size(), t.blocks(), t.blockEntities(),
                         t.entities(), t.airMode(), t.groundLayer(), t.containers(), probe.missing()));
@@ -800,14 +755,11 @@ public final class LibraryStore {
         it.gen = ++genCounter;
     }
 
-    /** 两个条目除 revision 外是否完全一样。 */
     static boolean sameContent(StructureEntry a, StructureEntry b) {
         return EntryCodecs.toTree(a.withRevision(0)).equals(EntryCodecs.toTree(b.withRevision(0)));
     }
 
-    // ---- 改动（主线程） ----
-
-    /** 换上一条新参数并写回 .json（参数改动的唯一出口，EditService 调）。 */
+    // 参数改动的唯一出口，EditService 调
     void replaceEntry(String id, StructureEntry e) {
         StoredItem it = items.get(id);
         if (it == null) {
@@ -823,7 +775,6 @@ public final class LibraryStore {
         revalidate(List.of(id));
     }
 
-    /** 新文件已经写好（保存、导入、复制、恢复），把条目放进内存。 */
     void install(String id, StructureEntry e, JsonObject unknown, SwtProbe probe) {
         StoredItem it = items.computeIfAbsent(id, StoredItem::new);
         it.entry = e;
@@ -844,7 +795,6 @@ public final class LibraryStore {
         revalidate(List.of(id));
     }
 
-    /** 条目整个从库里拿掉（文件已经挪进回收站或被删）。 */
     void removeItem(String id) {
         items.remove(id);
         newImports.remove(id);
@@ -853,7 +803,6 @@ public final class LibraryStore {
         }
     }
 
-    /** 改 ID：文件已经挪好，内存里换键，记一条改名给订阅者。 */
     void renameItem(String from, String to, StructureEntry e) {
         StoredItem old = items.remove(from);
         StoredItem it = new StoredItem(to);
@@ -879,7 +828,7 @@ public final class LibraryStore {
         revalidate(List.of(to));
     }
 
-    /** 模板文件换了（用当前选区更新模板）：只更新文件侧状态，参数由 EditService 另外换。 */
+    // 只更新文件侧状态，参数由 EditService 另外换
     void templateReplaced(String id, SwtProbe probe) {
         StoredItem it = items.get(id);
         if (it == null) {
@@ -907,8 +856,6 @@ public final class LibraryStore {
             }
         });
     }
-
-    // ---- 校验与标记 ----
 
     public void revalidateAll() {
         revalidate(new ArrayList<>(items.keySet()));
@@ -986,7 +933,7 @@ public final class LibraryStore {
         return f;
     }
 
-    /** 列表里用的摘要；参数文件坏了又没有可用版本的，拿默认条目占位，只带标记。 */
+    // 参数文件坏了又没有可用版本的，拿默认条目占位，只带标记
     public EntrySummary summary(StoredItem it) {
         StructureEntry e = it.entry != null ? it.entry : placeholder(it.id);
         int flags = it.flags;
@@ -1010,9 +957,7 @@ public final class LibraryStore {
         return out;
     }
 
-    // ---- 发布 ----
-
-    /** 有变化才换快照、通知；force 用在开服第一次（哪怕库是空的也要发一份）。 */
+    // force 用在开服第一次，哪怕库是空的也要发一份
     public void publish() {
         publish(false);
     }
@@ -1092,7 +1037,6 @@ public final class LibraryStore {
         return version;
     }
 
-    /** 关服：清空内存，下一个世界从头读。 */
     public void clear() {
         items.clear();
         busy.clear();
@@ -1103,7 +1047,6 @@ public final class LibraryStore {
         snapshot = LibrarySnapshot.EMPTY;
     }
 
-    /** 给 ResourceLocation 形式的维度 ID 换成键（新建条目时用）。 */
     static ResourceKey<Level> dimKey(ResourceLocation id) {
         return ResourceKey.create(Registries.DIMENSION, id);
     }

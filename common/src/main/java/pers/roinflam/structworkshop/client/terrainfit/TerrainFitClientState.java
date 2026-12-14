@@ -2,7 +2,6 @@ package pers.roinflam.structworkshop.client.terrainfit;
 
 import pers.roinflam.structworkshop.net.s2c.S2CTerrainFitState;
 
-/** 客户端记着的地形贴合开关状态。 */
 public final class TerrainFitClientState {
     /** 整个换掉而不是逐个字段写，包线程写、渲染线程读时不会读到半新半旧的。 */
     public record Snapshot(boolean known, boolean enabled, boolean available, int reasonCode, int version) {

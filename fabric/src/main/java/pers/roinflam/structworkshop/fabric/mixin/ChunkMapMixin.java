@@ -12,10 +12,8 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import pers.roinflam.structworkshop.fabric.FabricHooks;
 
-/**
- * Forge 的 ChunkEvent.Load 带「是不是新区块」，Fabric API 1.20.1 的 CHUNK_LOAD 没有，而且每次转换都发。
- * 这里照 Forge 的位置（方块实体、计划刻登记完之后，只在第一次进世界时）发一次，新旧按 Forge 的判法：不是从存档读出的完整区块就算新。
- */
+// Fabric API 1.20.1 的 CHUNK_LOAD 不带「是不是新区块」，而且每次转换都发；
+// 这里照 Forge 的位置和判法发一次：方块实体、计划刻登记完之后，不是从存档读出的完整区块就算新
 @Mixin(ChunkMap.class)
 public abstract class ChunkMapMixin {
     // method_17227 是 protoChunkToFullChunk 里把原始区块转成完整区块的 lambda，Mojang 映射不给它起名

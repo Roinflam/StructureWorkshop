@@ -31,28 +31,12 @@ import net.minecraft.world.level.block.state.properties.Property;
 import pers.roinflam.structworkshop.data.RemapAction;
 import pers.roinflam.structworkshop.data.RemapRule;
 
-/**
- * 按规则处理模板里的缺失方块（设计 15.4「在哪做、怎么做」）。{@link #apply} 是纯函数，不碰世界、不写文件，
- * 任意线程都能调；只有 {@link #containerSeeds} 会新建方块实体，要在服务端主线程上调。
- *
- * <ul>
- *   <li>只动调色板里缺失的项；规则写了认得的方块 ID、或模板里没有的 ID，不理它。</li>
- *   <li>清空：这些格的调色板号改成 0（空位）。</li>
- *   <li>换成：目标取默认状态，再把原始 Properties 里同名、值也合法的属性抄过去；和已有的某项相同就并到那一项。</li>
- *   <li>被处理的格上的方块实体数据丢掉，保留的格原样不动。目标是箱子这类会抽战利品的容器时补一份空的方块实体数据
- *       （{@code {id, Items: []}}），让它和抓取来的空箱子一样算作容器，整体的战利品设置管得到它。</li>
- *   <li>实体、作者、创建时间、来源原样；缺失方块清单、非空气数、每列高度重算。</li>
- *   <li>一条规则都没生效时返回原模板本身。结果是新模板，哈希为空，写出时才有。</li>
- * </ul>
- */
+// apply 是纯函数，不碰世界、不写文件，任意线程都能调；只有 containerSeeds 会新建方块实体，要在服务端主线程上调。
+// 目标是箱子这类会抽战利品的容器时补一份空的方块实体数据（{id, Items: []}），让它和抓取来的空箱子一样算作容器，整体的战利品设置管得到它。
 public final class PaletteRemap {
     private PaletteRemap() {
     }
 
-    /**
-     * 处理结果。replaced / voided 是换掉、清空的缺失方块原名，replacedBlocks / voidedBlocks 按格数；
-     * 没有规则生效时 out 就是传进来的模板。
-     */
     public record Result(SwTemplate out, Set<String> replaced, Set<String> voided, long replacedBlocks,
                          long voidedBlocks) {
         public Result {
@@ -72,24 +56,18 @@ public final class PaletteRemap {
             return out != src;
         }
 
-        /** 处理之后还剩几种缺失方块。 */
         public int keptKinds() {
             return out.meta().missingBlocks().size();
         }
     }
 
-    /** 不补容器数据的处理（测试和不关心容器的调用方用）。 */
     public static Result apply(SwTemplate src, Map<String, RemapRule> rules) {
         return apply(src, rules, Map.of());
     }
 
-    /**
-     * 按规则处理缺失方块。seeds 是「目标方块 → 补给它的方块实体数据」，由 {@link #containerSeeds} 在主线程上算好；
-     * 换成的目标在 seeds 里没有就不补。目标方块不在注册表里的规则当没有（调用方应先校验，这里只兜底）。
-     */
+    // 换成的目标在 seeds 里没有就不补；目标方块不在注册表里的规则当没有（调用方应先校验，这里只兜底）。
     public static Result apply(SwTemplate src, Map<String, RemapRule> rules, Map<Block, CompoundTag> seeds) {
         int n = src.paletteSize();
-        // 每个调色板项处理成什么：null = 不动；VOID / REPLACE 记在 decided 里
         BlockState[] target = new BlockState[n];
         boolean[] voided = new boolean[n];
         boolean any = false;
@@ -209,7 +187,6 @@ public final class PaletteRemap {
         return new Result(out, replacedNames, voidedNames, replacedBlocks, voidedBlocks);
     }
 
-    /** 目标默认状态上抄原始条目里同名、值也合法的属性。 */
     static BlockState withProperties(BlockState base, CompoundTag entry) {
         if (!entry.contains("Properties", Tag.TAG_COMPOUND)) {
             return base;
@@ -229,10 +206,7 @@ public final class PaletteRemap {
         return v.isPresent() ? s.setValue(p, v.get()) : s;
     }
 
-    /**
-     * 规则里换成的目标中，会抽战利品的容器（箱子、木桶、漏斗这类）各自要补的方块实体数据 {@code {id, Items: []}}。
-     * 判断要新建一个方块实体（会触发 Forge 的能力附加事件），只在服务端主线程上调。
-     */
+    // 判断要新建一个方块实体（会触发加载器的能力附加事件），只在服务端主线程上调。
     public static Map<Block, CompoundTag> containerSeeds(Collection<RemapRule> rules) {
         Map<Block, CompoundTag> out = new HashMap<>();
         Set<ResourceLocation> seen = new HashSet<>();

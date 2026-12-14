@@ -42,15 +42,9 @@ import pers.roinflam.structworkshop.data.OrphanInfo;
 import pers.roinflam.structworkshop.data.PlacementKind;
 import pers.roinflam.structworkshop.data.PlacementMode;
 
-/**
- * 「游戏内结构」列表的行（17.10）：行高和画法照各主题「我的结构」的行，内容换成结构 ID 的路径、
- * 所在结构集和实际间距、稀有度、在世界中生成的开关。键是 {@link NativeQuery#structureKey}、
- * {@link NativeQuery#orphanKey} 或顶上那一行 {@link NativeQuery#GLOBAL_ROW}。
- */
 final class NativeRows implements SwList.RowRenderer<String> {
     private final NativeClientState st = NativeClientState.get();
     private final SwScreen screen;
-    /** 列表里现在显示的键（进度主题画树线要知道首尾）。 */
     private final Supplier<List<String>> visible;
     private final Map<String, float[]> toggles = new HashMap<>();
 
@@ -96,7 +90,6 @@ final class NativeRows implements SwList.RowRenderer<String> {
         return r != null && mx >= r[0] - 2 && mx < r[0] + r[2] + 2 && my >= r[1] - 2 && my < r[1] + r[3] + 2;
     }
 
-    /** 一行要写的东西，四套画法共用。 */
     private record Info(Component name, Component meta, @Nullable Component badge, int tier, boolean on,
                         boolean modified, boolean toggle, UiIcon icon, @Nullable Component tip) {
     }
@@ -181,7 +174,6 @@ final class NativeRows implements SwList.RowRenderer<String> {
         return String.format(Locale.ROOT, "%.2f", k);
     }
 
-    /** 第二行：「villages · 34 / 8」；环形、其它摆放写种类；不在任何集里写「不自然生成」。 */
     static MutableComponent spreadText(NativeQuery.SpreadInfo sp) {
         NativeSetSummary set = sp.set();
         if (set == null) {
@@ -294,7 +286,6 @@ final class NativeRows implements SwList.RowRenderer<String> {
         Ui.paint(b, Part.TOGGLE, Variant.SECONDARY, PartState.NORMAL.withSelected(on), x, y, w, h);
     }
 
-    /** 经典菜单：36 高，左边 32 见方的格子里画类别图标，三行字，右端 20 的复选框。 */
     private void classic(GuiGraphics g, String key, Info in, float fx, float fy, float fw, SwList.RowState state,
                          float mx, float my) {
         int x = (int) Math.floor(fx);
@@ -325,7 +316,6 @@ final class NativeRows implements SwList.RowRenderer<String> {
             if (in.badge() != null) {
                 int color = in.tier() >= 0 ? Ui.palette().rarity(in.tier()) : Ui.text(Tone.SECONDARY);
                 if (in.tier() >= 0) {
-                    // 六根信号格，同「我的结构」的第三行
                     int base = y + 26 + 8;
                     for (int i = 0; i < 6; i++) {
                         b.quad(cx + i * 3, base - 3 - i, cx + i * 3 + 2, base, i <= in.tier() ? color : 0xFF404040);
@@ -342,7 +332,6 @@ final class NativeRows implements SwList.RowRenderer<String> {
         }
     }
 
-    /** 图册：26 高，左边方框管生成，类别图标在小格里，两行字，右边一枚稀有度印章。 */
     private void bookRow(GuiGraphics g, String key, Info in, float fx, float fy, float fw, SwList.RowState state,
                          float mx, float my) {
         int x = (int) Math.floor(fx);
@@ -379,7 +368,6 @@ final class NativeRows implements SwList.RowRenderer<String> {
         }
     }
 
-    /** 进度主题：一行一枚进度条（同「我的结构」不展开说明的那一行），右端复选框管生成。 */
     private void advancement(GuiGraphics g, String key, Info in, float fx, float fy, float fw, float fh,
                              SwList.RowState state, float mx, float my) {
         float x = (float) Math.floor(fx);

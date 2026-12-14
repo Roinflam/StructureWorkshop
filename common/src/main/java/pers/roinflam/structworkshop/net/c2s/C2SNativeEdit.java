@@ -8,12 +8,10 @@ import pers.roinflam.structworkshop.core.SwServices;
 import pers.roinflam.structworkshop.data.NativeKind;
 import pers.roinflam.structworkshop.net.NetIo;
 
-/** 改一项游戏内结构的设置，回 S2CNativeEditResult。changesJson 是「路径 → 新值」的对象，null 值 = 恢复默认。 */
 public record C2SNativeEdit(int reqId, NativeKind kind, ResourceLocation id, long baseRev, boolean force,
                             String changesJson) {
-    // 按字节限长：客户端包上限 32767 字节
+    // 客户端发包上限 32767 字节，按字节数限长
     public static final int MAX_CHANGES_BYTES = 30000;
-    /** kind 为 GLOBAL 时 id 固定用它。 */
     public static final ResourceLocation GLOBAL_ID = SwIds.id("global");
 
     public void write(FriendlyByteBuf buf) {

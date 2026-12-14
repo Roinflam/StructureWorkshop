@@ -7,10 +7,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
-/**
- * 老化（设计 5.6 第 4 步，P1）：石砖 → 苔石砖 / 裂纹石砖各半，圆石 → 苔石，
- * 石砖、圆石的台阶 / 楼梯 / 墙 → 苔藓同类。用 withPropertiesOf 保留朝向、半砖位置、含水这些属性。
- */
+// 石砖 → 苔石砖 / 裂纹石砖各半，其余一对一；用 withPropertiesOf 保留朝向、半砖位置、含水这些属性
 public final class AgingTable {
     private static final Map<Block, Block[]> TABLE = new IdentityHashMap<>();
 
@@ -32,7 +29,7 @@ public final class AgingTable {
         return TABLE.containsKey(s.getBlock());
     }
 
-    /** 老化后的方块；kind 是另一路随机数，决定石砖变苔石砖还是裂纹石砖。不在表里返回 null。 */
+    // kind 是另一路随机数，决定石砖变苔石砖还是裂纹石砖
     @Nullable
     public static BlockState age(BlockState s, long kind) {
         Block[] to = TABLE.get(s.getBlock());

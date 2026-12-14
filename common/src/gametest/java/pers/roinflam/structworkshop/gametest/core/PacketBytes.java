@@ -20,11 +20,8 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 
-/**
- * 线格式对照：{@link CoreCodecTests} 的样本逐个编码，和协议 4 那版导出的字节（packets-baseline.txt，
- * 每行「包名 字节数 SHA-256 [4 KB 以内的十六进制]」）逐行比；再经登记表的读写各走一遍，确认表里接的就是这些方法。
- * 字节对不上，旧客户端和新服务端之间就会解错包。样本或协议有意改动时，重导这份文件。
- */
+// 样本逐个编码，和 packets-baseline.txt（每行「包名 字节数 SHA-256 [4 KB 以内的十六进制]」）逐行比，再经登记表的读写各走一遍，确认表里接的就是这些方法。
+// 字节对不上，新旧两端之间就会解错包。
 final class PacketBytes {
     private static final String BASELINE = "packets-baseline.txt";
 
@@ -85,7 +82,6 @@ final class PacketBytes {
         return result;
     }
 
-    // 和 Baselines 导出时的格式一致
     private static String describe(String sampleLine) {
         int sp = sampleLine.indexOf(' ');
         String hex = sampleLine.substring(sp + 1);

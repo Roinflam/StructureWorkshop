@@ -41,15 +41,10 @@ import org.slf4j.Logger;
 import pers.roinflam.structworkshop.core.SwClientConfig;
 import pers.roinflam.structworkshop.platform.ClientPlatform;
 
-/**
- * 后台烘焙（设计 10.6「烘焙」）：照抄 ChunkRenderDispatcher...RebuildTask.compile，在 Util.backgroundExecutor() 上跑，
- * 全局同时只跑一个（{@link BufferPool} 只有一套），新请求排队；被取消的（控件换了来源、关了）在下一个 4096 格检查点停下。
- *
- * <p>挑档：非空方块 ≤ preview.maxBlocks 且四边形 ≤ 200k 走完整模型；否则体积 ≤ 64M 走简化体素；再不行或出错只画外框。
- * 画质 LOW 直接走简化；MEDIUM 不做 AO；HIGH 的 AO 跟随客户端「平滑光照」（renderBatched 里自己判断）。
- *
- * <p>只在渲染线程调 {@link #submit} / {@link #pump}；烘焙线程只碰 BufferPool 里的 builder，结果交回渲染线程上传。
- */
+// 照抄 ChunkRenderDispatcher...RebuildTask.compile；全局同时只跑一个（BufferPool 只有一套）。
+// 挑档：非空方块 ≤ preview.maxBlocks 且四边形 ≤ 200k 走完整模型；否则体积 ≤ 64M 走简化体素；再不行或出错只画外框。
+// 画质 LOW 直接走简化；MEDIUM 不做 AO；HIGH 的 AO 跟随客户端「平滑光照」（renderBatched 里自己判断）。
+// 只在渲染线程调 submit / pump；烘焙线程只碰 BufferPool 里的 builder，结果交回渲染线程上传
 final class PreviewMeshBuilder {
     private static final Logger LOGGER = LogUtils.getLogger();
 
@@ -57,7 +52,7 @@ final class PreviewMeshBuilder {
     static final long LOD_MAX_VOLUME = 64L << 20;
     static final long LOD_MAX_QUADS = 1_500_000;
 
-    /** 一次烘焙请求。cancel 后烘焙线程在下一个检查点停下，回调不会再被调用。 */
+    // cancel 后烘焙线程在下一个检查点停下，回调不会再被调用
     static final class Job {
         final Supplier<BlockSource> source;
         final SwClientConfig.PreviewQuality quality;
@@ -70,7 +65,7 @@ final class PreviewMeshBuilder {
         volatile boolean cancelled;
         volatile float progress;
         volatile boolean started;
-        /** 跑完了（不管有没有结果、有没有被丢弃）；onDone 只在有结果时调。 */
+        // 跑完了，不管有没有结果；onDone 只在有结果时调
         volatile boolean done;
 
         Job(Supplier<BlockSource> source, SwClientConfig.PreviewQuality quality, @Nullable Biome biome,
@@ -93,7 +88,6 @@ final class PreviewMeshBuilder {
         }
     }
 
-    /** 烘焙线程算出来、等渲染线程上传的东西。 */
     private record Baked(PreviewMesh.Detail detail, int sx, int sy, int sz,
                          Map<RenderType, BufferBuilder.RenderedBuffer> layers,
                          @Nullable BufferBuilder.RenderedBuffer lod, int lodK, long quads, int translucentQuads,
@@ -110,7 +104,6 @@ final class PreviewMeshBuilder {
     private PreviewMeshBuilder() {
     }
 
-    /** 渲染线程：排队。低优先级（缩略图）排在最后。 */
     static void submit(Job job) {
         if (job.lowPriority) {
             QUEUE.addLast(job);
@@ -126,7 +119,6 @@ final class PreviewMeshBuilder {
         pump();
     }
 
-    /** 渲染线程：池空着就开下一个活。每帧调一次。 */
     static void pump() {
         if (running != null) {
             return;
@@ -167,12 +159,10 @@ final class PreviewMeshBuilder {
         });
     }
 
-    /** 当前排队 + 正在跑的数目（调试用）。 */
     static int pending() {
         return QUEUE.size() + (running != null ? 1 : 0);
     }
 
-    /** 资源重载、登出：排队的全扔掉，正在跑的标记取消（它完成后结果会被丢弃）。 */
     static void cancelAll() {
         QUEUE.forEach(Job::cancel);
         QUEUE.clear();
@@ -229,8 +219,6 @@ final class PreviewMeshBuilder {
                 b.stats(), b.sprites(), b.failure(), generation);
     }
 
-    // ---- 烘焙线程 ----
-
     private static Baked bake(Job job) {
         BlockSource src = job.source.get();
         int sx = src.sizeX(), sy = src.sizeY(), sz = src.sizeZ();
@@ -251,7 +239,6 @@ final class PreviewMeshBuilder {
                 List.of(), null, BlockGrid.countOnly(src, () -> job.dead()), Set.of(), null);
     }
 
-    /** 完整模型；四边形超预算返回 null（调用方改走简化）。 */
     @Nullable
     private static Baked bakeFull(Job job, BlockSource src, BlockGrid grid) {
         Minecraft mc = Minecraft.getInstance();
@@ -370,7 +357,6 @@ final class PreviewMeshBuilder {
                 grid, grid.stats(), sprites, null);
     }
 
-    /** 模型给出的层不在五个区块层里（个别模组）时并进 cutout。 */
     private static RenderType layerOrCutout(RenderType rt, Map<RenderType, BufferBuilder> builders) {
         return builders.containsKey(rt) ? rt : RenderType.cutout();
     }
@@ -426,7 +412,6 @@ final class PreviewMeshBuilder {
         }
     }
 
-    /** 模板自带计数，简化档不用再扫一遍。 */
     static PreviewStats templateStats(TemplateBlockSource t) {
         var tpl = t.template();
         return new PreviewStats(tpl.nonAirCount(), tpl.blockEntities().size(), 0, 0, 0, tpl.entities().size(),
@@ -437,7 +422,7 @@ final class PreviewMeshBuilder {
         return new PreviewStats(0, 0, 0, 0, 0, s.entityCount(), s.missingKinds(), s.partiallyUnloaded());
     }
 
-    /** 装了 Embeddium 时收集网格里用到的精灵，每帧标记成「可见」，不然「只动画可见贴图」开着时水、岩浆、火不动。 */
+    // 只有装了 Embeddium 才要：不标可见的话，「只动画可见贴图」开着时水、岩浆、火不动
     private static Set<TextureAtlasSprite> collectSprites(BlockRenderDispatcher brd, Set<BlockState> states,
                                                           PreviewBlockGetter getter) {
         Set<TextureAtlasSprite> out = Collections.newSetFromMap(new IdentityHashMap<>());

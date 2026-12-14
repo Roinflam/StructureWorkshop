@@ -4,17 +4,10 @@ import java.util.Map;
 import net.minecraft.resources.ResourceLocation;
 import pers.roinflam.structworkshop.data.SimplePlace;
 
-/**
- * 群系卡、「放在」卡、维度卡上那个小方块的颜色，一处管全部。
- * 这些是数据色（代表某个群系 / 维度 / 落点），四套主题共用，不跟主题换。
- *
- * <p>主世界 / 下界 / 末地在维度卡（{@link #dimension}）和群系卡（{@link #biomeCard} 的 nether、end）上现在仍是两套值，
- * 先原样搬过来；要统一成一套时只改这里。
- */
+// 数据色，各主题共用，不跟主题换。
+// 主世界 / 下界 / 末地在维度卡（dimension）和群系卡（biomeCard 的 nether、end）上是两套值，先原样搬过来
 public final class WorldColors {
-    /** 没登记颜色的群系卡、别的模组的维度。 */
     public static final int FALLBACK = 0xFF7F7366;
-    /** 卡片以外另选的单个群系或标签。 */
     public static final int PICKED_BIOME = 0xFF6FA8DC;
 
     private static final ResourceLocation OVERWORLD = new ResourceLocation("minecraft", "overworld");
@@ -49,17 +42,14 @@ public final class WorldColors {
     private WorldColors() {
     }
 
-    /** 简易页群系卡（键是 {@code SimpleMappings.BiomeCard.key()}）。 */
     public static int biomeCard(String key) {
         return BIOME_CARDS.getOrDefault(key, FALLBACK);
     }
 
-    /** 「放在」卡；每种落点都登记了颜色。 */
     public static int place(SimplePlace p) {
         return PLACES.get(p);
     }
 
-    /** 维度卡、维度选择框。 */
     public static int dimension(ResourceLocation d) {
         if (d.equals(OVERWORLD)) {
             return 0xFF5E9E3A;

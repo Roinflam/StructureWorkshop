@@ -17,11 +17,8 @@ import pers.roinflam.structworkshop.client.SwClientEntry.Intercept;
 
 import javax.annotation.Nullable;
 
-/**
- * 攻击 / 使用三处都对准 Forge 发 InteractionKeyMappingTriggered 的位置，不能挪到方法开头：
- * continueAttack 每个客户端刻都会进（没按键也进），开头拦会每刻设一次选区点，还会吞掉停止挖掘。
- * 拦下时挥不挥手由处理方定，这里照 Forge 自己补。
- */
+// 三处都对准 Forge 发 InteractionKeyMappingTriggered 的位置，不能挪到方法开头：continueAttack 每个客户端刻都会进（没按键也进），
+// 开头拦会每刻设一次选区点，还会吞掉停止挖掘。拦下时挥不挥手由处理方定，这里照 Forge 自己补
 @Mixin(Minecraft.class)
 public abstract class MinecraftMixin {
     // 原版先对旧界面调 removed() 再换上新界面，只能在开头拦；关界面（参数为 null）不发
@@ -45,7 +42,6 @@ public abstract class MinecraftMixin {
         }
     }
 
-    // 逐只手循环里、取手上物品之前
     @Inject(method = "startUseItem", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/player/LocalPlayer;getItemInHand(Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/item/ItemStack;"),
             cancellable = true)

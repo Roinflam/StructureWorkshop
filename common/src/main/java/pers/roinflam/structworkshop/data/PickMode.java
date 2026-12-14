@@ -4,7 +4,6 @@ import com.mojang.serialization.Codec;
 import java.util.Locale;
 import net.minecraft.util.StringRepresentable;
 
-/** 选点方式。序列化名是小写下划线。 */
 public enum PickMode implements StringRepresentable {
     CLICK, FAR, FEET;
 

@@ -210,6 +210,8 @@
   "structworkshop.ui.theme.advancement.desc": "Janelas de avanço",
   "structworkshop.ui.theme.workshop": "Oficina",
   "structworkshop.ui.theme.workshop.desc": "Carvão com cobre",
+  "structworkshop.ui.theme.moonlit": "Pixels ao luar",
+  "structworkshop.ui.theme.moonlit.desc": "Vista de janela em pixels alternando entre crepúsculo e luar",
   "structworkshop.ui.theme.current": "Em uso",
   "structworkshop.ui.theme.not_ready": "Não pronto",
   "structworkshop.ui.theme.not_ready_tip": "Este tema ainda não está terminado.",

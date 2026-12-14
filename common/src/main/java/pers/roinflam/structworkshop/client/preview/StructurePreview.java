@@ -42,14 +42,8 @@ import pers.roinflam.structworkshop.client.ui.kit.UiTheme;
 import pers.roinflam.structworkshop.core.SwClientConfig;
 import pers.roinflam.structworkshop.template.SwTemplate;
 
-/**
- * 3D 预览控件（设计 10.6）：可旋转、缩放、平移、剖切；载入中转圈 + 百分比；太大的只画外框；
- * 专业模式下悬停提示方块、点容器回调。数据来源见 {@link PreviewSource}，网格由 {@link PreviewMeshBuilder} 后台烘焙，
- * 按模板哈希缓存在 {@link PreviewCache} 里，同一个结构再次打开不用重烘。
- *
- * <p>每帧绘制：先把排队的界面绘制画出去，开自己的裁剪，只清这块深度，viewport 设成控件矩形，画网格、动画方块、叠加层，
- * 恢复全屏 viewport 后再清一次这块深度（免得后面的界面元素被预览的深度挡住），最后还原混合、剔除、深度状态。
- */
+// 按模板哈希缓存在 PreviewCache 里，同一个结构再次打开不用重烘。
+// 每帧绘制：先把排队的界面绘制画出去，开自己的裁剪，只清这块深度，viewport 设成控件矩形；恢复全屏 viewport 后再清一次这块深度，免得后面的界面元素被预览的深度挡住，最后还原混合、剔除、深度状态
 public class StructurePreview extends SwWidget {
     public enum State { EMPTY, LOADING, READY, OUTLINE_ONLY, ERROR }
 
@@ -58,7 +52,6 @@ public class StructurePreview extends SwWidget {
     private static final long DOUBLE_CLICK_MS = 300;
     private static final float TOOL = UiTheme.H_SM;
     private static final float TOOL_GAP = UiTheme.S1;
-    /** 宽度到这个数（界面像素）就算大尺寸，工具条常显。 */
     private static final float LARGE_WIDTH = 400f;
 
     @Nullable
@@ -77,7 +70,6 @@ public class StructurePreview extends SwWidget {
     private Consumer<BlockPos> blockPicked;
 
     private final PreviewCamera camera = new PreviewCamera();
-    /** 「在预览里定位」标出的那一格（容器页用）。 */
     private final PreviewFocus focus = new PreviewFocus();
     private boolean autoRotate = true;
     private boolean slice;
@@ -110,7 +102,6 @@ public class StructurePreview extends SwWidget {
     private Component noteAction;
     @Nullable
     private Runnable onNoteAction;
-    /** 上一帧画出来的动作链接位置 x, y, w, h；没画为 null。 */
     @Nullable
     private float[] noteActionBox;
 
@@ -146,17 +137,11 @@ public class StructurePreview extends SwWidget {
         }
     }
 
-    // ---- 公开 API（设计 12.5）----
-
-    /** 没有来源时中间那行字；null 用默认的。 */
     public void setEmptyText(@Nullable Component text) {
         this.emptyText = text;
     }
 
-    /**
-     * 预览左下角的一行说明，后面可以跟一个能点的动作（「换一种」）。说明只在画出了结构或外框时显示，
-     * 动作在载入完以后都显示；传 null 去掉。
-     */
+    // 说明只在画出了结构或外框时显示，动作在载入完以后都显示；传 null 去掉
     public void setNote(@Nullable Component note, @Nullable Component action, @Nullable Runnable onAction) {
         this.note = note;
         this.noteAction = action;
@@ -250,7 +235,7 @@ public class StructurePreview extends SwWidget {
         return mesh.detail() == PreviewMesh.Detail.BOX ? State.OUTLINE_ONLY : State.READY;
     }
 
-    /** 加载 / 烘焙进度 0..1：传输占前一半，烘焙占后一半；本地来源只算烘焙。 */
+    // 传输占前一半，烘焙占后一半；本地来源只算烘焙
     public float progress() {
         State s = state();
         if (s == State.READY || s == State.OUTLINE_ONLY) {
@@ -270,7 +255,6 @@ public class StructurePreview extends SwWidget {
         return bake;
     }
 
-    /** 地面线所在的模板局部 y 层（US 传 entry.groundDelta()）。 */
     public void setGroundLayer(int localY) {
         this.groundLayer = localY;
     }
@@ -279,7 +263,6 @@ public class StructurePreview extends SwWidget {
         this.highlightGround = on;
     }
 
-    /** 草、树叶、水按这个群系染色；null 用平原的默认色。换了会重烘。 */
     public void setTintBiome(@Nullable ResourceLocation biome) {
         if (java.util.Objects.equals(this.tintBiome, biome)) {
             return;
@@ -301,17 +284,16 @@ public class StructurePreview extends SwWidget {
         this.toolbar = visible;
     }
 
-    /** 不画自己的深色底和左上角的尺寸胶囊，底由外面画（图册的方格图版），尺寸也写在外面。 */
+    // 不画自己的深色底和尺寸胶囊：底由外面画（图册的方格图版），尺寸也写在外面
     public void setPlain(boolean plain) {
         this.plain = plain;
     }
 
-    /** 窄高的视口（图册的竖条图版）按宽装下模型；默认按高装，宽视口两种一样。 */
     public void setFitWidth(boolean v) {
         camera.fitWidth(v);
     }
 
-    /** 工具条由外面另画时（经典菜单预览下面那排按钮）用：当前这几样工具的键，顺序和自带工具条一样。 */
+    // 工具条由外面另画时用（经典菜单预览下面那排按钮），顺序和自带工具条一样
     public List<String> toolKeys() {
         List<String> out = new ArrayList<>();
         for (Tool t : tools()) {
@@ -342,7 +324,7 @@ public class StructurePreview extends SwWidget {
         return null;
     }
 
-    /** 工具条常显（结构库的 LG 版式预览单独占一栏，不等悬停）；不设时按宽度判断。 */
+    // 结构库的 LG 版式预览单独占一栏，不等悬停；不设时按宽度判断
     public void setToolbarPinned(boolean pinned) {
         this.toolbarPinned = pinned;
     }
@@ -354,18 +336,14 @@ public class StructurePreview extends SwWidget {
         }
     }
 
-    /** 点模板里的容器时回调，参数是模板局部坐标（加战利品单独指定用）。 */
+    // 参数是模板局部坐标，加战利品单独指定时用
     public void onBlockPicked(@Nullable Consumer<BlockPos> listener) {
         this.blockPicked = listener;
     }
 
-    /**
-     * 在预览里定位（设计 15.3）：镜头转到模板坐标 local 那一格，并在那一格画线框；传 null 取消标记。
-     * 只有轮廓的大模板也能定位。模板尺寸还没到（没加载完、没进轮廓模式）时先记下，尺寸一到再定位。
-     */
+    // 只有轮廓的大模板也能定位。模板尺寸还没到时先记下，尺寸一到再定位
     public void locate(@Nullable BlockPos local) {
         if (local != null && blockSource == null && outlineSize == null) {
-            // 模板还在加载（刚展开、刚重建）：尺寸没到，先记下，到了再定位
             pendingLocate = local.immutable();
             focus.clear();
             return;
@@ -374,7 +352,6 @@ public class StructurePreview extends SwWidget {
         focus.locate(local, camera, Util.getMillis());
     }
 
-    /** 现在标出的那一格（含等模板加载完再标的）；没有返回 null。 */
     public @Nullable BlockPos located() {
         BlockPos m = focus.marked();
         return m != null ? m : pendingLocate;
@@ -392,15 +369,11 @@ public class StructurePreview extends SwWidget {
         camera.resetAnimated(Util.getMillis());
     }
 
-    // ---- 公开 API 之外的补充（保存框要计数）----
-
-    /** 烘焙时数出来的计数（方块数、方块实体、容器、命令方块、建议嵌入层数…）；还没烘好返回 null。 */
     @Nullable
     public PreviewStats stats() {
         return mesh != null ? mesh.stats() : null;
     }
 
-    /** 当前网格的详细程度；还没有返回 null。 */
     @Nullable
     public PreviewMesh.Detail detail() {
         return mesh != null && !mesh.closed() ? mesh.detail() : null;
@@ -410,8 +383,6 @@ public class StructurePreview extends SwWidget {
     public PreviewSource source() {
         return source;
     }
-
-    // ---- 来源准备 ----
 
     private void requestEntry(PreviewSource src) {
         String hash = src.hash() == null ? "" : src.hash();
@@ -521,7 +492,6 @@ public class StructurePreview extends SwWidget {
         }
     }
 
-    /** 没有可用的网格就去缓存拿，再没有就排一个烘焙。 */
     private void ensureMesh() {
         BlockSource src = blockSource;
         if (src == null) {
@@ -570,8 +540,6 @@ public class StructurePreview extends SwWidget {
         return mc.getConnection().registryAccess().registry(Registries.BIOME).map(r -> r.get(id)).orElse(null);
     }
 
-    // ---- 绘制 ----
-
     @Override
     protected void draw(GuiGraphics g, float mx, float my, float pt) {
         long now = Util.getMillis();
@@ -585,8 +553,9 @@ public class StructurePreview extends SwWidget {
         if (w < 2 || h < 2) {
             return;
         }
-        if (!plain) {
-            UiDraw.roundRect(g, x, y, w, h, UiTheme.R_MD, UiTheme.SURFACE_WELL);
+        // 月夜像素的预览底是结构库画在下面的图纸，这里不再盖一层
+        if (!plain && pers.roinflam.structworkshop.client.ui.theme.Ui.skin().decor() != pers.roinflam.structworkshop.client.ui.theme.Decor.PIXEL) {
+            UiDraw.roundRect(g, x, y, w, h, UiTheme.R_MD, UiTheme.surfaceWell());
         }
 
         boolean focused = Minecraft.getInstance().isWindowActive();
@@ -640,7 +609,6 @@ public class StructurePreview extends SwWidget {
             m.touch();
         }
 
-        // 叠加层：地面线、包围盒、悬停高亮
         PreviewRenderer.pushMatrices(view, proj);
         RenderSystem.enableDepthTest();
         float sx = camera.sizeX(), szz = camera.sizeZ();
@@ -675,7 +643,6 @@ public class StructurePreview extends SwWidget {
         PreviewRenderer.popMatrices();
 
         RenderSystem.viewport(0, 0, fbW, fbH);
-        // 再清一次这块深度：后面的界面元素别被预览留下的深度挡住
         RenderSystem.clear(GlConst.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
         RenderSystem.depthMask(true);
         RenderSystem.depthFunc(GL11.GL_LEQUAL);
@@ -720,11 +687,11 @@ public class StructurePreview extends SwWidget {
     private void drawOverlay(GuiGraphics g, float mx, float my, State st) {
         float x = fx(), y = fy(), w = fw(), h = fh();
         float pad = UiTheme.S3;
-        // 左上：尺寸胶囊
+        // 月夜像素的角括号是 1 像素粗、臂长 10 的直角，左边的字整体让过括号臂
+        float padX = pers.roinflam.structworkshop.client.ui.theme.MoonlitKit.on() ? 14f : pad;
         Vec3i size = plain ? null : currentSize();
         boolean adv = pers.roinflam.structworkshop.client.ui.theme.Ui.skin().sectionBars();
         if (size != null && adv) {
-            // 进度主题：左下角一行灰字，离预览框左 6、字顶离框底 14
             Component text = Component.translatable("structworkshop.preview.size_compact", size.getX(), size.getY(),
                     size.getZ());
             UiText.draw(g, text, x + 6f, y + h - 14f, TextRole.CAPTION,
@@ -734,11 +701,10 @@ public class StructurePreview extends SwWidget {
                     size.getZ());
             float tw = UiText.width(text, TextRole.CAPTION) + 2 * UiTheme.S3;
             float th = UiText.lineHeight(TextRole.CAPTION) + 2 * UiTheme.S1;
-            UiDraw.roundRect(g, x + pad, y + pad, tw, th, th / 2f, UiTheme.SURFACE_2);
-            UiText.draw(g, text, x + pad + UiTheme.S3, y + pad + UiTheme.S1, TextRole.CAPTION, UiTheme.TEXT_SECONDARY);
+            UiDraw.roundRect(g, x + padX, y + pad, tw, th, th / 2f, UiTheme.surface2());
+            UiText.draw(g, text, x + padX + UiTheme.S3, y + pad + UiTheme.S1, TextRole.CAPTION, UiTheme.TEXT_SECONDARY);
         }
 
-        // 中间：载入中 / 出错 / 只有外框
         float cx = x + w / 2f, cy = y + h / 2f;
         switch (st) {
             case LOADING -> {
@@ -768,7 +734,6 @@ public class StructurePreview extends SwWidget {
             }
         }
 
-        // 左下：状态行
         List<Component> status = new ArrayList<>();
         if (st == State.OUTLINE_ONLY) {
             status.add(Component.translatable("structworkshop.preview.outline"));
@@ -792,9 +757,9 @@ public class StructurePreview extends SwWidget {
         if (showNote || showAction) {
             bottom -= lh;
             float aw = showAction ? UiText.width(noteAction, TextRole.CAPTION) : 0f;
-            float nx = x + pad;
+            float nx = x + padX;
             if (showNote) {
-                float room = w - 2 * pad - (showAction ? aw + UiTheme.S3 : 0f);
+                float room = w - pad - padX - (showAction ? aw + UiTheme.S3 : 0f);
                 nx += UiText.drawEllipsized(g, note, nx, bottom, Math.max(0f, room), TextRole.CAPTION,
                         UiTheme.TEXT_SECONDARY) + UiTheme.S3;
             }
@@ -811,7 +776,6 @@ public class StructurePreview extends SwWidget {
             sy += lh;
         }
 
-        // 右上：工具条
         boolean showTools = toolbar && st != State.EMPTY && (hoverInside || toolbarPinned || w >= LARGE_WIDTH || dragSlice);
         SwScreen screen = screen();
         Tool hoverTool = null;
@@ -825,7 +789,7 @@ public class StructurePreview extends SwWidget {
                 if (over) {
                     hoverTool = t;
                 }
-                int bg = on ? UiTheme.accentSoft() : UiTheme.SURFACE_2;
+                int bg = on ? UiTheme.accentSoft() : UiTheme.surface2();
                 UiDraw.roundRect(g, bx, by, TOOL, TOOL, UiTheme.R_SM, bg);
                 if (over) {
                     UiDraw.roundRect(g, bx, by, TOOL, TOOL, UiTheme.R_SM, UiTheme.HOVER_OVERLAY);
@@ -844,10 +808,9 @@ public class StructurePreview extends SwWidget {
             }
         }
 
-        // 右侧：剖切滑条
         if (slice && size != null) {
             float[] tr = sliceTrack();
-            UiDraw.roundRect(g, tr[0] - 1.5f, tr[1], 3f, tr[2] - tr[1], 1.5f, UiTheme.SURFACE_3);
+            UiDraw.roundRect(g, tr[0] - 1.5f, tr[1], 3f, tr[2] - tr[1], 1.5f, UiTheme.surface3());
             int layers = Math.max(1, size.getY());
             int layer = Math.min(sliceLayer, layers - 1);
             float ky = tr[2] - (tr[2] - tr[1]) * (layer + 0.5f) / layers;
@@ -857,7 +820,6 @@ public class StructurePreview extends SwWidget {
             UiText.draw(g, label, tr[0] - 8f - lw, ky - lh / 2f, TextRole.CAPTION, UiTheme.TEXT_SECONDARY);
         }
 
-        // 悬停的方块
         if (hovered != null && mesh != null && mesh.grid() != null) {
             BlockState s = mesh.grid().get(hovered.getX(), hovered.getY(), hovered.getZ());
             Component tip = Component.translatable("structworkshop.preview.hover", s.getBlock().getName(),
@@ -904,7 +866,7 @@ public class StructurePreview extends SwWidget {
     }
 
     private float toolX(int i, int n) {
-        float right = fx() + fw() - UiTheme.S3;
+        float right = fx() + fw() - (pers.roinflam.structworkshop.client.ui.theme.MoonlitKit.on() ? 14f : UiTheme.S3);
         return right - (n - i) * (TOOL + TOOL_GAP) + TOOL_GAP;
     }
 
@@ -946,7 +908,6 @@ public class StructurePreview extends SwWidget {
         };
     }
 
-    /** 剖切滑条的 {x, 顶, 底}。 */
     private float[] sliceTrack() {
         float x = fx() + fw() - UiTheme.S5;
         float top = fy() + UiTheme.S3 + TOOL + UiTheme.S5;
@@ -1008,11 +969,8 @@ public class StructurePreview extends SwWidget {
         mc.setScreen(new PreviewFullScreen(parent, copy));
     }
 
-    /**
-     * 换主题、改窗口大小时界面整个重建：把旧预览的开关、视角和剖切带过来（规格 6.4 第 4 步「不丢」）。
-     * 视角要等新预览接上同一个来源、算出尺寸后才换上（{@link PreviewCamera#setSize} 会回到默认视角），换了结构就不带。
-     * 来源、地面层、群系染色、专业模式由详情面板照常设。
-     */
+    // 视角要等新预览接上同一个来源、算出尺寸后才换上（PreviewCamera.setSize 会回到默认视角），换了结构就不带。
+    // 来源、地面层、群系染色、专业模式由详情面板照常设
     public void carryViewFrom(StructurePreview o) {
         this.autoRotate = o.autoRotate;
         this.showGround = o.showGround;
@@ -1041,7 +999,6 @@ public class StructurePreview extends SwWidget {
         }
     }
 
-    /** 全屏时把当前的来源和开关带过去。 */
     void copySettingsFrom(StructurePreview o) {
         this.groundLayer = o.groundLayer;
         this.highlightGround = o.highlightGround;
@@ -1077,8 +1034,6 @@ public class StructurePreview extends SwWidget {
             return false;
         });
     }
-
-    // ---- 输入 ----
 
     @Override
     public boolean mouseClicked(double mx, double my, int button) {

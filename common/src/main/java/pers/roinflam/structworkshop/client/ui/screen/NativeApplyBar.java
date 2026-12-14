@@ -17,9 +17,6 @@ import pers.roinflam.structworkshop.client.ui.theme.PartState;
 import pers.roinflam.structworkshop.client.ui.theme.Tone;
 import pers.roinflam.structworkshop.client.ui.theme.Ui;
 
-/**
- * 游戏内结构详情的应用条，照 {@link ApplyBar}：这页涉及的几份草稿有改动时滑出「N 处修改未应用 [放弃] [应用]」。
- */
 final class NativeApplyBar extends Box {
     private final NativeDetailPanel panel;
     private final SwButton discard;
@@ -62,7 +59,6 @@ final class NativeApplyBar extends Box {
         apply.visible = vis;
         discard.visible = vis;
         if (ParamRows.adv()) {
-            // 进度主题照原型：20 高按钮宽 = 字宽 + 14，离条顶 4、右边 4，彼此隔 4
             float ay = (float) Math.floor(y) + 4f;
             float aw = (float) Math.ceil(UiText.width(apply.getMessage(), TextRole.BODY)) + 14f;
             float dw = (float) Math.ceil(UiText.width(discard.getMessage(), TextRole.BODY)) + 14f;

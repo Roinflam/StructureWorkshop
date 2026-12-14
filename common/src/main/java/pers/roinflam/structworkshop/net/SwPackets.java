@@ -70,10 +70,8 @@ import pers.roinflam.structworkshop.net.s2c.S2CTransferBegin;
 import pers.roinflam.structworkshop.net.s2c.S2CTransferPart;
 import pers.roinflam.structworkshop.platform.PacketDef;
 
-/**
- * 全部包的登记表，各加载器照这张表登记。id 就是线上的序号：只往末尾追加，已有的序号、方向、名字都不能改，
- * 改了旧客户端要么解错包、要么当成对方没装。客户端行为变了就升 {@link pers.roinflam.structworkshop.core.SwIds#PROTOCOL}。
- */
+// id 就是网络上的序号：只往末尾追加，已有的序号、方向、名字都不能改，改了旧客户端会解错包或当成对方没装。
+// client 行为变了就升 SwIds.PROTOCOL。
 public final class SwPackets {
     public static final List<PacketDef<?>> ALL = List.of(
             c2s(0, "set_point", C2SSetPoint.class, C2SSetPoint::write, C2SSetPoint::read, C2SSetPoint::handle),
@@ -151,7 +149,6 @@ public final class SwPackets {
     private SwPackets() {
     }
 
-    /** 按包对象找它那一行；不是登记过的包抛异常。 */
     @SuppressWarnings("unchecked")
     public static <T> PacketDef<T> of(T packet) {
         PacketDef<?> def = BY_TYPE.get(packet.getClass());

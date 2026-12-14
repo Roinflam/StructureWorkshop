@@ -14,12 +14,8 @@ import pers.roinflam.structworkshop.client.ui.theme.Surface;
 import pers.roinflam.structworkshop.client.ui.theme.Tone;
 import pers.roinflam.structworkshop.client.ui.theme.Ui;
 
-/**
- * 单端滑条（设计 10.5）：轨道高 4，深井底，已选部分是铜暗→铜→琥珀的渐变；奶白滑块直径 10（悬停 12）外加 2 物理像素铜圈，
- * 拖动时外面再套一圈直径 18 的铜色柔光、上方浮数值气泡。吸附点 ≤ 12 个时轨道下画小刻度，6 界面像素内吸附，Shift 拖动不吸附。
- * ←→ 一步、Shift 十步、Home / End；滚轮只在有焦点时生效。拖动中实时回调 onChange，松手才 onCommit（只记一条改动）。
- * 对数刻度 v = min·(max/min)^t。可在右侧接一个 SwNumberField。
- */
+// 拖动中实时回调 onChange，松手才 onCommit，这样只记一条改动。
+// 对数刻度 v = min·(max/min)^t。
 public class SwSlider extends SwWidget {
     public enum Scale { LINEAR, LOG }
 
@@ -79,7 +75,6 @@ public class SwSlider extends SwWidget {
         }
     }
 
-    /** 右侧接数字框（unit 是单位文字，integer 为真时只收整数）。 */
     public SwSlider withNumberField(@Nullable Component unit, boolean integer) {
         this.numberField = true;
         this.unit = unit;
@@ -105,13 +100,13 @@ public class SwSlider extends SwWidget {
         return formatter.apply(v);
     }
 
-    /** 原版选项滑条那样把「标签: 值」写在条上；只在 plainControls 的主题下生效，别的主题照旧由外面的行写标签。 */
+    // 只在 plainControls 的主题下生效，别的主题仍由外面的行写标签。
     public SwSlider captioned(Component caption) {
         this.caption = caption;
         return this;
     }
 
-    /** 标签为空时条上只写值和单位（标签已在行上面写过，专业页这样用）；原版风的数字框不写单位，单位只在这里出现。 */
+    // 原版风的数字框不写单位，单位只在这里出现。
     private Component trackText() {
         if (!caption.getString().isEmpty()) {
             return Component.translatable("structworkshop.classic.slider", caption, format(value));
@@ -123,12 +118,10 @@ public class SwSlider extends SwWidget {
         return Component.literal(v + " " + unit.getString());
     }
 
-    /** 当前主题是否把标签和值画在条上。 */
     public boolean captionOnTrack() {
         return caption != null && Ui.skin().plainControls();
     }
 
-    /** 右侧的数字框（没接时为 null）。 */
     @Nullable
     public SwNumberField numberField() {
         return field;
@@ -138,8 +131,6 @@ public class SwSlider extends SwWidget {
     public List<SwWidget> swChildren() {
         return field == null ? List.of() : List.of(field);
     }
-
-    // ================================================================ 几何
 
     // 条上写字时照原版：把手 8 宽，中心在 x + 4 + t * (宽 - 8)
     private float trackX() {
@@ -178,10 +169,6 @@ public class SwSlider extends SwWidget {
 
     private boolean bar;
 
-    /**
-     * 进度主题的滑条：20 高暗条、蓝色填充、8 宽金框把手（左边 = x + t × (宽 − 8)），条宽 48～200；
-     * 后面隔 4 是 44 宽的纯数字框，单位隔 4 写在框外。
-     */
     public SwSlider barTrack(boolean v) {
         this.bar = v;
         if (field != null) {
@@ -250,8 +237,6 @@ public class SwSlider extends SwWidget {
     protected Cursor hoverCursor(float mx, float my) {
         return interactive() ? Cursor.HAND : null;
     }
-
-    // ================================================================ 事件
 
     @Override
     protected boolean onMouseDown(double mx, double my, int button) {
@@ -359,8 +344,6 @@ public class SwSlider extends SwWidget {
         return true;
     }
 
-    // ================================================================ 绘制
-
     @Override
     protected void draw(GuiGraphics g, float mx, float my, float pt) {
         if (captionOnTrack()) {
@@ -447,7 +430,6 @@ public class SwSlider extends SwWidget {
         }
     }
 
-    /** 原版选项滑条：底条、8 宽把手（左边 = x + t * (宽 - 8)），字居中盖在条上，放不下时截短。分档滑条也用这一套。 */
     static void paintCaptionedTrack(UiBatch b, float x, float y, float w, float h, float t, PartState knob,
                                     Component text, boolean live) {
         Ui.paint(b, Part.SLIDER_TRACK, PartState.NORMAL.withFocused(knob.focused()), x, y, w, h);
@@ -464,7 +446,6 @@ public class SwSlider extends SwWidget {
         }
     }
 
-    /** 数值气泡：小胶囊（底交给主题），底边中点在 (cx, bottom)。 */
     static void drawBubble(UiBatch b, Component text, float cx, float bottom) {
         float tw = UiText.width(text, TextRole.CAPTION);
         float h = UiText.glyphHeight(TextRole.CAPTION) + 4f;

@@ -12,12 +12,7 @@ import javax.annotation.Nullable;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 
-/**
- * 一组 chip（设计 10.5）：高 14 的胶囊，自动换行。NORMAL 是 SURFACE_2 + 细描边；SELECTED 铜色 16% 底 + 铜描边 + 勾；
- * EXCLUDED 红色柔和底 + 红描边 + 「−」；DISABLED（计数 0）整体 40%。标签类带「#」，可移除的右边一个 ×，
- * 计数（≥ 0 时）跟在名字后面用辅助色。紧凑模式最多 maxRows 行，多出的折成「+N」（点它展开全部）；
- * 末尾可接一个「＋ 添加」虚线 chip。左键 onClick、右键 onRightClick（排除 / 取消排除之类）。
- */
+// 紧凑模式最多 maxRows 行，多出的折成「+N」，点它展开全部
 public class SwChipGroup<T> extends SwWidget {
     public enum ChipState { NORMAL, SELECTED, EXCLUDED, DISABLED }
 
@@ -41,7 +36,7 @@ public class SwChipGroup<T> extends SwWidget {
     private Runnable onAdd;
     private boolean expanded;
 
-    /** 排版结果：每个可见 chip 的位置；kind 0 = chip、1 = 「+N」、2 = 添加。 */
+    // kind 0 = chip、1 = 「+N」、2 = 添加
     private record Slot(int kind, int index, float x, float y, float w) {
     }
 
@@ -66,22 +61,18 @@ public class SwChipGroup<T> extends SwWidget {
         return chips;
     }
 
-    /** 最多显示几行，多出的折成「+N」。 */
     public SwChipGroup<T> maxRows(int rows) {
         this.maxRows = Math.max(1, rows);
         laidW = -1f;
         return this;
     }
 
-    /** 末尾的「＋ 添加」虚线胶囊；两个都给 null 则不显示。 */
     public SwChipGroup<T> addButton(@Nullable Component label, @Nullable Runnable onAdd) {
         this.addLabel = label;
         this.onAdd = onAdd;
         laidW = -1f;
         return this;
     }
-
-    // ================================================================ 排版
 
     private Component text(Chip<T> c) {
         return c.tag() ? Component.literal("#").append(c.label()) : c.label();
@@ -95,11 +86,6 @@ public class SwChipGroup<T> extends SwWidget {
         return bars ? 16f : ink() ? 10f : plain() ? PLAIN_H : H;
     }
 
-    /**
-     * 进度主题专业页的词条：16 高暗条（选中蓝条、排除禁用条），白字离左 6、上 4，标签类前面金色「#」隔 3，
-     * 可删的后面 10 宽一格放 6×6 小叉，右边留 4（不可删留 6）；「添加」是 16 高的小按钮，白加号隔 4 再写字。
-     * 词条之间空 2，整组离顶 2。
-     */
     private boolean bars;
 
     public SwChipGroup<T> bars(boolean v) {
@@ -109,7 +95,6 @@ public class SwChipGroup<T> extends SwWidget {
 
     private boolean plusOnly;
 
-    /** 词条条画法下「添加」只画成 18 宽的加号小按钮（进度主题「放法」一节）。 */
     public SwChipGroup<T> addPlusOnly(boolean v) {
         this.plusOnly = v;
         return this;
@@ -120,10 +105,8 @@ public class SwChipGroup<T> extends SwWidget {
         return bars && !plusOnly ? 2f : 0f;
     }
 
-    // 经典菜单：词条是 16 高的原版小按钮，字左右各 4，词条之间空 2
     private static final float PLAIN_H = 16f;
 
-    /** 词条画成原版小按钮（进度主题的筛选弹层）：16 高、字左右各 6、选中蓝条，不看主题的词条画法。 */
     private boolean buttons;
 
     public SwChipGroup<T> buttons(boolean v) {
@@ -228,7 +211,6 @@ public class SwChipGroup<T> extends SwWidget {
         return bars ? 12f + bw(moreText(n)) : 2f * PAD + UiText.width(moreText(n), TextRole.CAPTION);
     }
 
-    /** 按宽度 width 排版，返回总高。 */
     private float layout(float width) {
         slots.clear();
         boolean hasAdd = addLabel != null || onAdd != null;
@@ -279,7 +261,6 @@ public class SwChipGroup<T> extends SwWidget {
         return top() + (row + 1) * h() + row * gap();
     }
 
-    /** 从第 i 个开始，剩下的是不是在这一行都放得下（放得下就不用「+N」）。 */
     private boolean fitsRest(int i, float x, float width) {
         float xx = x;
         for (int k = i; k < chips.size(); k++) {
@@ -326,8 +307,6 @@ public class SwChipGroup<T> extends SwWidget {
         return s.kind() == 0 && chips.get(s.index()).removable()
                 && mx >= fx() + s.x() + s.w() - PAD - UiTheme.ICON_SMALL - 1f;
     }
-
-    // ================================================================ 事件
 
     @Override
     @Nullable
@@ -379,8 +358,6 @@ public class SwChipGroup<T> extends SwWidget {
         return true;
     }
 
-    // ================================================================ 绘制
-
     @Override
     protected void draw(GuiGraphics g, float mx, float my, float pt) {
         hoverAmount();
@@ -402,7 +379,6 @@ public class SwChipGroup<T> extends SwWidget {
                     continue;
                 }
                 if (s.kind() == 2 && plain()) {
-                    // 原版小按钮，白字不带加号；没接添加动作时灰字
                     boolean dis = onAdd == null;
                     Ui.paint(b, Part.CHIP, Variant.DEFAULT, chipState(hov && !dis, dis, false, false), x, y, s.w(),
                             PLAIN_H);
@@ -477,12 +453,10 @@ public class SwChipGroup<T> extends SwWidget {
         }
     }
 
-    /** 词条交给主题画底时的状态；词条组只有悬停，没有按下过渡。 */
     private static PartState chipState(boolean hov, boolean disabled, boolean selected, boolean excluded) {
         return PartState.of(hov, false, hov ? 1f : 0f, 0f, disabled, false, selected).withExcluded(excluded);
     }
 
-    /** 原版小按钮：普通白字，选上淡黄字加底边线（按钮贴图画），排除红字前面一个红「−」，数量和「×」灰字隔 4。 */
     private void drawPlainChip(UiBatch b, Chip<T> c, float x, float y, float w, boolean hov, boolean overX) {
         boolean dis = c.state() == ChipState.DISABLED;
         boolean sel = c.state() == ChipState.SELECTED;
@@ -511,7 +485,6 @@ public class SwChipGroup<T> extends SwWidget {
         }
         float tw;
         if (c.tag() && !dis && !ex) {
-            // 标签前的「#」是灰字，名字照常
             b.text(HASH, cx, ty, TextRole.BODY, Ui.text(Tone.SECONDARY));
             float hw = bw(HASH);
             tw = hw + b.textEllipsized(c.label(), cx + hw, ty, Math.max(0f, right - tail - cx - hw), TextRole.BODY, fg);
@@ -602,7 +575,7 @@ public class SwChipGroup<T> extends SwWidget {
             cx += bw(MINUS);
         }
         if (c.tag() && !dis && !red) {
-            // 原型 .tag .h：普通标签前的「#」是褪色墨
+            // 普通标签前的「#」是褪色墨
             b.text(HASH, cx, y + 1f, TextRole.BODY, Ui.text(Tone.SECONDARY));
             b.text(c.label(), cx + bw(HASH), y + 1f, TextRole.BODY, fg);
         } else {

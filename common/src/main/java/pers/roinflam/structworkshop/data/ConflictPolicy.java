@@ -4,7 +4,6 @@ import com.mojang.serialization.Codec;
 import java.util.Locale;
 import net.minecraft.util.StringRepresentable;
 
-/** 保存时重名的处理。序列化名是小写下划线。 */
 public enum ConflictPolicy implements StringRepresentable {
     ASK, OVERWRITE, RENAME;
 

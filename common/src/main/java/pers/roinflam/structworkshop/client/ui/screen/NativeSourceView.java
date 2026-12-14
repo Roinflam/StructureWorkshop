@@ -47,9 +47,7 @@ import pers.roinflam.structworkshop.data.PlacementKind;
 import pers.roinflam.structworkshop.data.ToastKind;
 import pers.roinflam.structworkshop.net.s2c.S2CNativeActionResult;
 
-/**
- * 结构库「游戏内结构」来源下的列表、来源栏和详情。每个界面实例一份，选中、筛选、滚动位置跨重建保留。
- */
+// 每个界面实例一份，选中、筛选、滚动位置跨重建保留
 final class NativeSourceView {
     private static final long DETAIL_DEBOUNCE_MS = 150L;
     private static final long SEARCH_DEBOUNCE_MS = 120L;
@@ -100,8 +98,6 @@ final class NativeSourceView {
     NativeSourceView(StructureLibraryScreen screen) {
         this.screen = screen;
     }
-
-    // 给主屏用的状态
 
     @Nullable
     String selected() {
@@ -162,7 +158,6 @@ final class NativeSourceView {
         return Names.t("native.sort." + s.name().toLowerCase(Locale.ROOT));
     }
 
-    /** 分类下拉上的字，图册只写名字。 */
     Component dropdownLabel(boolean book) {
         Component name = scopeName(scope);
         if (book) {
@@ -214,7 +209,6 @@ final class NativeSourceView {
         return null;
     }
 
-    /** 选中行的显示名（单栏标题、进度主题底行用）。 */
     @Nullable
     String selectedName() {
         if (selected == null) {
@@ -253,12 +247,10 @@ final class NativeSourceView {
         return visible.size();
     }
 
-    /** 图册右页底的翻页：选中列表里的上一个 / 下一个。 */
     void step(int d) {
         guardDirty(() -> moveSelection(d, false));
     }
 
-    /** 图册书页、预览底按详情实际用的版式画。 */
     LibraryLayout layoutInUse(LibraryLayout l) {
         return l;
     }
@@ -267,7 +259,6 @@ final class NativeSourceView {
         return detail != null && detail.visible && selected != null;
     }
 
-    /** 详情旁边并排放着预览时预览的区域，主屏在它下面画图纸底；没有预览是 null。 */
     @Nullable
     Rect previewArea() {
         return detailShown() ? detail.previewArea() : null;
@@ -279,8 +270,6 @@ final class NativeSourceView {
             detail.refresh();
         }
     }
-
-    // 排版
 
     void build(LibraryLayout l) {
         layout = l;
@@ -424,8 +413,6 @@ final class NativeSourceView {
         return NativeQuery.scopes(st.structures(), st.orphans().size(), st.context(),
                 b -> Names.t("native.scope." + b.name().toLowerCase(Locale.ROOT)).getString());
     }
-
-    // 列表
 
     void refresh() {
         if (list == null || globalRow == null) {
@@ -652,7 +639,6 @@ final class NativeSourceView {
                         r -> report(r, true)));
     }
 
-    /** 操作回包：成功时 loud 为真才出提示（开关这种一眼看得到结果的不出）。 */
     void report(S2CNativeActionResult r, boolean loud) {
         if (r.status() == NativeActionStatus.OK) {
             if (loud) {
@@ -683,8 +669,6 @@ final class NativeSourceView {
         multi.clear();
         listDirty = true;
     }
-
-    // 筛选和排序弹层
 
     void openFilter(SwWidget anchor) {
         List<MenuPopover.Item> items = new ArrayList<>();
@@ -722,7 +706,6 @@ final class NativeSourceView {
         screen.showPopover(new MenuPopover(anchor, 220f, items).ticks());
     }
 
-    /** 统一设置页「查看」：列表只留单设了倍率的结构集里的结构，统一设置还选着。 */
     void showScaledOnly() {
         filter = filter.withScaledOnly(true);
         scope = Scope.ALL;
@@ -757,8 +740,6 @@ final class NativeSourceView {
         MenuPopover m = new MenuPopover(anchor, 200f, items);
         screen.showPopover(ticks ? m.ticks() : m);
     }
-
-    // 键盘、tick、关窗
 
     boolean onShortcut(int key, int mods, boolean textFocused) {
         if ((mods & GLFW.GLFW_MOD_CONTROL) != 0) {
@@ -812,7 +793,6 @@ final class NativeSourceView {
         return detail != null && detail.dirty();
     }
 
-    /** 当前详情有改动没应用：「放弃对『X』的修改？[继续编辑] [放弃修改] [应用后继续]」，同库。 */
     void guardDirty(Runnable proceed) {
         if (!dirty()) {
             proceed.run();
@@ -879,7 +859,6 @@ final class NativeSourceView {
         }
     }
 
-    /** 多选时浮在列表底上的批量条：已选 N 个 · [启用] [停用] [恢复默认]。 */
     private final class NativeBatch extends Box {
         private final List<SwButton> buttons = new ArrayList<>();
         private final pers.roinflam.structworkshop.client.ui.kit.SwIconButton clear;
@@ -898,7 +877,6 @@ final class NativeSourceView {
         @Override
         protected void layout() {
             boolean edit = canEdit();
-            // 列表栏窄，三颗按钮等分整行，字长了由按钮自己截短
             float gap = UiTheme.S2;
             float x = fx() + UiTheme.S3;
             float avail = fw() - 2 * UiTheme.S3;
@@ -917,8 +895,7 @@ final class NativeSourceView {
         protected void drawBack(GuiGraphics g, float mx, float my, float pt) {
             try (UiBatch b = UiBatch.begin(g)) {
                 UiDraw.shadow(b, fx(), fy(), fw(), fh(), UiTheme.R_LG, UiTheme.SHADOW_POPOVER);
-                // 和 BatchBar 一样只照工坊的颜色画
-                UiDraw.roundRect(b, fx(), fy(), fw(), fh(), UiTheme.R_LG, UiTheme.SURFACE_3);
+                UiDraw.roundRect(b, fx(), fy(), fw(), fh(), UiTheme.R_LG, UiTheme.surface3());
                 UiDraw.roundRectStroke(b, fx(), fy(), fw(), fh(), UiTheme.R_LG, 1f, UiTheme.ACCENT_BORDER);
                 b.textEllipsized(Names.t("library.batch.selected", multi.size()), fx() + UiTheme.S4,
                         fy() + UiTheme.S3, fw() - UiTheme.S4 - 16f - UiTheme.S3 - UiTheme.S2, TextRole.CAPTION,

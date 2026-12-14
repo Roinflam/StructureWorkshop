@@ -40,17 +40,13 @@ import pers.roinflam.structworkshop.library.ServerValidationContext;
 import pers.roinflam.structworkshop.template.SwTemplate;
 import pers.roinflam.structworkshop.template.SwTemplateIO;
 
-/**
- * 结构库测试的共用工具：每个测试在游戏目录下自己的临时文件夹里建一个独立的结构库（IO 同步执行、回调当场执行、
- * 发出去的包记下来），和正在跑的测试服互不影响；测完把文件夹删掉。
- */
+// 库建在游戏目录下的临时文件夹里，和正在跑的测试服互不影响，测完删掉；IO、回调都同步执行。
 final class LbKit {
     static final Path BASE = Path.of("structworkshop-lbtest");
 
     private LbKit() {
     }
 
-    /** 把发给玩家的包记下来。 */
     static final class Rec implements Outbox {
         final List<Object> sent = new ArrayList<>();
         final List<ServerPlayer> to = new ArrayList<>();
@@ -109,7 +105,6 @@ final class LbKit {
         }
     }
 
-    /** 新建一个空的临时目录（还没起库，测试可以先往里放文件）。 */
     static Path newRoot() throws IOException {
         Files.createDirectories(BASE);
         return Files.createTempDirectory(BASE.toAbsolutePath(), "t");
@@ -142,7 +137,6 @@ final class LbKit {
         }
     }
 
-    /** 一个小模板：石砖地板、一个带东西的箱子、一级台阶、上面一格空气。 */
     static SwTemplate sampleTemplate(int salt) {
         SwTemplate.Builder b = SwTemplate.builder(new Vec3i(3, 3, 3));
         for (int x = 0; x < 3; x++) {
@@ -169,7 +163,6 @@ final class LbKit {
         return b.build();
     }
 
-    /** 往 structures/ 里写一对文件（手放的效果，开服或重载时读进来）。 */
     static StructureEntry writePair(Path root, String id, String name, SwTemplate t, boolean enabled)
             throws IOException {
         SwTemplateIO.Written w = SwTemplateIO.write(t);
@@ -185,7 +178,6 @@ final class LbKit {
         return e;
     }
 
-    /** 把某个属性名改成别的方块属性的调色板条目（.nbt 样本用）。 */
     static CompoundTag paletteEntry(String name, String... props) {
         CompoundTag c = new CompoundTag();
         c.putString("Name", name);
@@ -207,13 +199,9 @@ final class LbKit {
         return l;
     }
 
-    /** 测试里造出来的玩家；测试用的结构库按 UUID 从这里找人。 */
     static final Map<UUID, ServerPlayer> PLAYERS = new ConcurrentHashMap<>();
 
-    /**
-     * 造一个只在测试里用的玩家：有网络监听但连接没有通道，发给他的包只会排在队里。
-     * 不进玩家列表——走 placeNewPlayer 会碰到 Forge 给连接打的通道标记，没有通道直接空指针。
-     */
+    // 不进玩家列表：走 placeNewPlayer 会碰到加载器给连接打的通道标记，这里的连接没有通道，会直接空指针。
     static ServerPlayer player(GameTestHelper helper) {
         var level = helper.getLevel();
         ServerPlayer p = new ServerPlayer(level.getServer(), level, new GameProfile(UUID.randomUUID(), "lbtest")) {
@@ -234,7 +222,6 @@ final class LbKit {
         return p;
     }
 
-    /** 测试结束时把造出来的玩家拿掉。 */
     static void removePlayer(ServerPlayer p) {
         PLAYERS.remove(p.getUUID());
         p.discard();

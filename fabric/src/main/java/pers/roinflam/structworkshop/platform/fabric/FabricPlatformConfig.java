@@ -31,10 +31,7 @@ import pers.roinflam.structworkshop.platform.ConfigReloadResult;
 import pers.roinflam.structworkshop.platform.Platform;
 import pers.roinflam.structworkshop.platform.PlatformConfig;
 
-/**
- * 照内嵌配置库（Forge Config API Port 8）自己的文件监视线程的做法读一遍、补正、清缓存，再发一次它的 reloading 回调，
- * 各模块原有的热改处理照常跑。和 Forge 版逐步对应，只是事件换成配置库的回调。
- */
+// 照内嵌配置库（Forge Config API Port 8）文件监视线程的做法重读，再发一次它的 reloading 回调，各模块原有的热改处理照常跑
 public final class FabricPlatformConfig implements PlatformConfig {
     private static final Logger LOGGER = LogUtils.getLogger();
 
@@ -120,7 +117,6 @@ public final class FabricPlatformConfig implements PlatformConfig {
         return null;
     }
 
-    /** 每个键现在的值，键是「节.键」。 */
     private static Map<String, Object> values() {
         Map<String, Object> out = new LinkedHashMap<>();
         walk(SwConfig.SPEC.getValues(), "", out);

@@ -10,7 +10,7 @@ import pers.roinflam.structworkshop.data.NsLabel;
 import pers.roinflam.structworkshop.data.OrphanInfo;
 import pers.roinflam.structworkshop.data.Wire;
 
-/** 回 C2SNativeList，一页一个包；namespaces 和 orphans 只有第一页带。 */
+// namespaces 和 orphans 只有第一页带。
 public record S2CNativeList(int reqId, long revision, int page, int pages, List<NsLabel> namespaces,
                             List<NativeSetSummary> sets, List<NativeStructureSummary> structures,
                             List<OrphanInfo> orphans) {

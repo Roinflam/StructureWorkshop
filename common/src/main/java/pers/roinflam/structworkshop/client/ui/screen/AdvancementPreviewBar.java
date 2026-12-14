@@ -18,10 +18,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * 进度主题的预览工具条：预览框里右侧一列 20 的方框按钮（贴着说明框里圈，间隔 2），预览自带的几样工具从上往下排，
- * 「收起」单独压在最下面；开着的开关是金框。预览矮、一列放不下时在右上角排成几列（行内从左往右读，「收起」落在右下）。
- */
 final class AdvancementPreviewBar extends SwWidget {
     private static final String COLLAPSE = "collapse";
     private static final float BTN = 20f, GAP = 2f, INSET = 2f;
@@ -48,7 +44,7 @@ final class AdvancementPreviewBar extends SwWidget {
         return k;
     }
 
-    /** 排在 frame（预览框）里；自己的区域取按钮排出来的外包框，别处的鼠标照常给预览。 */
+    // 自己的区域取按钮排出来的外包框，别处的鼠标照常给预览
     void place(Rect previewFrame) {
         frame = previewFrame;
         List<Rect> cells = cells(keys().size());
@@ -66,7 +62,6 @@ final class AdvancementPreviewBar extends SwWidget {
         bounds(x0, y0, x1 - x0, y1 - y0);
     }
 
-    /** 每个按钮的格；最后一个是「收起」。 */
     private List<Rect> cells(int n) {
         List<Rect> out = new ArrayList<>();
         if (frame.isEmpty() || n == 0) {

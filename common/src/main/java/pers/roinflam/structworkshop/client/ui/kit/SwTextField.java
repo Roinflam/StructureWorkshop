@@ -12,13 +12,8 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
-/**
- * 单行输入框（设计 10.5）：H_MD 高，深井底（SURFACE_WELL）+ 暖白细描边，悬停描边加深，焦点时铜色描边 + 2 物理像素的光圈，
- * 出错时红描边；可选左图标、非空时右侧清空按钮。{@link #setValue} 只改内容、不触发 onChange（避免界面载入数据时误标成「已修改」）。
- *
- * <p>编辑逻辑在 {@link TextEditModel}，字、选区、光标自己按物理像素对齐画（原版 EditBox 画字带阴影）。
- * 中文输入法提交的文字经 GLFW 字符回调进 charTyped；候选窗位置由系统决定。
- */
+// setValue 只改内容、不触发 onChange，免得界面载入数据时被标成已改动。
+// 字、选区、光标自己按物理像素对齐画，原版 EditBox 画字带阴影。
 public class SwTextField extends SwWidget {
     private final Component hint;
     private final int maxLength;
@@ -49,7 +44,6 @@ public class SwTextField extends SwWidget {
         return model.value();
     }
 
-    /** 超过 maxLength 的部分截掉。 */
     public void setValue(String v) {
         model.set(v == null ? "" : v);
         scrollX = 0f;
@@ -60,7 +54,6 @@ public class SwTextField extends SwWidget {
         return this;
     }
 
-    /** 字从控件左边写起、不留内边距（图册纸上那种只有一条横线的输入，字和线左端对齐）。 */
     public SwTextField flush(boolean v) {
         this.flush = v;
         return this;
@@ -71,14 +64,12 @@ public class SwTextField extends SwWidget {
         return this;
     }
 
-    /** 只放行通过 filter 的输入（判的是改完之后的整串）。 */
     public SwTextField filter(Predicate<String> filter) {
         this.filter = filter;
         model.setFilter(filter);
         return this;
     }
 
-    /** 抢键盘焦点。 */
     public void focus() {
         SwScreen sc = screen();
         if (sc != null) {
@@ -88,7 +79,6 @@ public class SwTextField extends SwWidget {
         }
     }
 
-    /** 按回车时回调。 */
     public SwTextField onSubmit(Consumer<String> onSubmit) {
         this.onSubmit = onSubmit;
         return this;
@@ -101,7 +91,6 @@ public class SwTextField extends SwWidget {
     @Nullable
     private Component shortHint;
 
-    /** 整句提示放不下时改写这句短的，不截成半句加省略号。 */
     public SwTextField shortHint(@Nullable Component c) {
         this.shortHint = c;
         return this;
@@ -111,14 +100,11 @@ public class SwTextField extends SwWidget {
         return maxLength;
     }
 
-    // ================================================================ 几何
-
     private float textLeft() {
         if (flush) {
             return fx();
         }
         if (Ui.skin().plainControls()) {
-            // 原版输入框的字离左边 4
             return fx() + 4f;
         }
         return fx() + UiTheme.S3 + (leadingIcon != null ? UiTheme.ICON + UiTheme.S2 : 0f);
@@ -143,8 +129,6 @@ public class SwTextField extends SwWidget {
     private int indexAt(double mx) {
         return UiText.indexAtWidth(model.value(), (float) (mx - textLeft() + scrollX), TextRole.BODY);
     }
-
-    // ================================================================ 状态
 
     @Override
     public boolean focusable() {
@@ -176,8 +160,6 @@ public class SwTextField extends SwWidget {
         }
         return overClear(mx, my) ? Cursor.HAND : Cursor.IBEAM;
     }
-
-    // ================================================================ 鼠标
 
     @Override
     protected boolean onMouseDown(double mx, double my, int button) {
@@ -226,8 +208,6 @@ public class SwTextField extends SwWidget {
         return true;
     }
 
-    // ================================================================ 键盘
-
     @Override
     public boolean keyPressed(int key, int scan, int mods) {
         if (!isFocused() || !active) {
@@ -250,14 +230,12 @@ public class SwTextField extends SwWidget {
         return r != 0;
     }
 
-    /** 只读时还能用的键：复制、全选、移动光标。 */
     static boolean isReadOnlySafe(int key) {
         return Screen.isCopy(key) || Screen.isSelectAll(key) || key == GLFW.GLFW_KEY_LEFT
                 || key == GLFW.GLFW_KEY_RIGHT || key == GLFW.GLFW_KEY_HOME || key == GLFW.GLFW_KEY_END
                 || key == GLFW.GLFW_KEY_UP || key == GLFW.GLFW_KEY_DOWN;
     }
 
-    /** 会改文字的键（只读时吞掉、不生效）。 */
     static boolean isEditKey(int key) {
         return Screen.isPaste(key) || Screen.isCut(key) || key == GLFW.GLFW_KEY_BACKSPACE
                 || key == GLFW.GLFW_KEY_DELETE;
@@ -273,8 +251,6 @@ public class SwTextField extends SwWidget {
         }
         return true;
     }
-
-    // ================================================================ 绘制
 
     @Override
     public float preferredHeight(float width) {
@@ -310,10 +286,6 @@ public class SwTextField extends SwWidget {
         scrollX = drawSingleLine(g, model, tl, y, tw, h, focus, readOnly() || !active, hi, scrollX);
     }
 
-    /**
-     * 单行文字区：裁剪在 [tl, tl + tw]，按光标位置横向滚动，画选区、字、光标；空着时画提示。返回新的横向滚动量。
-     * 数字框也用它。
-     */
     static float drawSingleLine(GuiGraphics g, TextEditModel m, float tl, float y, float tw, float h, boolean focus,
                                 boolean dim, @Nullable Component hintText, float scrollX) {
         String v = m.value();

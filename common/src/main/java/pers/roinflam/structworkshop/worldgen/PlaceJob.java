@@ -43,16 +43,10 @@ import pers.roinflam.structworkshop.data.RejectReason;
 import pers.roinflam.structworkshop.platform.Platform;
 import pers.roinflam.structworkshop.template.SwTemplate;
 
-/**
- * 试放、撤销这类实时改方块的活：按区块切片，在 ServerTickEvent 的 END 阶段每 tick 跑到预算（placement.tickBudgetMs）为止。
- * <p>
- * 开工前给要动的每个区块加一张不超时的票（和抓取同一种做法），全部加载好再开始，结束、失败、取消、关服时撤票。
- * 带撤销的试放只记真正写过的格，每格在写的那一刻当场记前后两个样子（见 {@link Recording}），
- * 不提前整片记：放置要分好多 tick，提前记下的样子到真正写的时候可能已经被人改过。
- * 只在主线程上用。
- */
+// 开工前给要动的每个区块加一张不超时的票（和抓取同一种做法），结束、失败、取消、关服时撤票；只在主线程上用。
+// 带撤销的试放只记真正写过的格，每格在写的那一刻当场记前后两个样子，不提前整片记：放置要分好多 tick，提前记下的样子到真正写的时候可能已经被人改过
 public final class PlaceJob {
-    /** 撤销时在放置盒外多远以内找刷怪笼刷出来的怪（刷怪笼刷怪范围默认 4 格，怪还会走开一些）。 */
+    // 刷怪笼刷怪范围默认 4 格，怪还会走开一些
     private static final double SPAWNER_REACH = 32.0;
     private static final Logger LOGGER = LogUtils.getLogger();
     static final TicketType<ChunkPos> TICKET = TicketType.create("structworkshop_place",
@@ -66,7 +60,7 @@ public final class PlaceJob {
     private final List<ChunkPos> chunks;
     private final Supplier<List<Runnable>> plan;
     private final Supplier<PlaceOutcome> finish;
-    /** 中途失败 / 取消时的善后：返回 true 表示已经留下了撤销快照。 */
+    // 返回 true 表示已经留下了撤销快照
     @Nullable
     private BooleanSupplier salvage;
     private final CompletableFuture<PlaceOutcome> future = new CompletableFuture<>();
@@ -88,10 +82,7 @@ public final class PlaceJob {
         this.finish = finish;
     }
 
-    /**
-     * 别的按区块分片的活（/sw debug generate 的核实）也走这套票据和预算。
-     * waitSeconds 是等区块的上限，生成远处的新区块要比读已有区块久。
-     */
+    // waitSeconds 是等区块的上限，生成远处的新区块要比读已有区块久
     static PlaceJob custom(ServerLevel level, List<ChunkPos> chunks, int waitSeconds, Supplier<List<Runnable>> plan,
                            Supplier<PlaceOutcome> finish) {
         PlaceJob j = new PlaceJob(level, null, chunks, plan, finish);
@@ -99,13 +90,12 @@ public final class PlaceJob {
         return j;
     }
 
-    /** 一次放置要动、要记下来的范围。 */
     public record Region(BoundingBox box) {
         public long volume() {
             return (long) box.getXSpan() * box.getYSpan() * box.getZSpan();
         }
 
-        /** 包围盒外扩一格（边缘形状更新会碰到），向下到地基最深、向上到清理高度，夹在世界高度里。 */
+        // 外扩一格是因为边缘形状更新会碰到
         public static Region of(PieceData pd, ServerLevel level) {
             BoundingBox b = pd.box();
             int down = pd.terrain().foundation().mode() != FoundationMode.NONE
@@ -139,7 +129,6 @@ public final class PlaceJob {
         return owner;
     }
 
-    /** 已经跑过的切片数（测试看是不是按区块分开做的）。 */
     public int slicesRun() {
         return slicesRun;
     }
@@ -148,19 +137,11 @@ public final class PlaceJob {
         return ticksRun;
     }
 
-    // ------------------------------------------------------------------
-    // 两种活
-    // ------------------------------------------------------------------
-
-    /**
-     * 试放：store 不为空时先记撤销快照。lines 是判定时的各项结果，原样带进结果。
-     */
     public static PlaceJob place(ServerLevel level, @Nullable UUID owner, SwTemplate t, PieceData pd, Region region,
                           @Nullable UndoStore store, List<CheckLine> lines) {
         return place(level, owner, t, pd, region, store, lines, false);
     }
 
-    /** raw 为真时按「原样摆出」放（{@link Placer#placeRaw}）。 */
     public static PlaceJob place(ServerLevel level, @Nullable UUID owner, SwTemplate t, PieceData pd, Region region,
                           @Nullable UndoStore store, List<CheckLine> lines, boolean raw) {
         BoundingBox r = region.box();
@@ -213,16 +194,10 @@ public final class PlaceJob {
         return job;
     }
 
-    /**
-     * 带撤销的放置每写一格当场记下前后两个样子（{@link Placer.Recorder}）：before 是这一格第一次被写之前的样子，
-     * after 是最后一次写完的样子。放置要分好多 tick，两次写之间这一格可能被人动过：
-     * 前面那次只是改了形状（边缘形状更新），就把被人动过之后的样子当成 before；前面那次已经把原来的东西换掉了，
-     * 这格就不再记 after，撤销时一定跳过、原来的东西进剩余快照，两边的东西都不丢。
-     * <p>
-     * kept：这格只被边缘形状更新改过，而且前后是同一个方块实体对象（或者都没有方块实体、也没变成空气），
-     * 也就是原物一直在原地，只是样子变了。撤销时这种格只改回状态，不按快照写回。必须在写的当场判定：
-     * 事后拿前后数据比猜不准，模组容器改连接状态时数据也会跟着变。
-     */
+    // 每写一格当场记下前后两个样子：before 是这一格第一次被写之前的样子，after 是最后一次写完的样子。放置要分好多 tick，两次写之间这一格可能被人动过：
+    // 前面那次只是改了形状（边缘形状更新），就把被人动过之后的样子当成 before；前面那次已经把原来的东西换掉了，这格就不再记 after，撤销时一定跳过、原来的东西进剩余快照，两边的东西都不丢。
+    // kept：这格只被边缘形状更新改过，且前后是同一个方块实体对象（或都没有方块实体、也没变成空气），即原物一直在原地、只是样子变了，撤销时只改回状态，不按快照写回。
+    // 必须在写的当场判定：事后拿前后数据比猜不准，模组容器改连接状态时数据也会跟着变
     private static final class Recording implements Placer.Recorder {
         private final ServerLevel level;
         private final BoundingBox r;
@@ -339,7 +314,6 @@ public final class PlaceJob {
             }
         }
 
-        /** 本地坐标放进 tmp。 */
         private void at(int i) {
             int x = i % sx;
             int z = (i / sx) % sz;
@@ -347,7 +321,6 @@ public final class PlaceJob {
             tmp.set(x, y, z);
         }
 
-        /** 写了但前后一样的格（模板和世界里本来就一样）从快照里去掉，撤销不碰。 */
         void dropUnchanged() {
             for (int i = touched.nextSetBit(0); i >= 0; i = touched.nextSetBit(i + 1)) {
                 if (conflicted.get(i)) {
@@ -377,10 +350,8 @@ public final class PlaceJob {
         }
     }
 
-    /**
-     * 放置之后这一格还是不是放置刚做完的样子：方块换了，或者方块实体被人动过（箱子被存取过）就不是，撤销不碰它，
-     * 免得把别人后来的改动盖掉、把拿走的东西还原出来。方块实体自己会变的那些数据不算，见 {@link UndoCompare}。
-     */
+    // 方块换了，或者方块实体被人动过（箱子被存取过）就不算，撤销不碰它，免得把别人后来的改动盖掉、把拿走的东西还原出来。
+    // 方块实体自己会变的那些数据不算，见 UndoCompare
     private static boolean untouched(ServerLevel level, BlockPos pos, BlockState cur, SwTemplate after, int lin) {
         int idx = after.indexAt(lin);
         if (idx == SwTemplate.VOID) {
@@ -392,10 +363,7 @@ public final class PlaceJob {
         return UndoCompare.same(after.blockEntityAt(lin), cur.hasBlockEntity() ? level.getBlockEntity(pos) : null);
     }
 
-    /**
-     * 撤销时被跳过的格：放置前的样子和跳过时的样子另存一份（剩余快照），原来的东西不跟着这份快照一起删掉。
-     * dropped 是跳过了、但原物一直在原地（kept）不用另存的格。
-     */
+    // 放置前的样子和跳过时的样子另存一份（剩余快照），原来的东西不跟着这份快照一起删掉；dropped 是跳过了、但原物一直在原地（kept）不用另存的格
     private static final class Skipped {
         private final BoundingBox r;
         SwTemplate.Builder before;
@@ -432,7 +400,6 @@ public final class PlaceJob {
         }
     }
 
-    /** 撤销：按区块把快照写回去，移除当时放下的实体，做完删掉这份快照；跳过的格另存成一份剩余快照。 */
     public static PlaceJob restore(ServerLevel level, UUID owner, UndoStore.Loaded loaded, UndoStore store) {
         UndoStore.Record rec = loaded.record();
         if (loaded.legacy()) {
@@ -556,10 +523,8 @@ public final class PlaceJob {
         return out;
     }
 
-    /**
-     * 判断「有没有人动过」和写回在同一格、同一次调用里做完，中间插不进别的改动。
-     * residual 时（上一次撤销跳过的格）先把现有方块打掉、东西掉在原地，再还原，两边的东西都不丢。
-     */
+    // 「有没有人动过」的判断和写回在同一格、同一次调用里做完，中间插不进别的改动。
+    // residual 时（上一次撤销跳过的格）先把现有方块打掉、东西掉在原地，再还原，两边的东西都不丢
     private static void writeBack(ServerLevel level, BoundingBox r, ChunkPos c, SwTemplate t, SwTemplate after,
                                   BitSet kept, boolean residual, Skipped skipped, int[] restored) {
         int x0 = Math.max(r.minX(), c.getMinBlockX());
@@ -629,18 +594,12 @@ public final class PlaceJob {
         }
     }
 
-    // ------------------------------------------------------------------
-    // 调度
-    // ------------------------------------------------------------------
-
     public static void submit(PlaceJob job) {
         JOBS.add(job);
     }
 
-    /**
-     * 撤销读快照是异步的，读的这段时间里人还没有活在队列里：先占上，免得同一 tick 来的第二次撤销也读到同一份。
-     * 占上之后到提交活（或放弃）都在主线程上，提交完再 {@link #unreserve}。
-     */
+    // 撤销读快照是异步的，读的这段时间里人还没有活在队列里：先占上，免得同一 tick 来的第二次撤销也读到同一份。
+    // 占上之后到提交活（或放弃）都在主线程上，提交完再 unreserve
     public static boolean reserve(UUID owner) {
         if (busy(owner)) {
             return false;
@@ -665,7 +624,7 @@ public final class PlaceJob {
         return false;
     }
 
-    /** ServerTickEvent END：按预算推进队列里的活，排在前面的先用预算；每 tick 至少推进一片。 */
+    // ServerTickEvent END；排在前面的先用预算，每 tick 至少推进一片
     public static void tickAll() {
         if (JOBS.isEmpty()) {
             return;
@@ -689,7 +648,6 @@ public final class PlaceJob {
         }
     }
 
-    /** 关服：撤票，没做完的一律以出错结束。 */
     public static void cancelAll() {
         for (PlaceJob j : new ArrayList<>(JOBS)) {
             j.fail(PlaceStatus.ERROR, List.of());
@@ -698,7 +656,7 @@ public final class PlaceJob {
         PENDING.clear();
     }
 
-    /** 测试用：不进全局队列，当场一口气做完（要求区块都已加载）。 */
+    // 测试用：不进全局队列，当场一口气做完（要求区块都已加载）
     public static PlaceOutcome runNow(PlaceJob job) {
         for (int i = 0; i < 10000 && !job.finished; i++) {
             job.step(Long.MAX_VALUE);
@@ -706,14 +664,12 @@ public final class PlaceJob {
         return job.future.getNow(new PlaceOutcome(PlaceStatus.ERROR, List.of(), null, false));
     }
 
-    /** 测试用：一片一片地跑，跑满 slices 片（或做完）为止。 */
     public static void runSlices(PlaceJob job, int slices) {
         for (int i = 0; i < 100000 && !job.finished && job.slicesRun < slices; i++) {
             job.step(System.nanoTime());
         }
     }
 
-    /** 取消一个活（和关服时一样以出错结束），测试用。 */
     public static void cancel(PlaceJob job) {
         JOBS.remove(job);
         if (!job.finished) {
@@ -721,7 +677,6 @@ public final class PlaceJob {
         }
     }
 
-    /** 测试用：每次只给 budgetNanos 的预算，模拟一 tick 一 tick 地跑，返回用了几个 tick。 */
     public static int runTicked(PlaceJob job, long budgetNanos) {
         int ticks = 0;
         while (!job.finished && ticks < 100000) {
@@ -731,7 +686,6 @@ public final class PlaceJob {
         return ticks;
     }
 
-    /** 等区块；返回 true 表示这个活已经结束（等超时失败了）。 */
     private boolean waitStep() {
         if (!ticketed) {
             for (ChunkPos c : chunks) {
@@ -755,7 +709,6 @@ public final class PlaceJob {
         return false;
     }
 
-    /** 推进到 deadline；返回 true 表示做完了（成功或失败）。 */
     private boolean step(long deadline) {
         if (finished) {
             return true;

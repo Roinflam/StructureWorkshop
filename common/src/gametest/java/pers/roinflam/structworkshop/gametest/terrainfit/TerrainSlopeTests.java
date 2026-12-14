@@ -27,11 +27,7 @@ import pers.roinflam.structworkshop.terrainfit.FitRules;
 import pers.roinflam.structworkshop.terrainfit.Landing;
 import pers.roinflam.structworkshop.terrainfit.TerrainFitFeature;
 
-/**
- * 悬在坡上的 piece（DESIGN 19.5「坡要落回地面」）：补出来的列和四邻的高差都不超过 STEP；别人的小件悬空时
- * 四面接不出平缓的坡就整个不补；自存结构和大件照补，坡在外沿落回地面。
- * 在内存里铺一片地形，逐区块收集、逐列补，和正式生成走同一套代码；噪声地形就用这片地形本身。
- */
+// 内存里铺一片地形，逐区块收集、逐列补，和正式生成走同一套代码
 public final class TerrainSlopeTests {
     private static final String EMPTY = "empty";
     private static final FitParams P = FitParams.DEFAULT;
@@ -49,7 +45,6 @@ public final class TerrainSlopeTests {
             FitRules rules = TerrainFitTests.rules(server);
             Structure village = TerrainFitTests.structure(server, BuiltinStructures.VILLAGE_PLAINS);
             Structure pyramid = TerrainFitTests.structure(server, BuiltinStructures.DESERT_PYRAMID);
-            // 9×9 的可信 piece，地面层 80，往 +x 是下坡
             BoundingBox temple = new BoundingBox(24, 81, 24, 32, 89, 32);
             for (double k : new double[]{0.25, 0.5, 0.75, 1.0, 1.5, 3.0}) {
                 IntBinaryOperator hill = (x, z) -> clampY(80 - (int) Math.round(k * (x - 24)));
@@ -61,17 +56,14 @@ public final class TerrainSlopeTests {
                     check(r.changed == 0 && r.noSlope, "陡坡 k=" + k + " 应整个不补，补了 " + r.changed + " 列");
                 }
             }
-            // 平台边上一刀切的悬崖
             IntBinaryOperator cliff = (x, z) -> x <= 32 ? 80 : 58;
             Result c = simulate(rules, TerrainFitTests.start(village, new TerrainFitTests.Fake(temple)), temple, cliff);
             check(c.changed == 0 && c.noSlope, "悬崖边应整个不补，补了 " + c.changed + " 列");
 
-            // 放置时才定高度的：裙边只在自己的区块里。离区块边只剩一列的那一侧是下坡，悬着又接不出坡
             BoundingBox hut = new BoundingBox(8, 81, 4, 14, 85, 10);
             IntBinaryOperator east = (x, z) -> clampY(80 - (int) Math.round(1.0 * (x - 8)));
             Result ie = simulate(rules, TerrainFitTests.start(pyramid, new TerrainFitTests.Fake(hut)), hut, east);
             check(ie.changed == 0 && ie.noSlope, "区块边一侧是下坡的悬空小件应整个不补，补了 " + ie.changed + " 列");
-            // 下坡朝着区块里面有地方放坡的那一侧
             IntBinaryOperator west = (x, z) -> clampY(80 - (int) Math.round(0.5 * (14 - x)));
             Result iw = simulate(rules, TerrainFitTests.start(pyramid, new TerrainFitTests.Fake(hut)), hut, west);
             check(iw.changed > 0 && !iw.noSlope, "坡朝区块里面的应补出坡");
@@ -84,7 +76,6 @@ public final class TerrainSlopeTests {
             MinecraftServer server = helper.getLevel().getServer();
             FitRules rules = TerrainFitTests.rules(server);
             Structure village = TerrainFitTests.structure(server, BuiltinStructures.VILLAGE_PLAINS);
-            // 自存结构：占地归地基管，坡在外面一圈；陡坡、悬崖都照补，外沿不留直壁（simulate 里逐列核）
             BoundingBox own = new BoundingBox(16, 81, 16, 47, 100, 43);
             for (double k : new double[]{0.5, 1.0, 2.0}) {
                 IntBinaryOperator hill = (x, z) -> clampY(80 - (int) Math.round(k * Math.max(0, x - 16)));
@@ -97,7 +88,6 @@ public final class TerrainSlopeTests {
             Result rc = simulateFits(List.of(f.with(0, Landing.sample(f, drop))), own, drop);
             check(rc.changed > 0, "自存结构在悬崖边也应补");
 
-            // 大件（两边都不小于 16）悬在坡上：底下垫实，四面落回地面
             BoundingBox mill = new BoundingBox(16, 81, 16, 39, 100, 47);
             IntBinaryOperator slope = (x, z) -> clampY(80 - (int) Math.round(0.6 * (x - 16)));
             Result rm = simulate(rules, TerrainFitTests.start(village, new TerrainFitTests.Fake(mill)), mill, slope);
@@ -108,7 +98,6 @@ public final class TerrainSlopeTests {
     @GameTest(template = EMPTY)
     public static void landingMatchesPlainScan(GameTestHelper helper) {
         TerrainFitTests.run(helper, () -> {
-            // 逐格取（stride 1）时，cone 提前停、deficit 记住结果、near 查表之后，和逐个样本扫一遍的结果要一模一样
             java.util.Random rnd = new java.util.Random(SEED);
             for (int round = 0; round < 40; round++) {
                 int sx = 3 + rnd.nextInt(30), sz = 3 + rnd.nextInt(30);
@@ -139,7 +128,6 @@ public final class TerrainSlopeTests {
     @GameTest(template = EMPTY)
     public static void sparseLandingStaysClose(GameTestHelper helper) {
         TerrainFitTests.run(helper, () -> {
-            // 隔格取样：平地上只取几分之一；起伏的地形上 cone 和逐格取差不过两格；同一个 piece 谁来取结果都一样
             java.util.Random rnd = new java.util.Random(SEED + 1);
             long exactN = 0, sparseN = 0;
             for (int round = 0; round < 40; round++) {
@@ -213,7 +201,6 @@ public final class TerrainSlopeTests {
     @GameTest(template = EMPTY)
     public static void softNeighbourGetsNoDirt(GameTestHelper helper) {
         TerrainFitTests.run(helper, () -> {
-            // 风车东半边悬在谷里，紧挨着同一结构里随地形放的农田：农田上不铺，占地底下靠农田那边也按坡垫，不留土墙
             BoundingBox mill = new BoundingBox(16, 81, 16, 39, 100, 47);
             BoundingBox farm = new BoundingBox(40, 64, 10, 60, 67, 54);
             IntBinaryOperator ground = (x, z) -> x < 30 ? 80 : 66;
@@ -239,7 +226,6 @@ public final class TerrainSlopeTests {
             int filled = 0, bare = 0;
             for (int i = 0; i < 24; i++) {
                 long s = SEED + i * 7919L;
-                // 起伏的山坡：一个整体坡度加两层不同尺度的起伏
                 double kx = (i % 6) * 0.3 - 0.6, kz = (i / 6) * 0.25 - 0.3;
                 IntBinaryOperator h = (x, z) -> clampY((int) Math.round(78 - kx * (x - 28) - kz * (z - 28)
                         + 4 * noise(s, x, z, 11) + 1.5 * noise(s + 1, x, z, 4)));
@@ -254,7 +240,6 @@ public final class TerrainSlopeTests {
                     bare++;
                 }
             }
-            // 这组地形里两种情况都要有，免得测试只走了一边
             check(filled > 0 && bare > 0, "补了的 " + filled + " 个、不补的 " + bare + " 个，应两种都有");
         });
     }
@@ -305,7 +290,6 @@ public final class TerrainSlopeTests {
             BoundingBox box = new BoundingBox(4, 81, 4, 12, 89, 12);
             StructureStart st = TerrainFitTests.start(village, new TerrainFitTests.Fake(box));
             List<FitReason> seen = new ArrayList<>();
-            // 悬空 5 格，四周地面都在 60：接不出坡
             TerrainFitFeature.HoverFn deep = new TerrainFitFeature.HoverFn() {
                 @Override
                 public int hover(BoundingBox b, int groundTop) {
@@ -322,7 +306,6 @@ public final class TerrainSlopeTests {
             check(c.fits().isEmpty() && seen.contains(FitReason.NO_SLOPE), "补不出坡时应报 NO_SLOPE：" + seen);
             check(!c.caps().isEmpty(), "不补的 piece 照样进封顶表");
 
-            // 小件不看外沿，只垫占地、最多 2 格
             BoundingBox post = new BoundingBox(4, 81, 4, 5, 85, 5);
             seen.clear();
             TerrainFitFeature.Collected t = TerrainFitFeature.collect(
@@ -337,7 +320,6 @@ public final class TerrainSlopeTests {
         TerrainFitTests.run(helper, () -> {
             MinecraftServer server = helper.getLevel().getServer();
             Structure village = TerrainFitTests.structure(server, BuiltinStructures.VILLAGE_PLAINS);
-            // 风车那样上下两截，上截的底挨着下截的顶；旁边一间矮屋只擦到下截一角，照常补
             TerrainFitTests.Fake low = new TerrainFitTests.Fake(new BoundingBox(0, 65, 0, 19, 96, 19));
             TerrainFitTests.Fake top = new TerrainFitTests.Fake(new BoundingBox(0, 97, 0, 19, 128, 19));
             TerrainFitTests.Fake shed = new TerrainFitTests.Fake(new BoundingBox(18, 70, 18, 27, 76, 27));
@@ -383,8 +365,6 @@ public final class TerrainSlopeTests {
             check(f.rect() == null, "挪过的雪屋盒子各区块算出来一样，按可信处理");
         });
     }
-
-    // ---- 模拟
 
     private record Result(int changed, boolean noSlope) {
     }

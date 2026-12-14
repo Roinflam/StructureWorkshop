@@ -24,10 +24,7 @@ import pers.roinflam.structworkshop.data.Limits;
 import pers.roinflam.structworkshop.data.StructureEntry;
 import pers.roinflam.structworkshop.data.ValidationContext;
 
-/**
- * 服务端校验时对「这个服务器里有什么」的回答，全部来自 server.registryAccess() 和战利品表管理器。
- * 一轮校验（一次重载、一次修改）建一个 {@link Factory}，注册表引用和群系匹配结果在这一轮里共用。
- */
+// 一轮校验（一次重载、一次修改）建一个 Factory，注册表引用和群系匹配结果在这一轮里共用
 public final class ServerValidationContext implements ValidationContext {
     private final Factory f;
     private final List<StructureEntry> others;
@@ -37,13 +34,11 @@ public final class ServerValidationContext implements ValidationContext {
         this.others = others;
     }
 
-    /** 建校验上下文的工厂：服务端用注册表，纯存储测试用宽松的那个。 */
     @FunctionalInterface
     public interface ContextFactory {
         ValidationContext create(List<StructureEntry> others);
     }
 
-    /** 测试和没有服务器时用：什么都认，只带上「别的条目」。 */
     public static ContextFactory lenient() {
         return others -> new ValidationContext() {
             @Override
@@ -103,12 +98,11 @@ public final class ServerValidationContext implements ValidationContext {
         return CommandStrip.enabled() && CommandStrip.isCommandBlockId(id.toString());
     }
 
-    /** 每次调用都按当前注册表新建一个工厂（数据包 /reload 之后战利品表、标签会变）。 */
+    // 数据包 /reload 之后战利品表、标签会变，所以每次调用都按当前注册表新建工厂
     public static ContextFactory forServer(MinecraftServer server) {
         return others -> new ServerValidationContext(Factory.current(server), others);
     }
 
-    /** 一轮校验共用的东西：注册表、战利品表集合、群系匹配缓存。 */
     public static final class Factory {
         private static volatile Factory last;
         private final MinecraftServer server;

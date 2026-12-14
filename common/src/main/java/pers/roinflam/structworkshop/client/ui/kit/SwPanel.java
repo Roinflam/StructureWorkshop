@@ -6,17 +6,11 @@ import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 
-/**
- * 纵向排列的容器：高度 = 可见子项 preferredHeight 之和 + 间距 + 两侧内边距。
- * 每帧画之前按当前宽度重排一次子项，子项高度变了（折叠分组、错误行出现）不用手动通知。
- * 放进滚动视图时只画落在可视窗口里的子项。
- */
 public class SwPanel extends SwWidget {
     private final List<SwWidget> children = new ArrayList<>();
     private float gap;
     private float padding;
     private float padTop = -1f;
-    /** 可视窗口（界面像素的上下边），滚动视图设；窗口外的子项不画。 */
     private float visibleTop = Float.NEGATIVE_INFINITY;
     private float visibleBottom = Float.POSITIVE_INFINITY;
 
@@ -30,7 +24,6 @@ public class SwPanel extends SwWidget {
         return child;
     }
 
-    /** 拿掉一个子项。 */
     public void remove(SwWidget child) {
         if (children.remove(child)) {
             disown(child);
@@ -55,7 +48,6 @@ public class SwPanel extends SwWidget {
         return this;
     }
 
-    /** 左右和底边 side，顶边 top。 */
     public SwPanel padding(float side, float top) {
         this.padding = side;
         this.padTop = top;
@@ -75,7 +67,6 @@ public class SwPanel extends SwWidget {
         return children;
     }
 
-    /** 只画 [top, bottom] 之间的子项（滚动视图用）。 */
     void setVisibleWindow(float top, float bottom) {
         this.visibleTop = top;
         this.visibleBottom = bottom;

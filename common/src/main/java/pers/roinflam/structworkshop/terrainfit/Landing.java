@@ -7,10 +7,8 @@ import java.util.List;
 import java.util.function.IntBinaryOperator;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
-/**
- * 裙边外面紧挨着的一圈地面（噪声地形）。补的目标不超过「从这圈地面每往里一格最多升 rate 格」，
- * 坡就一定落回地面，不在外沿留直壁（DESIGN 19.5）。只取决于种子和坐标，哪个区块来算都一样。
- */
+// 补的目标不超过「从这圈地面每往里一格最多升 rate 格」，坡就一定落回地面，不在外沿留直壁。
+// 只取决于种子和坐标，哪个区块来算都一样
 public final class Landing {
     private final int[] xs, zs, gs;
     private final int n, measured;
@@ -60,12 +58,8 @@ public final class Landing {
         return sample(f, soft, ground, STRIDE, FLAT);
     }
 
-    /**
-     * 补的范围是占地加裙边（不可信 piece 的裙边到区块矩形边为止），外圈是范围外面紧挨着的那一圈格子。
-     * 每一列地面都要算一整列噪声，所以外圈先连成路径，沿路径每 stride 格取一格；相邻两处高差不超过 flat 的，
-     * 中间的格子记成两端较低的那个（宁低不高：估低了坡只是早一点埋进地里，估高了坡会在外沿悬出一截），
-     * 高差大的那段二分补取到逐格。stride 1 就是逐格全取。ground 返回地面最高一格的 y。
-     */
+    // 每一列地面都要算一整列噪声，所以沿外圈路径每 stride 格取一格，高差不超过 flat 的两端之间记成较低的那个。
+    // 宁低不高：估低了坡只是早一点埋进地里，估高了坡会在外沿悬出一截
     public static Landing sample(Fit f, List<BoundingBox> soft, IntBinaryOperator ground, int stride, int flat) {
         BoundingBox b = f.box();
         int w = f.width();
@@ -119,8 +113,7 @@ public final class Landing {
         return new Landing(xs, zs, gs, n, measured, reach);
     }
 
-    // 外圈格子按路径排好，一段一段用 -1 隔开。路径上相邻两格挨着（先找上下左右，没有再找斜角）。
-    // 顺序只取决于格子集合本身，哪个区块来算都一样
+    // 外圈格子按路径排好，一段一段用 -1 隔开；顺序只取决于格子集合本身，哪个区块来算都一样
     private static int[] chain(int[] xs, int[] zs, int n) {
         Long2IntOpenHashMap idx = new Long2IntOpenHashMap(n);
         idx.defaultReturnValue(-1);
@@ -193,12 +186,10 @@ public final class Landing {
         return n;
     }
 
-    /** 真正去取了地面高度的格数（其余是按两端推的）。 */
     public int measured() {
         return measured;
     }
 
-    /** (x, z) 最高能补到多高，坡才能以每格不超过 rate 的落差接回外面一圈地面。 */
     public double cone(int x, int z, double rate) {
         double best = Double.POSITIVE_INFINITY;
         for (int i = 0; i < n; i++) {
@@ -214,10 +205,7 @@ public final class Landing {
         return best;
     }
 
-    /**
-     * 挨着占地的一圈格子，按 rate 的坡最多能到多高；地面层比它高出多少就是差几格（≤ 0 表示四面都接得上）。
-     * 只看补的范围以内的格子：不可信 piece 贴着区块边的那一侧，挨着的格子在范围外，就直接比那里的地面。
-     */
+    // 只看补的范围以内的格子：不可信 piece 贴着区块边的那一侧，挨着的格子在范围外，就直接比那里的地面
     public int deficit(Fit f, double rate) {
         Deficit d = def1;
         if (d == null || d.rate() != rate || !d.f().equals(f)) {
@@ -275,7 +263,6 @@ public final class Landing {
         return false;
     }
 
-    /** 在占地里，或在裙边里（离占地不超过 width，不在随地形部件上，不可信的还要在区块矩形里）。 */
     static boolean inside(Fit f, List<BoundingBox> soft, int x, int z) {
         BoundingBox b = f.box();
         int ddx = x < b.minX() ? b.minX() - x : x > b.maxX() ? x - b.maxX() : 0;

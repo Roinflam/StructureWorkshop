@@ -4,11 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.network.FriendlyByteBuf;
 
-/**
- * 应用结果里一个文件 / 结构的结果（设计 15.5）。id 是导入生成的或被处理的结构 ID；失败时 error 是语言键，
- * args 是它的参数。成功时 args 照服务端函数的结果：导入是 [命令方块数, 换成几种, 清空几种, 还剩几种]，
- * 处理库里的结构是 [换成几种, 清空几种, 还剩几种, 去掉几条容器单设]。
- */
+// id 是导入生成的或被处理的结构 ID；失败时 error 是语言键，args 是它的参数。
+// 成功时 args 照服务端函数的结果：导入是 [命令方块数, 换成几种, 清空几种, 还剩几种]，处理库里的结构是 [换成几种, 清空几种, 还剩几种, 去掉几条容器单设]。
 public record RemapItem(String name, boolean ok, String id, String error, List<String> args,
                         int strippedCommandBlocks) {
     public static final int MAX_NAME = 256, MAX_ID = 64, MAX_ERROR = 128, MAX_ARGS = 4, MAX_ARG = 256;
@@ -17,7 +14,6 @@ public record RemapItem(String name, boolean ok, String id, String error, List<S
         args = List.copyOf(args);
     }
 
-    /** 各字段截到包的上限。 */
     public static RemapItem of(String name, boolean ok, String id, String error, List<String> args, int stripped) {
         List<String> a = new ArrayList<>();
         for (int i = 0; i < args.size() && i < MAX_ARGS; i++) {

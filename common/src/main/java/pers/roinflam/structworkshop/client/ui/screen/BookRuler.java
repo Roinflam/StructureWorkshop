@@ -15,11 +15,8 @@ import pers.roinflam.structworkshop.client.ui.theme.BookSkin;
 import pers.roinflam.structworkshop.client.ui.theme.Tone;
 import pers.roinflam.structworkshop.client.ui.theme.Ui;
 
-/**
- * 图册的刻度尺 + 数字横线 + 单位：尺子 101 宽、一像素 1%（对数刻度的参数按对数换算），每 10 一短格、每 50 一长格，
- * 已选那段底线描黑，红色小三角是指针，拖着时变黑；后面隔 4 一条数字横线（宽 = 两个边界值里字最宽的 + 4，最窄 24），
- * 再隔 3 写单位。拖尺子时横线里的数跟着走，横线里写数回车或点别处，指针跳过去。
- */
+// 尺子 101 宽、一像素 1%（对数刻度的参数按对数换算），每 10 一短格、每 50 一长格。
+// 拖尺子时横线里的数跟着走，横线里写数回车或点别处，指针跳过去。
 final class BookRuler extends Box {
     static final float TRACK_W = 104f, NUM_GAP = 4f, UNIT_GAP = 3f;
 
@@ -36,7 +33,6 @@ final class BookRuler extends Box {
     private final float fieldDy;
     private double value;
 
-    /** rulerDy / fieldDy：尺子框、横线框离行顶多少（简易页 14 高的行是 2 / 0，专业页参数行 1 / 1）。 */
     BookRuler(double min, double max, boolean log, boolean integer, @Nullable Component unit, float rulerDy,
             float fieldDy, DoubleConsumer onCommit) {
         this.min = min;
@@ -62,7 +58,6 @@ final class BookRuler extends Box {
     private final Paint plus;
     private boolean roomy;
 
-    /** 纸够宽时尺子两头的蓝色「-」「+」：占 9 宽、字左留 2，一次挪 5 格。 */
     private Paint stepper(String t, int dir) {
         Component label = Component.literal(t);
         return new Paint(w -> BookPaper.OPT_H, (g, x, y, w, h, mx, my, hov) -> {
@@ -117,7 +112,7 @@ final class BookRuler extends Box {
         return TRACK_W + NUM_GAP + numW() + (unit == null ? 0f : UNIT_GAP + BookPaper.width(unit));
     }
 
-    /** 原型：放得下「-」「+」（两个 9 宽 + 「+」前隔 4）才带。 */
+    // 放得下「-」「+」（两个 9 宽 + 「+」前隔 4）才带
     private float roomyW() {
         return narrowW() + 22f;
     }

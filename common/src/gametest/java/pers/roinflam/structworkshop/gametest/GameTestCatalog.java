@@ -41,6 +41,7 @@ import pers.roinflam.structworkshop.gametest.terrainfit.TerrainFitTests;
 import pers.roinflam.structworkshop.gametest.terrainfit.TerrainSlopeTests;
 import pers.roinflam.structworkshop.gametest.uikit.AdvancementSkinTests;
 import pers.roinflam.structworkshop.gametest.uikit.BookLayoutTests;
+import pers.roinflam.structworkshop.gametest.uikit.MoonlitLayoutTests;
 import pers.roinflam.structworkshop.gametest.uikit.BookSkinTests;
 import pers.roinflam.structworkshop.gametest.uikit.ClassicLayoutTests;
 import pers.roinflam.structworkshop.gametest.uikit.NativeLayoutTests;
@@ -66,8 +67,7 @@ import java.util.Set;
 import java.util.function.Consumer;
 
 // 各加载器对模板名的处理不一样（Forge 靠注解补命名空间，Fabric 把 "empty" 当成 minecraft:empty），
-// 所以测试只用原版 @GameTest，测试名和模板名在这里自己拼：类名.方法名（小写），模板没写命名空间就补本模组的。
-// 新加的测试类要登记进 CLASSES，构建里的 checkGametestCatalog 会查漏。
+// 所以只用原版 @GameTest，测试名和模板名自己拼：类名.方法名（小写），模板没写命名空间就补本模组的。
 public final class GameTestCatalog {
     public static final List<Class<?>> CLASSES = List.of(
             ConfigReloadTests.class,
@@ -109,6 +109,7 @@ public final class GameTestCatalog {
             BookSkinTests.class,
             ClassicLayoutTests.class,
             NativeLayoutTests.class,
+            MoonlitLayoutTests.class,
             ThemeLogicTests.class,
             UiKitLogicTests.class,
             ScaleTests.class,
@@ -124,8 +125,8 @@ public final class GameTestCatalog {
     }
 
     public static List<TestFunction> all() {
-        // 次序照 Forge 扫注解时的做法：全部方法放进一个 HashSet 再遍历。Method 的哈希只由类名和方法名定，
-        // 所以次序在哪个加载器上都一样；测试在测试场地里的摆位跟着次序走，有的测试对邻居敏感，别改成排序。
+        // 次序照 Forge 扫注解的做法：全部方法进 HashSet 再遍历，Method 的哈希只由类名和方法名定，各加载器上次序一致。
+        // 测试场地里的摆位跟着次序走，有的测试对邻居敏感，别改成排序。
         Set<Method> methods = new HashSet<>();
         for (Class<?> c : CLASSES) {
             methods.addAll(Arrays.asList(c.getDeclaredMethods()));
@@ -148,7 +149,6 @@ public final class GameTestCatalog {
         return out;
     }
 
-    // 和原版一样：测试抛的 RuntimeException 原样往外抛，别的包一层
     private static Consumer<GameTestHelper> invoker(Method m) {
         return helper -> {
             try {

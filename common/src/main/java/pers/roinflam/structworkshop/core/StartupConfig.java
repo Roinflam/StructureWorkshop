@@ -14,14 +14,8 @@ import java.util.regex.Pattern;
 import pers.roinflam.structworkshop.platform.Platform;
 import org.slf4j.Logger;
 
-/**
- * config/structworkshop-startup.toml。物品注册在普通配置加载之前，所以单放一个文件、模组构造时自己读。
- * 读不到、写坏了一律按默认值走，不能让开服失败。
- *
- * <p>只有一个键，不带 TOML 库（Fabric Loader 没有），按行读。结果要和以前用 night-config 读的一样：
- * 整份读不懂（语法错、同一个键写两遍）按默认值；键只认顶层的，写在 [表] 下面的不算；
- * 值是 true / false，或者内容是 true / false 的字符串（不分大小写），别的按默认值。
- */
+// 物品注册在普通配置加载之前，所以单放一个文件、模组构造时自己读；读不到、写坏了一律按默认值走，不能让开服失败。
+// 不带 TOML 库（Fabric Loader 没有），按行读，结果同以前用 night-config 读的：整份读不懂按默认值，键只认顶层，值只认 true / false（含内容是它们的字符串）。
 public final class StartupConfig {
     public static final String FILE_NAME = SwIds.MODID + "-startup.toml";
     public static final String KEY = "registerWandItem";
@@ -82,7 +76,6 @@ public final class StartupConfig {
         return registerWandItem;
     }
 
-    /** 文件里现在写的值（配置界面显示用，改了还没重启时和 {@link #registerWandItem()} 不同）。 */
     public static boolean fileValue() {
         try {
             Path file = Platform.get().configDir().resolve(FILE_NAME);
@@ -95,7 +88,6 @@ public final class StartupConfig {
         return registerWandItem();
     }
 
-    /** 配置界面改值：只改文件，重启后才生效。 */
     public static void write(boolean value) {
         Path file = Platform.get().configDir().resolve(FILE_NAME);
         try {
@@ -106,7 +98,6 @@ public final class StartupConfig {
         }
     }
 
-    /** 把 text 里顶层的 registerWandItem 换成 value，别的行和注释原样留着；文件读不懂或是空的就换成默认文本。 */
     public static String withRegisterWandItem(String text, boolean value) {
         String fresh = DEFAULT_TEXT.replace(KEY + " = true", KEY + " = " + value);
         if (text == null || text.isBlank()) {
@@ -172,7 +163,6 @@ public final class StartupConfig {
         return true;
     }
 
-    /** 顶层键 key 的值：布尔是 Boolean，字符串是去掉引号的内容，别的是原文；没有这个键为 null。 */
     private static Object parseTopLevel(String text, String key) {
         if (!text.isEmpty() && text.charAt(0) == (char) 0xFEFF) {
             text = text.substring(1);
@@ -261,7 +251,6 @@ public final class StartupConfig {
         return k;
     }
 
-    // 从 from 起找第一个没被反斜杠转义的结束引号（单引号字符串里没有转义）；找不到为 -1
     private static int closingQuote(String s, char quote, int from) {
         for (int i = from; i < s.length(); i++) {
             char ch = s.charAt(i);
@@ -274,7 +263,6 @@ public final class StartupConfig {
         return -1;
     }
 
-    // 跨行的数组 / 内联表
     private static boolean unclosed(String raw) {
         if (raw.isEmpty() || (raw.charAt(0) != '[' && raw.charAt(0) != '{')) {
             return false;

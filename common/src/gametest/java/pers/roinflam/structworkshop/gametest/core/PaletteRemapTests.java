@@ -42,10 +42,6 @@ import pers.roinflam.structworkshop.template.PaletteRemap;
 import pers.roinflam.structworkshop.template.SwTemplate;
 import pers.roinflam.structworkshop.worldgen.Placer;
 
-/**
- * 缺失方块逐种处理的纯函数部分（设计 15.4 GameTest 1～5）：换成、清空、不生效时原样返回、同一 ID 多种属性、
- * 方块实体数据的去留。放置那几条在测试区里真放一次看结果。
- */
 public final class PaletteRemapTests {
     private static final String XL = "empty_xl";
     private static final StructureEntry.TerrainRules BARE = new StructureEntry.TerrainRules(TerrainAdjustment.NONE,
@@ -135,10 +131,6 @@ public final class PaletteRemapTests {
         Placer.place(t, d, helper.getLevel(), new BoundingBox(o).inflatedBy(16), Placer.FLAGS_LIVE, null);
     }
 
-    /**
-     * 1. 换成：4×1×1，(0) 石头，(1)(2) 缺失的朝北上半楼梯（另带一个目标没有的属性、一个不合法的 shape），
-     * (3) 缺失的「像石头」的方块。楼梯换橡木楼梯后朝北、上半、shape 用默认；像石头的换成石头后并进已有的石头项。
-     */
     @GameTest(template = XL)
     public static void replaceCopiesPropertiesAndMerges(GameTestHelper helper) {
         run(helper, () -> {
@@ -173,7 +165,6 @@ public final class PaletteRemapTests {
         });
     }
 
-    /** 2. 清空：那些格的调色板号是 0，放下时原位的方块不动（不挖成空气）。 */
     @GameTest(template = XL)
     public static void voidLeavesWorldBlocks(GameTestHelper helper) {
         run(helper, () -> {
@@ -200,7 +191,6 @@ public final class PaletteRemapTests {
         });
     }
 
-    /** 3. 保留、规则写了认得的方块、写了模板里没有的 ID：都不生效时返回原对象，哈希不变。 */
     @GameTest(template = XL)
     public static void noEffectReturnsSource(GameTestHelper helper) {
         run(helper, () -> {
@@ -213,12 +203,10 @@ public final class PaletteRemapTests {
             check(r.out() == src && !r.changed(src) && r.out().hash().equals("rm000003"), "都不生效时应返回原对象");
             check(r.replacedKinds() == 0 && r.voidedKinds() == 0 && r.keptKinds() == 1, "计数不对：" + r);
             check(PaletteRemap.apply(src, Map.of()).out() == src, "空规则应返回原对象");
-            // 规则只按原名比，不把 ID 补成 minecraft: 前缀
             check(PaletteRemap.apply(src, rules("lamp", RemapRule.VOID)).out() == src, "原名要整串相同才算");
         });
     }
 
-    /** 4. 同一个 ID 两种属性的两个调色板项，一条规则都处理到；换成时各自抄自己的属性。 */
     @GameTest(template = XL)
     public static void oneRuleCoversAllStates(GameTestHelper helper) {
         run(helper, () -> {
@@ -237,10 +225,6 @@ public final class PaletteRemapTests {
         });
     }
 
-    /**
-     * 5. 方块实体数据：被处理的格丢掉、保留的格还在；换成箱子时补一份空的容器数据，放下来是空箱子，
-     * 而且算作容器。不补数据时也是空箱子，但不算容器。
-     */
     @GameTest(template = XL)
     public static void blockEntityDataOnRemap(GameTestHelper helper) {
         run(helper, () -> {

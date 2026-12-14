@@ -10,13 +10,8 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 
-/**
- * 参数行（设计 10.1 / 10.5）：标签 + 控件 + 「?」说明 + 错误行 + 脚注 + 「↺ 恢复默认」。
- * 所在栏宽 ≥ 300 时左标签（40%）右控件（SIDE），更窄时标签在上（STACKED）。行高舒适 32 / 紧凑 22。
- * 「?」是 8×8 的 HELP 图标，悬停变铜色、说明锚在图标上方；错误行是红字带图标，和控件左边对齐；
- * 「↺」只在给了 onReset（也就是改过默认值）时亮成铜色、可点，没改过时按 {@link #showResetSlot} 画一个暗的占位或不画。
- * 控件是 SwNumberField 时，标签自动成为它的拖动把手（横向拖标签改值）。
- */
+// 所在栏宽 ≥ 300 时左标签（40%）右控件（SIDE），更窄时标签在上（STACKED）。行高舒适 32 / 紧凑 22。
+// 「↺」只在给了 onReset（也就是改过默认值）时亮成铜色、可点；控件是 SwNumberField 时，标签自动成为它的拖动把手（横向拖标签改值）
 public class FieldRow extends SwWidget {
     public enum Layout { AUTO, SIDE, STACKED }
 
@@ -72,7 +67,7 @@ public class FieldRow extends SwWidget {
         return this;
     }
 
-    /** 「↺ 恢复默认」：给了就表示当前值和默认不同，图标亮成铜色、点了调它；null 表示已是默认。 */
+    // 非 null 表示当前值和默认不同，点了调它；null 表示已是默认
     public FieldRow onReset(@Nullable Runnable reset) {
         this.onReset = reset;
         return this;
@@ -86,10 +81,6 @@ public class FieldRow extends SwWidget {
 
     private boolean pro;
 
-    /**
-     * 进度主题专业页的版式：标签列 76（行宽 ≥ 330 时 88）后隔 6 是控件，最右 18 宽一列放恢复默认，
-     * 只在改过时出 14 方钮。标签字离行顶 6（和 20 高控件的字同一行），后面隔 2 是灰问号。
-     */
     public FieldRow proColumns(boolean v) {
         this.pro = v;
         if (control instanceof SwNumberField nf) {
@@ -98,7 +89,6 @@ public class FieldRow extends SwWidget {
         return this;
     }
 
-    /** 紧凑密度（行高 22）。 */
     public FieldRow compact(boolean v) {
         this.compact = v;
         return this;
@@ -110,7 +100,7 @@ public class FieldRow extends SwWidget {
     private float afterH;
     private float afterDy;
 
-    /** 一行排法时跟在控件（和单位）后面隔 4 的小东西，如种子后面的骰子；别的排法不画。 */
+    // 跟在控件（和单位）后面的小东西，如种子后面的骰子；别的排法不画
     public FieldRow after(SwWidget w, float width, float height, float dy) {
         this.after = w;
         this.afterW = width;
@@ -133,7 +123,6 @@ public class FieldRow extends SwWidget {
         return after == null ? List.of(control) : List.of(control, after);
     }
 
-    /** 当前宽度下实际用的版式（AUTO 已解析成 SIDE 或 STACKED）。 */
     public Layout resolvedLayout(float width) {
         if (layout != Layout.AUTO) {
             return layout;
@@ -153,8 +142,6 @@ public class FieldRow extends SwWidget {
         }
     }
 
-    // ================================================================ 进度主题专业页
-
     private static final float PRO_GAP = 6f, PRO_TAIL = 18f, PRO_RESET = 14f, PRO_LINE = 10f, PRO_TEXT_DY = 6f;
 
     private static float proLabelW(float w) {
@@ -166,7 +153,6 @@ public class FieldRow extends SwWidget {
         return Math.max(0f, (float) Math.floor(w) - proLabelW(w) - PRO_GAP - PRO_TAIL);
     }
 
-    /** 控件实际占的宽：数字框按最大值的位数（字宽 + 14，44～80），下拉最宽 128，别的占满控件列。 */
     private float proBoxW(float w) {
         float cw = proControlW(w);
         if (control instanceof SwNumberField nf) {
@@ -286,12 +272,6 @@ public class FieldRow extends SwWidget {
         }
     }
 
-    // ================================================================ 排版
-
-    /**
-     * 一行排法（图册）：参数名列宽 paramLabelW，字顶下 3、右留 3、放不下折行（行距 10）；控件在中间，比 14 矮的上下居中；
-     * 尾列宽 paramTailW：左留 4 一个「?」，改过默认值时再隔 3 一个 7×7 的恢复默认箭头。错误和脚注写在下面，缩进到控件列。
-     */
     private static boolean inline() {
         return Ui.skin().inlineParamRows();
     }
@@ -314,7 +294,6 @@ public class FieldRow extends SwWidget {
         return Math.max(0f, w - inLabelW() - inTailW());
     }
 
-    /** 圈字一排在纸上是 14 高；别的控件按自己的高。 */
     private float inControlH(float cw) {
         return control instanceof SwSegmented<?> ? IN_ROW : control.preferredHeight(cw);
     }
@@ -349,7 +328,6 @@ public class FieldRow extends SwWidget {
         return UiText.lineHeight(TextRole.BODY) + (plainStacked(w) ? 1f : UiTheme.S1);
     }
 
-    /** 原版风上下叠：标签 10 高紧贴控件，控件下面不留空，行距交给外面的块距。 */
     private boolean plainStacked() {
         return plainStacked(fw());
     }
@@ -445,8 +423,6 @@ public class FieldRow extends SwWidget {
         return mainHeight(width) + extrasHeight(width);
     }
 
-    // ================================================================ 标签拖动区、「?」、「↺」的位置
-
     private float labelX() {
         return fx();
     }
@@ -458,7 +434,6 @@ public class FieldRow extends SwWidget {
         return fy();
     }
 
-    /** 「?」和恢复默认写在标签行右端：? 宽 6 贴右边，恢复默认 7×7 在它左边隔 3。 */
     private boolean plainTail(float w) {
         return stackWhenPlain && plainStacked(w);
     }
@@ -473,7 +448,6 @@ public class FieldRow extends SwWidget {
 
     private float[] helpRect() {
         if (pro) {
-            // 标签和问号整块都出说明
             return new float[] {(float) Math.floor(fx()), (float) Math.floor(fy()) + PRO_TEXT_DY - 1f,
                     proLabelTextW() + 8f, proLabelLines(fw()).size() * PRO_LINE};
         }
@@ -558,8 +532,6 @@ public class FieldRow extends SwWidget {
         }
         return super.hoverCursor(mx, my);
     }
-
-    // ================================================================ 绘制
 
     @Override
     protected void draw(GuiGraphics g, float mx, float my, float pt) {

@@ -15,11 +15,6 @@ import pers.roinflam.structworkshop.client.ui.kit.SwScreen;
 import pers.roinflam.structworkshop.client.ui.kit.SwTextField;
 import pers.roinflam.structworkshop.client.ui.kit.SwTooltip;
 
-/**
- * 只要一行字的小对话框（改 ID、新分类、自定义维度 ID）：一个输入框、可选的说明和候选标签，
- * validator 返回非空就把它当错误显示在框下面、确认键不可点（框还空着时只置灰确认键，不标红）。
- * 不允许留空的，validator 对空串也要返回错误。
- */
 final class TextPromptModal extends SwModal {
     private final Component label;
     private final String initial;
@@ -28,7 +23,6 @@ final class TextPromptModal extends SwModal {
     private final List<String> suggestions;
     private final Function<String, Component> validator;
     private final Consumer<String> onOk;
-    /** 框还空着时也把错误标出来（分类表满了这类和输入无关的错误）。 */
     private final boolean eager;
     private SwTextField field;
     private FieldRow row;
@@ -53,7 +47,6 @@ final class TextPromptModal extends SwModal {
         open(parent, title, label, initial, note, suggestions, validator, onOk, false);
     }
 
-    /** 同上；eager 为真时框还空着也显示 validator 给的错误（和输入无关的错误，如自建分类已达上限）。 */
     static void open(SwScreen parent, Component title, Component label, String initial, @Nullable Component note,
                      List<String> suggestions, Function<String, Component> validator, Consumer<String> onOk,
                      boolean eager) {
@@ -67,7 +60,6 @@ final class TextPromptModal extends SwModal {
         field.onSubmit(v -> onEnter());
         boolean adv = pers.roinflam.structworkshop.client.ui.theme.Ui.skin().sectionBars();
         if (adv) {
-            // 进度主题照原型：标签白字在输入框左边（宽按字宽 + 2，最宽 72），下面一行红字写错在哪
             float lw = Math.min(72f, AdvancementField.width(label) + 2f);
             body.add(new AdvancementField(label, field).label(lw, pers.roinflam.structworkshop.client.ui.theme.Tone.PRIMARY));
             errLine = body.add(new SwLabel(Component.empty()).color(pers.roinflam.structworkshop.client.ui.theme.Tone.DANGER)
@@ -106,7 +98,6 @@ final class TextPromptModal extends SwModal {
         }
         String v = field.value().trim();
         Component err = validator.apply(v);
-        // 还没输入时不急着标红，只把「确定」置灰、悬停说明原因
         if (row != null) {
             row.error(v.isEmpty() && !eager ? null : err);
         }

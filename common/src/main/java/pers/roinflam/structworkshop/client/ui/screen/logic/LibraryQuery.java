@@ -16,9 +16,6 @@ import pers.roinflam.structworkshop.data.CategoryKeys;
 import pers.roinflam.structworkshop.data.EntrySummary;
 import pers.roinflam.structworkshop.data.PlacementMode;
 
-/**
- * 结构库列表的搜索、筛选、排序和分组（设计 10.2 顶栏）。纯数据，不碰客户端类。
- */
 public final class LibraryQuery {
     public enum Status { ALL, ENABLED, DISABLED }
 
@@ -26,10 +23,8 @@ public final class LibraryQuery {
 
     public enum Sort { MODIFIED, CREATED, NAME, RARITY, SIZE, BLOCKS }
 
-    /** 徽标档位之外的两种：固定坐标、环形。 */
     public static final int TIER_FIXED = 6, TIER_RINGS = 7;
 
-    /** 有问题的状态位：列表上挂琥珀点、「只看有问题的」按它筛。 */
     public static final int PROBLEM_FLAGS = EntrySummary.TEMPLATE_MISSING | EntrySummary.TEMPLATE_BROKEN
             | EntrySummary.JSON_BROKEN | EntrySummary.NO_BIOME_MATCH | EntrySummary.NEWER_FORMAT
             | EntrySummary.HAS_WARNINGS | EntrySummary.MISSING_BLOCKS | EntrySummary.TOO_BIG_NATURAL
@@ -39,7 +34,6 @@ public final class LibraryQuery {
                          Set<SizeClass> sizes, boolean problemsOnly) {
         public static final Filter NONE = new Filter(Set.of(), Status.ALL, Set.of(), Set.of(), Set.of(), false);
 
-        /** 生效的条件组数（筛选按钮上的角标）。 */
         public int activeCount() {
             int n = 0;
             n += categories.isEmpty() ? 0 : 1;
@@ -91,7 +85,6 @@ public final class LibraryQuery {
         return longest <= 16 ? SizeClass.SMALL : longest <= 64 ? SizeClass.MEDIUM : SizeClass.LARGE;
     }
 
-    /** 筛选用的档位：网格按徽标档 0..5，固定坐标 6，环形 7。 */
     public static int tierOf(EntrySummary s) {
         if (s.mode() == PlacementMode.FIXED) {
             return TIER_FIXED;
@@ -102,7 +95,6 @@ public final class LibraryQuery {
         return RarityBadge.tier(s.spacing(), s.chance());
     }
 
-    /** 把搜索框文字切成小写关键词，空白分隔。 */
     public static List<String> tokens(String query) {
         List<String> out = new ArrayList<>();
         for (String t : query.trim().toLowerCase(Locale.ROOT).split("\\s+")) {
@@ -113,14 +105,10 @@ public final class LibraryQuery {
         return out;
     }
 
-    /** 每个关键词都要在名称 / 分类 / ID / 标签 / 作者里出现。 */
     public static boolean matchesSearch(EntrySummary s, List<String> tokens) {
         return matchesSearch(s, tokens, k -> k);
     }
 
-    /**
-     * 同上，分类同时按键和显示名匹配（catName 按当前语言给出分类键的显示名，自带分类搜「民居」也能搜到）。
-     */
     public static boolean matchesSearch(EntrySummary s, List<String> tokens, Function<String, String> catName) {
         if (tokens.isEmpty()) {
             return true;
@@ -205,21 +193,14 @@ public final class LibraryQuery {
         return out;
     }
 
-    /** 按名称排序时按分类分组。 */
     public static boolean grouped(Sort sort) {
         return sort == Sort.NAME;
     }
 
-    /** 不知道分类表时的分组：有名字的分类按名称排，未分类放最后；组内保持传进来的顺序。 */
     public static List<Group> group(List<EntrySummary> sorted) {
         return group(sorted, null);
     }
 
-    /**
-     * 按分类分组（键先过 {@link CategoryKeys#shown}）。order 是分类的显示顺序（{@code CategoryModel.order}）：
-     * 组按它排，不在里面的键按名称排在它们后面；为 null 时有名字的按名称排。未分类一律放最后；空组不出现；
-     * 组内保持传进来的顺序。
-     */
     public static List<Group> group(List<EntrySummary> sorted, List<String> order) {
         Collator collator = Collator.getInstance(Locale.CHINA);
         Map<String, List<EntrySummary>> byKey = new LinkedHashMap<>();

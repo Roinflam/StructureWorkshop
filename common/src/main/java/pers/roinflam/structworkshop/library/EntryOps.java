@@ -18,14 +18,11 @@ import pers.roinflam.structworkshop.data.StructureEntry;
 import pers.roinflam.structworkshop.template.SwTemplate;
 import pers.roinflam.structworkshop.template.SwTemplateIO;
 
-/**
- * 涉及挪文件的条目操作：写一对新文件（保存、导入）、换模板（旧的进 history）、复制、改 ID，
- * 以及只改参数的几种快捷操作（启停、换一批位置、改分类）。参数部分一律经 {@link EditService} 记录。
- */
+// 参数部分一律经 EditService 记录
 public final class EntryOps {
     private static final Logger LOGGER = LogUtils.getLogger();
 
-    /** 操作结果：ok 时 id 是落地后的 ID；失败时 error 是不带前缀的语言键。 */
+    // 失败时 error 是不带前缀的语言键
     public record Result(boolean ok, String id, @Nullable String error, List<String> args,
                          @Nullable StructureEntry entry) {
         public static Result ok(String id, @Nullable StructureEntry e) {
@@ -37,11 +34,10 @@ public final class EntryOps {
         }
     }
 
-    /** 写出的模板：新文件的概况和哈希。 */
     public record Written(LibraryStore.SwtProbe probe, String hash) {
     }
 
-    /** 模板文件写完读不回来（消息是读的时候报的错，已去掉包名）。 */
+    // 消息是读的时候报的错，已去掉包名
     public static final class ReadbackException extends IOException {
         public ReadbackException(String message) {
             super(message);
@@ -62,12 +58,8 @@ public final class EntryOps {
         return store.layout();
     }
 
-    // ---- 写文件（IO 线程上调） ----
-
-    /**
-     * 写一对文件：先 .swt 再 .json（设计 4.1）。overwrite 时原来的 .swt 移进 history/&lt;id&gt;/&lt;旧哈希&gt;.swt，
-     * 再按 historyKeep 清多余的。entryFor 拿到新模板的哈希和概况后给出要写的参数（null = 不写 .json）。
-     */
+    // 先写 .swt 再写 .json。overwrite 时原来的 .swt 移进 history/<id>/<旧哈希>.swt，再按 historyKeep 清多余的。
+    // entryFor 拿到新模板的哈希和概况后给出要写的参数，null 表示不写 .json。
     public Written writePair(String id, SwTemplate template, boolean overwrite,
                       java.util.function.Function<Written, StructureEntry> entryFor) throws IOException {
         SwTemplateIO.Written w = SwTemplateIO.write(template);
@@ -147,9 +139,7 @@ public final class EntryOps {
         return written;
     }
 
-    // ---- 复制 ----
-
-    /** 复制一份：默认停用、按新 ID 重算位置种子，名称后面加「 (2)」这类序号避开重名。 */
+    // 默认停用、按新 ID 重算位置种子
     public CompletableFuture<Result> duplicate(String id, @Nullable String wanted, String by) {
         LibraryStore.StoredItem it = store.get(id);
         if (it == null || it.entry() == null) {
@@ -204,7 +194,6 @@ public final class EntryOps {
         return out;
     }
 
-    /** 名称和库里已有的重了就加「 (2)」「 (3)」……。 */
     String freeName(String name) {
         if (store.findByName(name, null) == null) {
             return name;
@@ -220,9 +209,7 @@ public final class EntryOps {
         }
     }
 
-    // ---- 改 ID ----
-
-    /** 改 ID：两个文件和 history 目录跟着改名，位置种子不变；路径记录搬到新 ID 下，订阅者收到改名映射。 */
+    // 位置种子不变；路径记录搬到新 ID 下，订阅者收到改名映射
     public CompletableFuture<Result> renameId(String from, String to, String by) {
         LibraryStore.StoredItem it = store.get(from);
         if (it == null || it.entry() == null) {
@@ -288,13 +275,11 @@ public final class EntryOps {
         return out;
     }
 
-    // ---- 只改参数的快捷操作（主线程，同步） ----
-
     public Result setEnabled(String id, boolean on, String by) {
         return simple(id, e -> e.withEnabled(on), by);
     }
 
-    /** 换一批位置：新的随机正数位置种子（只影响新区块）。 */
+    // 新的随机正数位置种子，只影响新区块
     public Result reseed(String id, String by) {
         int salt = ThreadLocalRandom.current().nextInt(1, Integer.MAX_VALUE);
         return simple(id, e -> {

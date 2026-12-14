@@ -15,11 +15,6 @@ import pers.roinflam.structworkshop.core.SwClientServices;
 import pers.roinflam.structworkshop.core.SwIds;
 import pers.roinflam.structworkshop.platform.ClientPlatform;
 
-/**
- * 3D 预览模块入口：登记模板接收服务（{@link ClientTemplateCache}）、预览着色器和资源重载监听；
- * 登出清理、缩略图生成（界面渲染之前）和开发用的客户端命令 /swclient preview &lt;文件&gt; 由 SwClientEntry 调。
- * 只做登记，不调用别的模块的服务。
- */
 public final class PreviewModule {
     private PreviewModule() {
     }
@@ -39,7 +34,7 @@ public final class PreviewModule {
         });
     }
 
-    /** 界面渲染之前（还没开任何裁剪）：每帧最多生成一张缩略图，顺手推一下烘焙队列。 */
+    // 这时还没开任何裁剪
     public static void onScreenRenderPre() {
         PreviewMeshBuilder.pump();
         ThumbnailAtlas.get().generateOne();
@@ -69,18 +64,16 @@ public final class PreviewModule {
 
     // 命令树各平台自己搭（命令源类型不同），执行体和补全候选在下面
 
-    /** /swclient preview 的补全。 */
     public static List<String> previewFiles() {
         return PreviewDevScreen.listFiles();
     }
 
-    /** /swclient preview <file> */
     public static int runPreview(String file) {
         PreviewDevScreen.open(file);
         return 1;
     }
 
-    /** 联机导出存到本机后，在聊天栏放一条能点开文件夹的消息（提示框不能点）。 */
+    // 提示框不能点，所以放聊天栏
     private static void announceExport(java.nio.file.Path file) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) {

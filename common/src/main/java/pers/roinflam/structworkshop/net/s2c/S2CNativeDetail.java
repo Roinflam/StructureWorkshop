@@ -7,7 +7,7 @@ import pers.roinflam.structworkshop.core.SwClientServices;
 import pers.roinflam.structworkshop.data.NativeKind;
 import pers.roinflam.structworkshop.net.NetIo;
 
-/** 回 C2SNativeDetail：rev 是改动表的修订号，编辑时原样带回去做冲突检查。 */
+// rev 是改动表的修订号，编辑时原样带回去做冲突检查。
 public record S2CNativeDetail(int reqId, NativeKind kind, ResourceLocation id, long rev, String json) {
     public static final int MAX_JSON_CHARS = 262144;
 

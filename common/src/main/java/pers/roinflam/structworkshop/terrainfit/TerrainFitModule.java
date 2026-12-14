@@ -6,7 +6,7 @@ import net.minecraft.server.level.ServerLevel;
 import pers.roinflam.structworkshop.core.SwServer;
 import pers.roinflam.structworkshop.core.SwServices;
 
-/** 地形贴合的各个时机，由 SwEntry 调；地物和群系修改器的注册在各平台入口里。 */
+// 地物和群系修改器的注册在各平台入口里，不在这里
 public final class TerrainFitModule {
     private TerrainFitModule() {
     }

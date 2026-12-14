@@ -199,26 +199,13 @@ import pers.roinflam.structworkshop.template.SwTemplateIO;
 import pers.roinflam.structworkshop.template.TemplateMeta;
 import pers.roinflam.structworkshop.worldgen.WorkshopPiece;
 
-/**
- * 阶段 0 的编解码往返测试：36 个网络包、各复合字段、参数文件 JSON（排版规则见设计 4.2）。
- *
- * <p>字符串样本用 3 字节的中文填到上限：原版 writeUtf(s, n) 的 n 是字符数，只用英文数字填会测不出
- * 「字符数没超、字节数超了」的情况；单人游戏走内存通道不重新解码，这类问题也只有专用服才暴露，所以这里要在编码层把关。
- * 客户端发服务端的包都断言编码后小于 32767 字节；服务端发客户端的包断言小于 1048576 字节。
- *
- * <p>C2SEntryAction / C2SBatchEdit 的 ID 列表每项按字节限长，中文、英文填到同样的字节数都要小于上限。
- *
- * <p>后半部分是数据层的单测：EntryPaths 的取值写值与补丁、EntryValidator 每条规则的正反例、
- * SimpleMappings 的简易控件往返、SwTemplateIO 的模板读写与升级、PieceData 的存读。
- */
+// 字符串样本用 3 字节的中文填到上限：writeUtf(s, n) 的 n 是字符数，只用英文数字测不出「字符数没超、字节数超了」。
+// 单人游戏走内存通道不重新解码，这类问题只有专用服才暴露，所以在编码层把关。
 public final class CoreCodecTests {
     private static final String EMPTY = "empty";
-    /** 客户端发服务端的自定义包上限。 */
     private static final int C2S_MAX = 32767;
-    /** 服务端发客户端的自定义包上限。 */
     private static final int S2C_MAX = 1048576;
 
-    /** 设计 4.2 的参数文件例子，读入再写出必须逐字相同。 */
     private static final String EXAMPLE = """
         {
           "format": 1,
@@ -317,7 +304,6 @@ public final class CoreCodecTests {
           }
         }
         """;
-    /** 例子里的单设一行，和旧写法（没有 mode）。 */
     private static final String OVERRIDES_LINE =
             "\"overrides\": [{ \"pos\": [3, 1, 5], \"mode\": \"table\", \"table\": \"minecraft:chests/shipwreck_treasure\" }]";
     private static final String OVERRIDES_LINE_OLD =
@@ -326,15 +312,10 @@ public final class CoreCodecTests {
     private CoreCodecTests() {
     }
 
-    // ------------------------------------------------------------------
-    // 小工具
-    // ------------------------------------------------------------------
-
     private interface Body {
         void run() throws Exception;
     }
 
-    /** 跑一个测试体：抛什么都算失败，把原因带进失败信息。 */
     private static void run(GameTestHelper helper, Body body) {
         try {
             body.run();
@@ -366,7 +347,6 @@ public final class CoreCodecTests {
         throw new GameTestAssertException(what + "：应抛 " + type.getSimpleName() + "，实际没抛");
     }
 
-    /** n 个中文字符，UTF-8 下 3n 字节。 */
     private static String cjk(int n) {
         return "测".repeat(n);
     }
@@ -379,7 +359,6 @@ public final class CoreCodecTests {
         return new ArrayList<>(Collections.nCopies(n, s));
     }
 
-    /** 一个四字节字符（UTF-16 里占两个 char，UTF-8 是 4 字节）。 */
     private static String emoji() {
         return new String(Character.toChars(0x1F600));
     }
@@ -417,7 +396,6 @@ public final class CoreCodecTests {
         return s.length() <= 300 ? s : s.substring(0, 300) + "…(共 " + s.length() + " 字符)";
     }
 
-    /** 逐字段比较：记录按分量递归，数组按内容，聊天组件按 JSON，列表、映射逐项。 */
     private static boolean deepEq(Object a, Object b) {
         if (a == b) {
             return true;
@@ -473,12 +451,10 @@ public final class CoreCodecTests {
         return a.equals(b);
     }
 
-    /** 往返测试器：写 → 读 → 逐字段比较 → 再写一遍比字节，同时记下覆盖了哪些类。 */
     private static final class Rt {
         final Set<Class<?>> covered = new LinkedHashSet<>();
         List<String> dump;
 
-        /** limit 大于 0 时断言编码后的字节数小于它。 */
         <T> void rt(T sample, BiConsumer<T, FriendlyByteBuf> writer, Function<FriendlyByteBuf, T> reader, int limit) {
             String name = sample.getClass().getSimpleName();
             covered.add(sample.getClass());
@@ -511,16 +487,11 @@ public final class CoreCodecTests {
         }
     }
 
-    // ------------------------------------------------------------------
-    // 复合字段的样本
-    // ------------------------------------------------------------------
-
     private static EntrySummary summaryMin() {
         return new EntrySummary("", "", "", List.of(), "", false, Vec3i.ZERO, 0, 0, 0, "", PlacementMode.GRID, 0, 0,
                 0.0f, List.of(), 0, 0L, 0, 0L, 0, -1f, "");
     }
 
-    /** 每个文本字段都填满，列表填到条数上限。 */
     private static EntrySummary summaryMax() {
         return new EntrySummary(cjk(64), cjk(64), cjk(32), many(EntrySummary.MAX_TAGS, cjk(16)), cjk(32), true,
                 new Vec3i(Integer.MAX_VALUE, 384, Integer.MAX_VALUE), Integer.MAX_VALUE, Integer.MAX_VALUE,
@@ -586,10 +557,6 @@ public final class CoreCodecTests {
         return new EstimateResult(0.0f, false, false, 0, 0, new EnumMap<>(RejectReason.class), 0.0f, -1, List.of());
     }
 
-    // ------------------------------------------------------------------
-    // 60 个包的样本
-    // ------------------------------------------------------------------
-
     private static void c2sSamples(Rt rt) {
         for (PickMode m : PickMode.values()) {
             rt.rt(new C2SSetPoint(m.ordinal() % 2, new BlockPos(-30000000, -64, 29999999), m), C2SSetPoint::write,
@@ -613,7 +580,6 @@ public final class CoreCodecTests {
         rt.rt(new C2SEntryEdit(Integer.MAX_VALUE, cjk(64), Integer.MAX_VALUE, true,
                 cjk(C2SEntryEdit.MAX_JSON_BYTES / 3), Integer.MAX_VALUE), C2SEntryEdit::write, C2SEntryEdit::read,
                 C2S_MAX);
-        // 四字节字符和中英混排，补丁里常见的引号、反斜杠、换行
         rt.rt(new C2SEntryEdit(5, "a", 2, false, "{\"meta.name\":\"" + emoji() + "引号\\\"\\n\"}", 0),
                 C2SEntryEdit::write, C2SEntryEdit::read, C2S_MAX);
 
@@ -623,10 +589,9 @@ public final class CoreCodecTests {
         }
         rt.rt(new C2SEntryAction(0, EntryAction.ENABLE, List.of(), ""), C2SEntryAction::write, C2SEntryAction::read,
                 C2S_MAX);
-        // ids 每项按字节限长：英文填满 256 条 × 96 字节，arg 用中文填到 1024 字节
+        // ids 每项按字节限长，英文、中文都要填到同样的 96 字节。
         rt.rt(new C2SEntryAction(Integer.MAX_VALUE, EntryAction.PURGE, many(C2SEntryAction.MAX_IDS, ascii(96)),
                 cjk(341) + "a"), C2SEntryAction::write, C2SEntryAction::read, C2S_MAX);
-        // 中文填到同样的 96 字节（32 个字），体积照样要小于上限
         rt.rt(new C2SEntryAction(1, EntryAction.DELETE, many(C2SEntryAction.MAX_IDS, cjk(32)), cjk(341) + "a"),
                 C2SEntryAction::write, C2SEntryAction::read, C2S_MAX);
 
@@ -701,7 +666,7 @@ public final class CoreCodecTests {
         List<String> longNames = many(C2SRemapProbe.MAX_NAMES, cjk(C2SRemapProbe.MAX_NAME_BYTES / 3));
         rt.rt(new C2SRemapProbe(Integer.MAX_VALUE, RemapSource.IMPORT_FILES, longNames), C2SRemapProbe::write,
                 C2SRemapProbe::read, C2S_MAX);
-        // 名字占满后规则表只剩 30000 - 24576 字节；合计正好到上限能发
+        // 名字占满后规则表只剩 30000 - 24576 字节，合计正好到上限。
         String rest = ascii(C2SRemapApply.MAX_INLINE_BYTES - C2SRemapApply.inlineBytes(longNames, ""));
         rt.rt(new C2SRemapApply(Integer.MAX_VALUE, RemapSource.ENTRIES, longNames, rest, Integer.MAX_VALUE),
                 C2SRemapApply::write, C2SRemapApply::read, C2S_MAX);
@@ -742,7 +707,6 @@ public final class CoreCodecTests {
         for (int i = 0; i < C2SNativeAction.MAX_IDS; i++) {
             nativeIds.add(new ResourceLocation("minecraft", ascii(50)));
         }
-        // 341 个中文加一个字母正好 1024 字节
         rt.rt(new C2SNativeAction(Integer.MAX_VALUE, NativeAction.APPLY_TEMPLATE, NativeKind.POOL, nativeIds,
                 cjk(341) + "a", true), C2SNativeAction::write, C2SNativeAction::read, C2S_MAX);
         rt.rt(new C2SNativeTemplates(1, null, "", 0), C2SNativeTemplates::write, C2SNativeTemplates::read, C2S_MAX);
@@ -768,7 +732,6 @@ public final class CoreCodecTests {
                         .write(buf()));
     }
 
-    /** 容器清单里最长的一项：方块 ID 和自带表都是 256 个字符的合法 ResourceLocation。 */
     static pers.roinflam.structworkshop.data.ContainerInfo containerMax(int i) {
         ResourceLocation block = new ResourceLocation("m", "b".repeat(ContainerInfo_MAX - 2));
         String table = "t:" + "c".repeat(ContainerInfo_MAX - 2);
@@ -948,12 +911,10 @@ public final class CoreCodecTests {
             new S2CContainers(1, "a", "0123456789abcdef", over.size(), over).write(buf());
             throw new GameTestAssertException("超过 1024 项的容器清单写端应抛异常");
         } catch (EncoderException expected) {
-            // 写端拦住
         }
         remapS2cSamples(rt);
     }
 
-    /** 缺失方块的两个回包（设计 15.5 第 42、44 号）：空的、填满的、各种状态，填满的也在 1 MB 以内。 */
     private static void remapS2cSamples(Rt rt) {
         rt.rt(new S2CRemapProbe(0, RemapSource.IMPORT_FILES, List.of(), List.of(), 0), S2CRemapProbe::write,
                 S2CRemapProbe::read, S2C_MAX);
@@ -982,7 +943,6 @@ public final class CoreCodecTests {
                 () -> new S2CRemapProbe(1, RemapSource.ENTRIES, List.of(), overKinds, 0).write(buf()));
         expectThrows(IllegalArgumentException.class, "换成不带目标",
                 () -> new MissingKind("a", 1, 1, RemapAction.REPLACE, null));
-        // 格数相加超过 int 时夹到上限（15.9 的 3-9）
         check(MissingKind.of("a", 5L * Integer.MAX_VALUE, 3, null).blocks() == Integer.MAX_VALUE
                 && ProbeItem.of("a", 1, 1, 1, 1L << 40, 1, 1L << 40).missingBlocks() == Integer.MAX_VALUE,
                 "格数应夹到 int 上限");
@@ -1039,7 +999,7 @@ public final class CoreCodecTests {
                     cjk(S2CNativeEditResult.MAX_BY), Long.MAX_VALUE), S2CNativeEditResult::write,
                     S2CNativeEditResult::read, S2C_MAX);
         }
-        // 原版最长的模板路径（77 字符）和客户端造的超长键，经服务端组包后要编得出去
+        // 原版最长的模板路径（77 字符）和超长的键，经服务端组包后也要编得出去。
         String longWeight = "weights.minecraft:village/savanna/zombie/town_centers/savanna_meeting_point_1";
         S2CNativeEditResult folded = NativeNet.editResult(new C2SNativeEdit(3, NativeKind.POOL,
                         rl("village/savanna/zombie/town_centers"), 0L, false, "{}"),
@@ -1110,7 +1070,7 @@ public final class CoreCodecTests {
                 fits[i % fits.length], i % 2 == 1, 15);
     }
 
-    /** 双数带池、权重 -1（varint 写负数 5 字节），单数不带池、权重 150。 */
+    // 权重 -1：varint 写负数占 5 字节，取最长的情况。
     private static NativeTemplateInfo templateInfoMax(int i) {
         TemplateState[] states = TemplateState.values();
         boolean pooled = i % 2 == 0;
@@ -1133,7 +1093,6 @@ public final class CoreCodecTests {
         return out;
     }
 
-    /** 摘要交替取最大和最小，条数由调用方定。 */
     private static List<EntrySummary> summaries(int n) {
         List<EntrySummary> out = new ArrayList<>();
         for (int i = 0; i < n; i++) {
@@ -1142,18 +1101,11 @@ public final class CoreCodecTests {
         return out;
     }
 
-    // ------------------------------------------------------------------
-    // 测试：包
-    // ------------------------------------------------------------------
-
-    /** 客户端 → 服务端 29 个包：往返相等、再写字节相同、最大样本小于 32767 字节。 */
     @GameTest(template = EMPTY)
     public static void c2sPacketsRoundTrip(GameTestHelper helper) {
         run(helper, () -> c2sSamples(new Rt()));
     }
 
-    /** 服务端 → 客户端 31 个包：往返相等、再写字节相同、最大样本小于 1048576 字节。 */
-    /** 每个包样本编码后的字节（十六进制，按样本顺序），导出线格式基准用。 */
     public static List<String> packetSampleBytes() {
         Rt rt = new Rt();
         rt.dump = new ArrayList<>();
@@ -1167,7 +1119,6 @@ public final class CoreCodecTests {
         run(helper, () -> s2cSamples(new Rt()));
     }
 
-    /** 样本覆盖了全部 60 个包，注册顺序和设计 7.1 / 7.2、15.5、17.7 的编号一致。 */
     @GameTest(template = EMPTY)
     public static void everyPacketIsCoveredAndOrdered(GameTestHelper helper) {
         run(helper, () -> {
@@ -1201,7 +1152,6 @@ public final class CoreCodecTests {
         });
     }
 
-    /** 列表填满时的体积：全部填满的 400 条摘要、256 条摘要的变更包也要在 1 MB 以内。 */
     @GameTest(template = EMPTY)
     public static void fullListsStayUnderS2cLimit(GameTestHelper helper) {
         run(helper, () -> {
@@ -1213,10 +1163,6 @@ public final class CoreCodecTests {
             rt.rt(new S2CLibraryList(1, 1L, 0, 1, full), S2CLibraryList::write, S2CLibraryList::read, S2C_MAX);
         });
     }
-
-    // ------------------------------------------------------------------
-    // 测试：复合字段
-    // ------------------------------------------------------------------
 
     @GameTest(template = EMPTY)
     public static void compositeFieldsRoundTrip(GameTestHelper helper) {
@@ -1316,25 +1262,18 @@ public final class CoreCodecTests {
         });
     }
 
-    // ------------------------------------------------------------------
-    // 测试：字节数限长、列表上限、越界枚举
-    // ------------------------------------------------------------------
-
     @GameTest(template = EMPTY)
     public static void utfByteLimits(GameTestHelper helper) {
         run(helper, () -> {
-            // 刚好 30000 字节的中文（10000 字符）可以过
             FriendlyByteBuf ok = buf();
             NetIo.writeUtfBytes(ok, cjk(10000), 30000);
             check(ok.readableBytes() == 30000 + 3, "字节数前缀应占 3 字节，实际总长 " + ok.readableBytes());
             check(NetIo.readUtfBytes(ok, 30000).equals(cjk(10000)), "30000 字节读回来不一样");
             check(ok.readableBytes() == 0, "读完还有剩余");
 
-            // 多一个字符就写不出去：写端按字节数查，不是按字符数
             expectThrows(EncoderException.class, "30001 字节写出", () -> NetIo.writeUtfBytes(buf(),
                     cjk(10000) + "a", 30000));
-            // 原版按字符数限：30000 个中文字符写得出去，却有 9 万字节，专用服解码时会被踢；这里留一条证据，
-            // 说明为什么 C2S 的长文本不用 writeUtf
+            // 原版 writeUtf 按字符数限长：30000 个中文字符写得出去，却有 9 万字节，专用服解码时会被踢，所以 C2S 的长文本不用它。
             FriendlyByteBuf vanilla = buf();
             vanilla.writeUtf(cjk(30000), 30000);
             check(vanilla.readableBytes() > C2S_MAX, "原版 writeUtf 应该能写出超过 32767 字节的内容");
@@ -1345,7 +1284,6 @@ public final class CoreCodecTests {
                             .write(buf()));
             expectThrows(EncoderException.class, "C2SEntryAction.arg 1025 字节",
                     () -> new C2SEntryAction(1, EntryAction.ENABLE, List.of(), cjk(341) + "ab").write(buf()));
-            // 分类表：custom 超 512 条、名字超 32 字符、改名超 16 条，写端都抛异常
             List<String> tooMany = new ArrayList<>();
             for (int i = 0; i <= S2CCategories.MAX_CUSTOM; i++) {
                 tooMany.add("c" + i);
@@ -1363,7 +1301,6 @@ public final class CoreCodecTests {
             expectThrows(EncoderException.class, "C2SCategoryOp.arg 97 字节",
                     () -> new C2SCategoryOp(1, CategoryOp.CREATE, "", cjk(32) + "a").write(buf()));
 
-            // 空串、四字节字符
             FriendlyByteBuf empty = buf();
             NetIo.writeUtfBytes(empty, "", 10);
             check(NetIo.readUtfBytes(empty, 10).isEmpty(), "空串读回来不是空串");
@@ -1372,7 +1309,6 @@ public final class CoreCodecTests {
             check(NetIo.readUtfBytes(emo, 4).equals(emoji()), "四字节字符读回来不一样");
             expectThrows(EncoderException.class, "四字节字符超过 3 字节上限", () -> NetIo.writeUtfBytes(buf(), emoji(), 3));
 
-            // 读端：声明的长度超限、为负、比剩下的数据多
             FriendlyByteBuf tooLong = buf();
             tooLong.writeVarInt(30001);
             expectThrows(DecoderException.class, "声明 30001 字节", () -> NetIo.readUtfBytes(tooLong, 30000));
@@ -1384,7 +1320,6 @@ public final class CoreCodecTests {
             truncated.writeBytes(new byte[10]);
             expectThrows(DecoderException.class, "数据不够", () -> NetIo.readUtfBytes(truncated, 30000));
 
-            // 字节数组
             expectThrows(EncoderException.class, "C2SUploadPart 30001 字节",
                     () -> new C2SUploadPart(1, 0, data(30001)).write(buf()));
             FriendlyByteBuf bigPart = buf();
@@ -1397,7 +1332,6 @@ public final class CoreCodecTests {
         });
     }
 
-    /** SwNetwork 对外的两个字符串方法和 NetIo 一致（设计 12.2 规定的入口）。 */
     @GameTest(template = EMPTY)
     public static void swNetworkUtfBytesEntryPoints(GameTestHelper helper) {
         run(helper, () -> {
@@ -1416,12 +1350,10 @@ public final class CoreCodecTests {
     @GameTest(template = EMPTY)
     public static void listCapsAndBadEnums(GameTestHelper helper) {
         run(helper, () -> {
-            // 写端超上限抛 EncoderException
             expectThrows(EncoderException.class, "ids 257 条",
                     () -> new C2SEntryAction(1, EntryAction.DELETE, many(257, "a"), "").write(buf()));
             expectThrows(EncoderException.class, "批量 ids 257 条",
                     () -> new C2SBatchEdit(1, many(257, "a"), "{}").write(buf()));
-            // ID 列表按字节限长：33 个中文是 99 字节，超过 96
             expectThrows(EncoderException.class, "ids 单项 99 字节",
                     () -> new C2SEntryAction(1, EntryAction.DELETE, List.of(cjk(33)), "").write(buf()));
             expectThrows(EncoderException.class, "批量 ids 单项 66 字节",
@@ -1430,14 +1362,12 @@ public final class CoreCodecTests {
                     summaries(S2CLibraryList.MAX_ENTRIES + 1)).write(buf()));
             expectThrows(EncoderException.class, "id 超过 64 字符", () -> new C2SEntryRequest(1, ascii(65)).write(buf()));
 
-            // 读端声明的条数超上限抛 DecoderException（不会先分配再检查）
             FriendlyByteBuf many = buf();
             many.writeVarInt(1);
             many.writeVarInt(EntryAction.DELETE.ordinal());
             many.writeVarInt(257);
             expectThrows(DecoderException.class, "读到 257 条 ids", () -> C2SEntryAction.read(many));
 
-            // 越界的枚举序号抛 DecoderException，不是数组越界
             FriendlyByteBuf badEnum = buf();
             badEnum.writeVarInt(1);
             badEnum.writeVarInt(99);
@@ -1447,7 +1377,6 @@ public final class CoreCodecTests {
             negEnum.writeVarInt(-1);
             expectThrows(DecoderException.class, "LookupKind 序号 -1", () -> C2SLookup.read(negEnum));
 
-            // 校验问题太多：写端只留前 MAX_ERRORS 条，不报错
             FriendlyByteBuf cut = buf();
             new S2CEntryDetail(1, "a", 1, "{}", 0, errors(40)).write(cut);
             S2CEntryDetail back = S2CEntryDetail.read(cut);
@@ -1463,10 +1392,6 @@ public final class CoreCodecTests {
             check(S2CSaveResult.read(cut3).errors().size() == S2CSaveResult.MAX_ERRORS, "S2CSaveResult 应截到上限");
         });
     }
-
-    // ------------------------------------------------------------------
-    // 测试：客户端连接状态与请求登记
-    // ------------------------------------------------------------------
 
     @GameTest(template = EMPTY)
     public static void clientSessionBasics(GameTestHelper helper) {
@@ -1516,7 +1441,6 @@ public final class CoreCodecTests {
             try {
                 List<Object> got = new ArrayList<>();
 
-                // 进度和未完成的估算：回调保留；完成的估算：交完移除
                 int r1 = 9001;
                 ClientRequests.listen(r1, got::add);
                 check(ClientRequests.dispatch(r1, new S2CProgress(r1, Phase.ESTIMATE, 0.3f, text("a"))),
@@ -1530,21 +1454,18 @@ public final class CoreCodecTests {
                 check(got.size() == 3, "回调应收到 3 次，实际 " + got.size());
                 check(!ClientRequests.dispatch(r1, new S2CEstimateResult(r1, done)), "移除后不应再有人认领");
 
-                // 失败回包：交完移除
                 int r2 = 9002;
                 ClientRequests.listen(r2, got::add);
                 check(ClientRequests.dispatch(r2, new S2CRequestFailed(r2, ReqError.BUSY, text("忙"))),
                         "失败回包应有人认领");
                 check(ClientRequests.pendingCount() == 0, "失败回包交完应移除");
 
-                // 普通回包：交完移除
                 int r3 = 9003;
                 ClientRequests.listen(r3, got::add);
                 check(ClientRequests.dispatch(r3, new S2CPlaceResult(r3, new PlaceOutcome(PlaceStatus.PLACED,
                         List.of(), null, true))), "试放回包应有人认领");
                 check(ClientRequests.pendingCount() == 0, "试放回包交完应移除");
 
-                // 取消之后迟到的回包直接丢掉（算已处理，不转交接收接口）；进度不清记号，最终回包清掉记号
                 int r4 = 9004;
                 int before = got.size();
                 ClientRequests.listen(r4, got::add);
@@ -1557,11 +1478,9 @@ public final class CoreCodecTests {
                 check(got.size() == before, "取消后回调不该再被调用");
                 check(!ClientRequests.dispatch(r4, new S2CRequestFailed(r4, ReqError.ERROR, text("x"))),
                         "最终回包之后记号应清掉");
-                // 没登记过的 reqId 取消了也不留记号
                 ClientRequests.cancel(9100);
                 check(!ClientRequests.dispatch(9100, new S2CRequestFailed(9100, ReqError.ERROR, text("x"))),
                         "没登记过的请求取消后不该吞掉别人的回包");
-                // 取消记号有上限：超出后最早的那个被挤掉
                 for (int i = 0; i < 300; i++) {
                     ClientRequests.listen(20000 + i, got::add);
                     ClientRequests.cancel(20000 + i);
@@ -1571,7 +1490,6 @@ public final class CoreCodecTests {
                 check(ClientRequests.dispatch(20299, new S2CRequestFailed(20299, ReqError.ERROR, text("x"))),
                         "最近的取消记号应还在");
 
-                // 回调里抛异常：吞掉，照样算有人认领并移除
                 int r5 = 9005;
                 ClientRequests.listen(r5, o -> {
                     throw new IllegalStateException("回调故意抛异常");
@@ -1580,11 +1498,9 @@ public final class CoreCodecTests {
                         "回调抛异常也应算认领");
                 check(ClientRequests.pendingCount() == 0, "回调抛异常后也应移除");
 
-                // 没登记过的 reqId
                 check(!ClientRequests.dispatch(123456, new S2CRequestFailed(123456, ReqError.ERROR, text("x"))),
                         "没登记的 reqId 不该有人认领");
 
-                // 登出清空
                 ClientRequests.listen(9006, got::add);
                 ClientRequests.listen(9007, got::add);
                 ClientRequests.listen(9008, got::add);
@@ -1599,10 +1515,6 @@ public final class CoreCodecTests {
         });
     }
 
-    // ------------------------------------------------------------------
-    // 测试：参数文件 JSON（EntryCodecs）
-    // ------------------------------------------------------------------
-
     private static String firstDiff(String a, String b) {
         String[] x = a.split("\n", -1);
         String[] y = b.split("\n", -1);
@@ -1615,7 +1527,6 @@ public final class CoreCodecTests {
         return "行数不同：" + x.length + " vs " + y.length;
     }
 
-    /** 设计 4.2 的例子读入再写出逐字相同，读入没有任何警告，没有未知键。 */
     @GameTest(template = EMPTY)
     public static void entryExampleIsStable(GameTestHelper helper) {
         run(helper, () -> {
@@ -1623,19 +1534,16 @@ public final class CoreCodecTests {
             check(r.warnings().isEmpty(), "例子读入不该有警告：" + r.warnings());
             check(r.unknownTopLevel().size() == 0, "例子里没有未知的顶层键");
             String out = EntryCodecs.writeJson(r.entry(), r.unknownTopLevel());
-            check(out.equals(EXAMPLE), "写出来和设计 4.2 的例子不同：" + firstDiff(EXAMPLE, out));
-            // 再来一轮
+            check(out.equals(EXAMPLE), "写出来和示例不同：" + firstDiff(EXAMPLE, out));
             EntryCodecs.ReadResult r2 = EntryCodecs.readJson(out);
             check(r2.entry().equals(r.entry()), "第二次读入和第一次不同");
             check(EntryCodecs.writeJson(r2.entry(), r2.unknownTopLevel()).equals(out), "第二次写出和第一次不同");
-            // NBT 也走同一个 Codec
             Tag tag = EntryCodecs.toNbt(EntryCodecs.CODEC, r.entry());
             StructureEntry fromNbt = EntryCodecs.fromNbt(EntryCodecs.CODEC, tag);
             check(fromNbt.equals(r.entry()), "NBT 往返后条目不同");
         });
     }
 
-    /** 默认条目：写出 → 读回相等，再写出逐字相同。 */
     @GameTest(template = EMPTY)
     public static void entryDefaultRoundTrip(GameTestHelper helper) {
         run(helper, () -> {
@@ -1656,7 +1564,6 @@ public final class CoreCodecTests {
         });
     }
 
-    /** 各段取非默认值、文本带引号 / 反斜杠 / 换行 / 四字节字符：写 → 读 → 再写，两次输出逐字相同。 */
     @GameTest(template = EMPTY)
     public static void entryVariedRoundTrip(GameTestHelper helper) {
         run(helper, () -> {
@@ -1678,7 +1585,6 @@ public final class CoreCodecTests {
             String again = EntryCodecs.writeJson(r.entry(), r.unknownTopLevel());
             check(again.equals(json), "第二次写出不同：" + firstDiff(json, again));
 
-            // 浮点数用最短往返写法：几个容易出错的值
             for (float chance : new float[] {0.1f, 0.35f, 1.0E-4f, 0.0f, 1.0f, 123456.79f}) {
                 PlacementRules q = new PlacementRules(p.mode(), p.spacing(), p.separation(), p.spread(), chance,
                         p.salt(), p.priority(), p.weight(), p.minSpawnDistance(), p.maxSpawnDistance(), p.avoid(),
@@ -1690,11 +1596,9 @@ public final class CoreCodecTests {
         });
     }
 
-    /** 顶层未知键保留；值的类型不对回落成默认并记一条警告；format 比当前新照常读；缺 format / 语法错抛异常。 */
     @GameTest(template = EMPTY)
     public static void entryTolerantReading(GameTestHelper helper) {
         run(helper, () -> {
-            // 未知键
             check(EXAMPLE.startsWith("{\n"), "例子应以 { 换行开头");
             String withUnknown = "{\n  \"futureField\": { \"a\": [1, 2], \"b\": \"x\" },\n" + EXAMPLE.substring(2);
             EntryCodecs.ReadResult u = EntryCodecs.readJson(withUnknown);
@@ -1708,7 +1612,6 @@ public final class CoreCodecTests {
             check(EntryCodecs.writeJson(u2.entry(), u2.unknownTopLevel()).equals(written), "带未知键的文件第二次写出不同");
             check(EntryCodecs.writeJson(u.entry(), null).equals(EXAMPLE), "不带未知键写出，应和例子相同");
 
-            // spacing 写成字符串：取默认值 + 一条警告
             String badSpacing = EXAMPLE.replace("\"spacing\": 32", "\"spacing\": \"abc\"");
             check(!badSpacing.equals(EXAMPLE), "替换 spacing 没生效");
             EntryCodecs.ReadResult b = EntryCodecs.readJson(badSpacing);
@@ -1719,18 +1622,15 @@ public final class CoreCodecTests {
             check(b.warnings().get(0).path().equals("placement.spacing"), "警告路径应是 placement.spacing，实际 "
                     + b.warnings().get(0).path());
             check(b.warnings().get(0).severity() == Severity.WARNING, "应是警告级别");
-            // 其余字段不受影响
             check(b.entry().placement().separation() == 8 && b.entry().placement().chance() == 1.0f,
                     "其余字段不该被牵连");
 
-            // format: 2 照常读
             String newer = EXAMPLE.replace("\"format\": 1", "\"format\": 2");
             check(!newer.equals(EXAMPLE), "替换 format 没生效");
             EntryCodecs.ReadResult n = EntryCodecs.readJson(newer);
             check(n.entry().format() == 2 && n.warnings().isEmpty(), "format 2 应照常读入：" + n.warnings());
             check(n.entry().id().equals("seaside_hut"), "format 2 读入后内容不对");
 
-            // 缺 format / 语法错 / 顶层不是对象
             boolean threw = false;
             try {
                 EntryCodecs.readJson(EXAMPLE.replace("  \"format\": 1,\n", ""));
@@ -1753,20 +1653,11 @@ public final class CoreCodecTests {
             }
             check(threw, "顶层不是对象应抛 EntryFormatException");
 
-            // 带 BOM 的文件照读
             check(EntryCodecs.readJson('\uFEFF' + EXAMPLE).entry().equals(EntryCodecs.readJson(EXAMPLE).entry()),
                     "带 BOM 的文件读入应与不带的相同");
         });
     }
 
-    // ------------------------------------------------------------------
-    // 测试：EntryPaths
-    // ------------------------------------------------------------------
-
-    /**
-     * 「放在」多选（设计 3.3a）：旧文件没有 morePlaces 读成只有一种放法；多选写出再读回逐字段相等、不报警告；
-     * 只写了一部分字段的项按默认补齐、不报警告，值不对的照样报；简易页的加 / 去；校验的重复和逐种路径。
-     */
     @GameTest(template = EMPTY)
     public static void morePlacesCodec(GameTestHelper helper) {
         run(helper, () -> {
@@ -1848,12 +1739,10 @@ public final class CoreCodecTests {
         });
     }
 
-    /** 设计 4.2 的例子：各段都有非默认值，拿来当路径、校验、映射测试的底子。 */
     private static StructureEntry sampleEntry() throws EntryFormatException {
         return EntryCodecs.readJson(EXAMPLE).entry();
     }
 
-    /** 按路径改几个值（值写成 JSON 字面量，成对给出），返回改好的条目。 */
     private static StructureEntry mut(StructureEntry e, String... pathAndJson) throws EntryFormatException {
         Map<String, JsonElement> changes = new LinkedHashMap<>();
         for (int i = 0; i < pathAndJson.length; i += 2) {
@@ -1871,7 +1760,6 @@ public final class CoreCodecTests {
         throw new GameTestAssertException(what + "：应抛 EntryFormatException，实际没抛");
     }
 
-    /** JSON 树里所有叶子的路径（对象往下走，数组和标量算叶子）。 */
     private static void leaves(JsonObject o, String prefix, Set<String> out) {
         for (Map.Entry<String, JsonElement> e : o.entrySet()) {
             String p = prefix.isEmpty() ? e.getKey() : prefix + "." + e.getKey();
@@ -1883,7 +1771,6 @@ public final class CoreCodecTests {
         }
     }
 
-    /** PATHS 里每条路径都能取到值、原值写回树不变；PATHS 正好是条目 JSON 的全部叶子。 */
     @GameTest(template = EMPTY)
     public static void entryPathsGetSet(GameTestHelper helper) {
         run(helper, () -> {
@@ -1926,7 +1813,6 @@ public final class CoreCodecTests {
         });
     }
 
-    /** placement.scale、origin、terrain.fit：非默认值写出读回相等，默认值不写进文件，scale 设 null 等于跟随。 */
     @GameTest(template = EMPTY)
     public static void newEntryFieldsRoundTrip(GameTestHelper helper) {
         run(helper, () -> {
@@ -1980,7 +1866,6 @@ public final class CoreCodecTests {
         });
     }
 
-    /** apply 和 diff 互逆；类型不对的补丁抛异常并带路径。 */
     @GameTest(template = EMPTY)
     public static void entryPathsApplyDiff(GameTestHelper helper) {
         run(helper, () -> {
@@ -2023,11 +1908,6 @@ public final class CoreCodecTests {
         });
     }
 
-    // ------------------------------------------------------------------
-    // 测试：EntryValidator（设计 3.4 每条规则一正一反）
-    // ------------------------------------------------------------------
-
-    /** 只认几个固定 ID 的校验上下文；方块直接查注册表。 */
     private static final class TestCtx implements ValidationContext {
         final List<StructureEntry> others = new ArrayList<>();
         private static final Set<String> DIMS = Set.of("minecraft:overworld", "minecraft:the_nether");
@@ -2122,7 +2002,6 @@ public final class CoreCodecTests {
         return false;
     }
 
-    /** 底子上没有这条，改出来之后有，并且级别对；警告不能让条目变成「不准保存」。 */
     private static void rule(StructureEntry base, TestCtx ctx, String key, Severity sev, String... change)
             throws Exception {
         check(!hasKey(EntryValidator.validate(base, ctx), key), key + "：底子上不该有这条");
@@ -2139,7 +2018,6 @@ public final class CoreCodecTests {
         }
     }
 
-    /** 校验器会产出的全部语言键（语言文件覆盖测试也用这张表）。 */
     private static final List<String> VALID_KEYS = List.of("valid.range", "valid.spacing_gt_separation",
             "valid.min_le_max", "valid.not_empty", "valid.bad_id", "valid.unknown_block", "valid.unknown_biome",
             "valid.unknown_dimension", "valid.unknown_loot", "valid.unknown_set", "valid.default_used",
@@ -2188,7 +2066,6 @@ public final class CoreCodecTests {
                     "[\"1\",\"2\",\"3\",\"4\",\"5\",\"6\",\"7\",\"8\",\"9\"]");
             rule(base, ctx, "valid.bad_resource", Severity.ERROR, "where.biomes", "[\"Not Valid!\"]");
 
-            // 正例的边界：刚好在范围两端不报
             check(EntryValidator.validate(mut(base, "placement.spacing", "4096", "placement.separation", "4095",
                     "placement.chance", "0.0", "position.sink", "64"), ctx).isEmpty(), "范围端点不该报错");
             check(EntryValidator.validate(mut(base, "placement.maxSpawnDistance", "0",
@@ -2209,7 +2086,7 @@ public final class CoreCodecTests {
             rule(base, ctx, "valid.unknown_biome", Severity.WARNING, "where.excludeBiomes", "[\"#othermod:tag\"]");
             rule(base, ctx, "valid.unknown_dimension", Severity.WARNING, "where.dimensions", "[\"othermod:dim\"]");
             rule(base, ctx, "valid.unknown_loot", Severity.WARNING, "loot.table", "\"othermod:loot\"");
-            // 坐标不是容器、同一坐标两条：旧版本写得出来，只给警告（设计 15.3）
+            // 坐标不是容器、同一坐标两条：旧版本写得出来，只给警告。
             rule(base, ctx, "valid.stale_loot_pos", Severity.WARNING, "loot.overrides",
                     "[{\"pos\": [0, 0, 0], \"table\": \"minecraft:chests/simple_dungeon\"}]");
             rule(base, ctx, "valid.dup_loot_pos", Severity.WARNING, "loot.overrides",
@@ -2232,7 +2109,6 @@ public final class CoreCodecTests {
             rule(base, ctx, "valid.surface_in_ceiling", Severity.WARNING, "where.dimensions",
                     "[\"minecraft:the_nether\"]");
 
-            // 同网格：别的已启用条目三个数全一样才报，停用的、自己不算
             check(!hasKey(EntryValidator.validate(base, ctx), "valid.same_grid"), "没有别的条目时不该报同网格");
             ctx.others.add(base);
             check(!hasKey(EntryValidator.validate(base, ctx), "valid.same_grid"), "和自己比不该报");
@@ -2245,12 +2121,10 @@ public final class CoreCodecTests {
             check(has(same, "valid.same_grid", Severity.WARNING) && !EntryValidator.hasErrors(same),
                     "三个数全一样应报同网格警告：" + same);
 
-            // 自动区间、相对海平面时不按维度高度比手填区间
             check(!hasKey(EntryValidator.validate(mut(base, "where.dimensions", "[\"minecraft:the_nether\"]",
                     "position.heightMode", "\"underground\"", "position.autoRange", "true", "position.minY", "-48",
                     "terrain.adapt", "\"none\""), new TestCtx()), "valid.range_outside_dim"), "自动区间不该报");
 
-            // 很长的 ID 进了参数也会被截到网络上限，详情回包照样编得出来
             StructureEntry longDim = mut(base, "where.dimensions", "[\"othermod:" + "d".repeat(400) + "\"]");
             for (FieldError f : EntryValidator.validate(longDim, new TestCtx())) {
                 for (String a : f.args()) {
@@ -2260,10 +2134,6 @@ public final class CoreCodecTests {
             }
         });
     }
-
-    // ------------------------------------------------------------------
-    // 测试：SimpleMappings（设计 3.2）
-    // ------------------------------------------------------------------
 
     @GameTest(template = EMPTY)
     public static void simpleMappingsRoundTrip(GameTestHelper helper) {
@@ -2336,7 +2206,6 @@ public final class CoreCodecTests {
             check(SimpleMappings.randomRotation(SimpleMappings.withRandomRotation(fixedRot, true)), "开随机朝向读不回来");
             check(fixedRot.transform().mirrors().equals(base.transform().mirrors()), "改朝向不该动镜像");
 
-            // 默认条目：停用、普通、地表、自动垫平、一般、完好、随机朝向，只在保存时的维度
             Instant now = Instant.parse("2026-10-31T12:00:00Z");
             StructureEntry d = StructureEntry.defaults("hut", TemplateInfo.DEFAULT, Level.OVERWORLD, "Roinflam", now);
             check(!d.enabled() && d.revision() == 1 && d.format() == SwIds.ENTRY_FORMAT, "默认条目头部不对");
@@ -2377,13 +2246,8 @@ public final class CoreCodecTests {
         });
     }
 
-    // ------------------------------------------------------------------
-    // 测试：SwTemplateIO（设计 4.3）
-    // ------------------------------------------------------------------
-
     private static final String MISSING_BLOCK = "othermod:fancy_block";
 
-    /** 3×2×4 的小模板：几种方块、存下来的空气、一个带物品的箱子、一个认不出的方块、一个实体。 */
     private static SwTemplate sampleTemplate() {
         CompoundTag chest = new CompoundTag();
         chest.putString("id", "minecraft:chest");
@@ -2554,7 +2418,6 @@ public final class CoreCodecTests {
             check(sawMissing, "调色板里没有认不出的那个方块");
             check(back.state(SwTemplate.VOID).is(Blocks.STRUCTURE_VOID) && !back.missing(SwTemplate.VOID),
                     "调色板 0 号应是 structure_void");
-            // 认不出的方块重写时原样带回：哈希不变
             check(SwTemplateIO.write(back).hash().equals(w1.hash()), "读回后再写，哈希变了");
 
             BlockState[] cw = back.palette(Rotation.CLOCKWISE_90, Mirror.NONE);
@@ -2592,7 +2455,6 @@ public final class CoreCodecTests {
             check(fixed != null && fixed.contains("front_text"), "旧告示牌应升级成带 front_text 的格式：" + fixed);
             check(upgraded.missing(upgraded.indexAt(1, 1, 1)), "升级后认不出的方块仍应标 missing");
 
-            // 更新版本写的拒绝
             CompoundTag newer = unzip(w.gzip());
             newer.putInt("DataVersion", current + 1);
             boolean threw = false;
@@ -2603,7 +2465,6 @@ public final class CoreCodecTests {
             }
             check(threw, "DataVersion 比当前新的模板应拒绝");
 
-            // 格式号更新、尺寸坏、方块实体出界、不是 gzip 的都抛 IOException
             CompoundTag badFormat = unzip(w.gzip());
             badFormat.putInt("SwFormat", SwIds.TEMPLATE_FORMAT + 1);
             CompoundTag badSize = unzip(w.gzip());
@@ -2632,17 +2493,12 @@ public final class CoreCodecTests {
         });
     }
 
-    // ------------------------------------------------------------------
-    // 测试：容器单设的读写和校验（设计 15.3）
-    // ------------------------------------------------------------------
-
     private static final String KEEP_WITH_TABLE = """
             [{ "pos": [3, 1, 5], "mode": "keep", "table": "minecraft:chests/shipwreck_treasure" }]""";
 
     @GameTest(template = EMPTY)
     public static void lootOverrideCodec(GameTestHelper helper) {
         run(helper, () -> {
-            // 旧写法 {pos, table} 读成 mode = table，写出时补上 mode，再读相等
             check(EXAMPLE.contains(OVERRIDES_LINE), "例子里的 overrides 写法变了，测试要跟着改");
             EntryCodecs.ReadResult oldRead = EntryCodecs.readJson(EXAMPLE.replace(OVERRIDES_LINE, OVERRIDES_LINE_OLD));
             StructureEntry base = oldRead.entry();
@@ -2658,7 +2514,6 @@ public final class CoreCodecTests {
             EntryCodecs.ReadResult again = EntryCodecs.readJson(written);
             check(again.entry().equals(base) && again.warnings().isEmpty(), "写出再读应相等、没有警告");
 
-            // {pos, mode: keep, table}：table 留着，带这种项的补丁能应用
             StructureEntry kept = mut(base, "loot.overrides", KEEP_WITH_TABLE);
             StructureEntry.LootOverride k = kept.loot().overrides().get(0);
             check(k.mode() == pers.roinflam.structworkshop.data.LootMode.KEEP && k.table() != null,
@@ -2668,7 +2523,6 @@ public final class CoreCodecTests {
             StructureEntry noTable = mut(base, "loot.overrides", "[{\"pos\": [3, 1, 5], \"mode\": \"table\"}]");
             check(noTable.loot().overrides().get(0).table() == null, "不写 table 应读成空");
 
-            // 五项里第三项 mode 写错：其余四项留着，记一条带序号的警告
             String five = """
                     [{ "pos": [1, 0, 0], "mode": "keep" },
                      { "pos": [2, 0, 0], "mode": "empty" },
@@ -2683,7 +2537,6 @@ public final class CoreCodecTests {
             check(got.get(3).mode() == pers.roinflam.structworkshop.data.LootMode.TABLE && got.get(3).table() == null,
                     "只写 pos 的项应是 table 模式、不带表");
 
-            // piece NBT：带单设往返；没有 mode 的旧 piece 读成 table
             StructureEntry.LootRules rules = new StructureEntry.LootRules(pers.roinflam.structworkshop.data.LootMode.EMPTY,
                     base.loot().table(), got);
             PieceData pd = new PieceData(SwIds.PIECE_VERSION, "seaside_hut", "3f1c9a0d6b2e4f77", new Vec3i(12, 8, 15),
@@ -2720,7 +2573,6 @@ public final class CoreCodecTests {
             check(!hasKey(errs, "valid.too_many"), "256 条不该超限");
             check(!EntryValidator.hasErrors(errs), "坐标不是容器只是警告，256 条仍该能用：" + errs);
             check(hasKey(errs, "valid.stale_loot_pos"), "坐标不是容器应有警告");
-            // 256 条单设（三位数坐标、44 字符的表 ID）的修改补丁装得进一个 C2SEntryEdit；更长的走分片上传
             JsonElement arr = EntryPaths.get(EntryCodecs.toTree(full), "loot.overrides");
             String patch = pers.roinflam.structworkshop.client.ui.screen.logic.Draft.toJson(
                     Map.of("loot.overrides", arr));
@@ -2735,7 +2587,6 @@ public final class CoreCodecTests {
             check(has(e2, "valid.too_many", Severity.ERROR) && EntryValidator.hasErrors(e2), "257 条应是错误");
             check(has(e2, "valid.dup_loot_pos", Severity.WARNING), "重复坐标应有警告");
 
-            // pruned：只留还是容器的坐标，顺序不变；一条都没去掉时返回原对象
             StructureEntry.LootRules l = new StructureEntry.LootRules(base.loot().mode(), base.loot().table(), List.of(
                     new StructureEntry.LootOverride(new BlockPos(1, 0, 0), pers.roinflam.structworkshop.data.LootMode.KEEP, null),
                     new StructureEntry.LootOverride(new BlockPos(2, 0, 0), pers.roinflam.structworkshop.data.LootMode.EMPTY, null),
@@ -2747,10 +2598,6 @@ public final class CoreCodecTests {
                     "没去掉的时候应返回原对象");
         });
     }
-
-    // ------------------------------------------------------------------
-    // 测试：PieceData（设计 5.7）
-    // ------------------------------------------------------------------
 
     private static PieceData samplePiece(Rotation r, Mirror m) throws EntryFormatException {
         StructureEntry e = sampleEntry();
@@ -2804,7 +2651,6 @@ public final class CoreCodecTests {
             check(!PieceData.load(badTerrain).valid(), "参数段不是复合标签应返回 INVALID");
             check(!PieceData.load(new CompoundTag()).valid(), "空标签应返回 INVALID");
 
-            // 承载 piece：读坏数据不抛异常；好数据经父类的存档格式往返
             StructurePieceSerializationContext ctx = StructurePieceSerializationContext.fromLevel(helper.getLevel());
             WorkshopPiece good = new WorkshopPiece(d);
             check(good.getBoundingBox().equals(box) && good.getGroundLevelDelta() == -3
@@ -2821,10 +2667,6 @@ public final class CoreCodecTests {
             check(!empty.data().valid(), "空 NBT 的 piece 应标 INVALID");
         });
     }
-
-    // ------------------------------------------------------------------
-    // 测试：阶段 0 的语言键（11.2、12.7）
-    // ------------------------------------------------------------------
 
     private static JsonObject langFile(String locale) throws Exception {
         String path = "/assets/" + SwIds.MODID + "/lang/" + locale + ".json";
@@ -2844,7 +2686,6 @@ public final class CoreCodecTests {
         return n;
     }
 
-    /** 校验键、失败原因、状态、稀有度、权限、物品这些阶段 0 的键，中英文都在，占位符个数一致。 */
     @GameTest(template = EMPTY)
     public static void langFilesCoverStageZeroKeys(GameTestHelper helper) {
         run(helper, () -> {
@@ -2880,12 +2721,10 @@ public final class CoreCodecTests {
                 check(placeholders(zh.get(k).getAsString()) == placeholders(en.get(k).getAsString()),
                         k + " 中英文的占位符个数不同");
             }
-            // FieldError.langKey 补前缀后正好是语言文件里的键
             check(zh.has(FieldError.error("x", "valid.range", "x", "1", "2").langKey()), "langKey 应补上模组前缀");
         });
     }
 
-    /** 缺失方块规则 JSON（设计 15.4「映射怎么表示」）：三种值、写出时 null 不丢、读不懂的几种。 */
     @GameTest(template = EMPTY)
     public static void remapRuleJson(GameTestHelper helper) {
         run(helper, () -> {

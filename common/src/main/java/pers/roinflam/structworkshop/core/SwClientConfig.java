@@ -4,11 +4,8 @@ import java.util.regex.Pattern;
 import net.minecraftforge.common.ForgeConfigSpec;
 import pers.roinflam.structworkshop.client.ui.theme.UiThemeId;
 
-/**
- * structworkshop-client.toml（ModConfig.Type.CLIENT）。键和默认值见设计 9.2。
- * 这里只放数据和枚举，不碰任何 net.minecraft.client 的类，专用服上加载也没事（那边不会读这份配置）。
- * 主题枚举 UiThemeId 虽然放在 client 包里，也是纯数据。
- */
+// 这里只放数据和枚举，不碰 net.minecraft.client 的类，专用服上加载也没事（那边不会读这份配置）。
+// 主题枚举 UiThemeId 虽然放在 client 包里，也是纯数据。
 public final class SwClientConfig {
     public static final ForgeConfigSpec SPEC;
 
@@ -20,17 +17,13 @@ public final class SwClientConfig {
 
     public enum HudHints { AUTO, ALWAYS, NEVER }
 
-    // ui
     public static final ForgeConfigSpec.EnumValue<UiThemeId> UI_THEME;
     public static final ForgeConfigSpec.EnumValue<UiMode> UI_DEFAULT_MODE;
-    /** "auto" / "follow" / "1".."6"，含义见设计 10.1。 */
     public static final ForgeConfigSpec.ConfigValue<String> UI_SCALE;
-    /** 强调色，"#RRGGBB"；只有工坊主题用。 */
     public static final ForgeConfigSpec.ConfigValue<String> UI_ACCENT;
     public static final ForgeConfigSpec.BooleanValue UI_REDUCE_MOTION;
     public static final ForgeConfigSpec.IntValue UI_TOOLTIP_DELAY_MS;
 
-    // preview
     public static final ForgeConfigSpec.EnumValue<PreviewQuality> PREVIEW_QUALITY;
     public static final ForgeConfigSpec.IntValue PREVIEW_MAX_BLOCKS;
     public static final ForgeConfigSpec.IntValue PREVIEW_CACHE_MB;
@@ -38,12 +31,10 @@ public final class SwClientConfig {
     public static final ForgeConfigSpec.BooleanValue PREVIEW_AUTO_ROTATE;
     public static final ForgeConfigSpec.BooleanValue PREVIEW_BLOCK_ENTITIES;
 
-    // selection
     public static final ForgeConfigSpec.IntValue SELECTION_FAR_PICK_RANGE;
     public static final ForgeConfigSpec.BooleanValue SELECTION_GRID;
     public static final ForgeConfigSpec.BooleanValue SELECTION_ALWAYS_SHOW;
 
-    // hud
     public static final ForgeConfigSpec.BooleanValue HUD_ENABLED;
     public static final ForgeConfigSpec.EnumValue<HudAnchor> HUD_ANCHOR;
     public static final ForgeConfigSpec.EnumValue<HudHints> HUD_HINTS;
@@ -55,8 +46,8 @@ public final class SwClientConfig {
         ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
 
         b.push("ui");
-        UI_THEME = b.comment("Interface theme: BOOK, CLASSIC, ADVANCEMENT or WORKSHOP.")
-                .defineEnum("theme", UiThemeId.WORKSHOP);
+        UI_THEME = b.comment("Interface theme: BOOK, CLASSIC, ADVANCEMENT, WORKSHOP or MOONLIT.")
+                .defineEnum("theme", UiThemeId.DEFAULT);
         UI_DEFAULT_MODE = b.comment("Library mode on open; the last one used is remembered.")
                 .defineEnum("defaultMode", UiMode.SIMPLE);
         UI_SCALE = b.comment("auto, follow (the game's GUI scale) or 1..6.")

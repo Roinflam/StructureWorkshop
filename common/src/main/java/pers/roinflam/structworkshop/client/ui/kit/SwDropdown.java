@@ -17,12 +17,8 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
-/**
- * 下拉选择（设计 10.5）：外观同输入框但是 SURFACE_3 底，右侧 CHEVRON_DOWN（打开时转 180°）。
- * 弹层宽 = 字段宽（≥ 120）、最高 160、超出滚动、下面放不下翻到上方；选项行 16 高（图标、标签、可选说明），
- * 当前项铜色字 + 打勾；超过 10 项（或 searchable）时顶部带搜索框。↑↓ / Enter / Esc / 直接打字跳到首字匹配的项。
- * 点弹层外关闭，这次点击不再传下去（SwScreen 统一处理）。
- */
+// 弹层宽 = 字段宽（≥ 120）、最高 160、超出滚动、下面放不下翻到上方；超过 10 项（或 searchable）时顶部带搜索框。
+// 点弹层外关闭，这次点击不再传下去（SwScreen 统一处理）
 public class SwDropdown<T> extends SwWidget {
     public record Option<T>(T value, Component label, @Nullable Component description, @Nullable UiIcon icon) {
         public static <T> Option<T> of(T value, Component label) {
@@ -30,9 +26,9 @@ public class SwDropdown<T> extends SwWidget {
         }
     }
 
-    /** 展开层一项的高；工坊 18，和菜单的行一样高。 */
+    // 工坊 18，和菜单的行一样高
     private static float rowH() {
-        return Ui.skin().id() == pers.roinflam.structworkshop.client.ui.theme.UiThemeId.WORKSHOP ? 18f : 16f;
+        return Ui.skin().id().codeDrawn() ? 18f : 16f;
     }
 
     private final Consumer<T> onChange;
@@ -42,7 +38,6 @@ public class SwDropdown<T> extends SwWidget {
     private boolean searchable;
     @Nullable
     private Component placeholder;
-    /** 收起时当前项套进这个译名键（如「排序：%s」）；null 照原样写。 */
     @Nullable
     private String shownKey;
     @Nullable
@@ -109,7 +104,6 @@ public class SwDropdown<T> extends SwWidget {
         return this;
     }
 
-    /** 弹层现在开着吗。 */
     public boolean isOpen() {
         return popup != null && popup.screen() != null;
     }
@@ -123,8 +117,6 @@ public class SwDropdown<T> extends SwWidget {
         }
         return null;
     }
-
-    // ================================================================ 打开 / 关闭
 
     private void open() {
         SwScreen s = screen();
@@ -165,7 +157,6 @@ public class SwDropdown<T> extends SwWidget {
         return true;
     }
 
-    /** 下拉在纸上画成可点文字的主题（图册）按自己的 dropdownH 排高；别的主题照旧取按钮高。 */
     @Override
     public float preferredHeight(float width) {
         float dh = Ui.metrics().dropdownH();
@@ -217,8 +208,6 @@ public class SwDropdown<T> extends SwWidget {
         return w + 2f * UiTheme.S3 + UiTheme.ICON + UiTheme.S2;
     }
 
-    // ================================================================ 绘制
-
     @Override
     protected void draw(GuiGraphics g, float mx, float my, float pt) {
         if (popup != null && popup.screen() == null) {
@@ -233,7 +222,6 @@ public class SwDropdown<T> extends SwWidget {
         float w = fw();
         float h = fh();
         if (Ui.skin().linkButton(Variant.DEFAULT, h)) {
-            // 纸上的下拉（图册）：当前项写成可点文字 + 小三角
             Option<T> cur = current();
             Component label = cur != null ? cur.label() : placeholder != null ? placeholder : Component.empty();
             Tone tone = !active ? Tone.DISABLED : hover > 0.5f || press > 0.5f || open ? Tone.LINK_HOVER
@@ -253,7 +241,6 @@ public class SwDropdown<T> extends SwWidget {
                 drawFocus(b, Part.DROPDOWN, x, y, w, h);
             }
             Option<T> cur = current();
-            // 进度主题照原版按钮：字和小三角离两边 7
             float pad = Ui.skin().sectionBars() ? 7f : UiTheme.S3;
             float tx = x + pad;
             float right = Ui.skin().sectionBars() ? x + w - 20f : x + w - pad - UiTheme.ICON - UiTheme.S2;
@@ -283,9 +270,6 @@ public class SwDropdown<T> extends SwWidget {
         }
     }
 
-    // ================================================================ 弹层
-
-    /** 下拉的弹层：可选的搜索框 + 选项列表。 */
     private final class Popup extends SwPopover {
         private final List<Option<T>> shown = new ArrayList<>();
         @Nullable
@@ -388,7 +372,6 @@ public class SwDropdown<T> extends SwWidget {
             if (search != null) {
                 return false;
             }
-            // 没有搜索框时按首字跳转：从当前高亮的下一项开始找
             String k = String.valueOf(c).toLowerCase(Locale.ROOT);
             for (int step = 1; step <= shown.size(); step++) {
                 int i = (Math.max(0, highlight) + step) % shown.size();
@@ -401,7 +384,6 @@ public class SwDropdown<T> extends SwWidget {
             return true;
         }
 
-        /** 选项列表：每行 16 高，只画落在弹层可视范围里的行。 */
         private final class OptionList extends SwWidget {
             private int hoverRow = -1;
 

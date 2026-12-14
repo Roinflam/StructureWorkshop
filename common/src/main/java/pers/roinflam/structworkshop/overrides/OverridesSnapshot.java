@@ -11,11 +11,8 @@ import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadType;
 import pers.roinflam.structworkshop.data.FitChoice;
 
-/**
- * overrides.json 在内存里的样子，整体不可变，任何线程都能读。记录里的 null 表示这一项没改，按基线走。
- * substitutes 不落盘，是按 replacedBy 和 carriers 现算出来的，键是承载结构 ID（只含眼下生效的）。
- * carriers 落盘：原结构 → 分给它的承载结构 ID，分了就不变，关掉的顶替也占着号。
- */
+// substitutes 不落盘，是按 replacedBy 和 carriers 现算出来的，键是承载结构 ID（只含眼下生效的）。
+// carriers 落盘：原结构 → 分给它的承载结构 ID，分了就不变，关掉的顶替也占着号。
 public record OverridesSnapshot(long revision, Global global,
                                 Map<ResourceLocation, SetRecord> sets,
                                 Map<ResourceLocation, StructureRecord> structures,
@@ -114,7 +111,6 @@ public record OverridesSnapshot(long revision, Global global,
             remove = List.copyOf(remove);
         }
 
-        /** adjust 且两张表都空，等于没改。 */
         public boolean isDefault() {
             return mode == BiomeMode.ADJUST && add.isEmpty() && remove.isEmpty();
         }

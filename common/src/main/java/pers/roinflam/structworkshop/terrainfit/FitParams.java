@@ -2,18 +2,15 @@ package pers.roinflam.structworkshop.terrainfit;
 
 import net.minecraft.util.Mth;
 
-/**
- * 能调的参数和一组固定常量。常量是一起调出来的，单改一个多半变难看，所以不进配置。
- */
+// 常量是一起调出来的，单改一个多半变难看，所以不进配置
 public record FitParams(int skirtWidth, int maxDepth, int waterMax, boolean cut, int cutWidth, int cutDepth) {
     public static final FitParams DEFAULT = new FitParams(16, 24, 10, true, 8, 6);
 
-    // 只读 3×3 区块的引用，裙边再宽就会有 piece 收不到（DESIGN 19.5「接缝」）；削高的外扩同理
+    // 只读 3×3 区块的引用，裙边再宽就会有 piece 收不到；削高的外扩同理
     public static final int MAX_SKIRT = 16;
     // 削高要读本区块四周 cutWidth 格的地面，那些列的目标又要收离它们 cutWidth 以内的 piece，两段加起来不超过 16
     public static final int MAX_CUT_WIDTH = 8;
     public static final int MAX_CUT_DEPTH = 16;
-    // 削出来的坡每往外 1 格升半格
     public static final double CUT_SLOPE = 0.5;
 
     public static final int HARD = 64;
@@ -52,12 +49,10 @@ public record FitParams(int skirtWidth, int maxDepth, int waterMax, boolean cut,
         cutDepth = Mth.clamp(cutDepth, 1, MAX_CUT_DEPTH);
     }
 
-    /** 削高读本区块外多宽一圈的地面。 */
     public int cutHalo() {
         return cut ? cutWidth : 0;
     }
 
-    /** 离本区块多远的 piece 还要收：补和削两边取宽的。 */
     public int reach() {
         return Math.max(skirtWidth, cutHalo() + (cut ? cutWidth : 0));
     }

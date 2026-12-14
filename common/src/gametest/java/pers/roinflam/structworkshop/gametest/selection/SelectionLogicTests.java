@@ -11,20 +11,13 @@ import pers.roinflam.structworkshop.client.selection.SelectionMath.HudWarn;
 import pers.roinflam.structworkshop.data.SelOp;
 import pers.roinflam.structworkshop.net.c2s.C2SSelectionOp;
 
-/**
- * 选区杖客户端里和客户端类无关的逻辑：按下沿（按住 3 秒只处理一次）、250 ms 重复点击过滤、滚轮合包、
- * 网格间隔、标签缩放、HUD 警告的优先级、千分位。
- */
 public final class SelectionLogicTests {
     private static final String EMPTY = "empty";
 
     private SelectionLogicTests() {
     }
 
-    /**
-     * 模拟原版的派发节奏：攻击键按住时每 tick 开头采样一次，startAttack 只在按下那一 tick 发一次，
-     * continueAttack 每 tick 都发；使用键按住时每 4 tick 重发。按住 60 tick（3 秒）只放过一次，松开再按又能放过。
-     */
+    // 原版派发节奏：攻击键每 tick 开头采样一次，startAttack 只在按下那一 tick 发，continueAttack 每 tick 都发；使用键按住时每 4 tick 重发
     @GameTest(template = EMPTY)
     public static void pressGateHoldOnce(GameTestHelper helper) {
         run(helper, () -> {
@@ -33,10 +26,10 @@ public final class SelectionLogicTests {
             for (int tick = 0; tick < 60; tick++) {
                 attack.sample(true);
                 if (tick == 0 && attack.onEvent()) {
-                    handled++;          // startAttack
+                    handled++;
                 }
                 if (attack.onEvent()) {
-                    handled++;          // continueAttack，每 tick 一次
+                    handled++;
                 }
             }
             check(handled == 1, "按住攻击键 3 秒应只处理一次，实际 " + handled);
@@ -118,7 +111,6 @@ public final class SelectionLogicTests {
             check(SelectionMath.gridStep(33) == 4 && SelectionMath.gridStep(128) == 4, "≤ 128 每 4 格");
             check(SelectionMath.gridStep(129) == 16 && SelectionMath.gridStep(512) == 16, "≤ 512 每 16 格");
             check(SelectionMath.gridStep(513) == 0 && SelectionMath.gridStep(2048) == 0, "更大不画");
-            // 每个面的线数有上限：一个方向最多 32 条左右
             for (int side = 1; side <= 512; side++) {
                 int step = SelectionMath.gridStep(side);
                 check(side / step <= 32, "边长 " + side + " 的网格线太多");

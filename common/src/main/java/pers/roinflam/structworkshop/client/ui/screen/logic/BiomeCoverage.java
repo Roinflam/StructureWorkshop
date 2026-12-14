@@ -5,10 +5,7 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * 群系选择器底部「大约覆盖 N 个群系」：∪包含 − ∪排除，包含为空时等于全部群系。
- * 引用是群系 ID 或 #标签，标签按 tagMembers 展开，认不出的标签算空（单个群系 ID 原样计入，哪怕本世界没有）。
- */
+// ∪包含 − ∪排除，包含为空时等于全部群系；认不出的标签算空，单个群系 ID 原样计入，哪怕本世界没有
 public final class BiomeCoverage {
     private BiomeCoverage() {
     }

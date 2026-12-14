@@ -4,10 +4,8 @@ import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import org.joml.Vector3f;
 
-/**
- * 模型空间里的体素 DDA（Amanatides–Woo）：从射线进入模板包围盒的地方开始逐格走，第一个满足条件的格子就是命中。
- * 专业模式下悬停提示方块、点容器都靠它。纯计算，不碰客户端类。
- */
+// Amanatides–Woo 体素 DDA：从射线进入模板包围盒的地方开始逐格走，第一个满足条件的格子就是命中。
+// 纯计算，不碰客户端类
 public final class VoxelRay {
     public interface Filled {
         boolean test(int x, int y, int z);
@@ -16,10 +14,7 @@ public final class VoxelRay {
     private VoxelRay() {
     }
 
-    /**
-     * @param maxY 剖切时只看 y ≤ maxY 的格子
-     * @return 命中的格子，没有返回 null
-     */
+    // maxY：剖切时只看 y ≤ maxY 的格子
     @Nullable
     public static BlockPos cast(Vector3f origin, Vector3f dir, int sx, int sy, int sz, int maxY, Filled filled) {
         float dx = dir.x, dy = dir.y, dz = dir.z;

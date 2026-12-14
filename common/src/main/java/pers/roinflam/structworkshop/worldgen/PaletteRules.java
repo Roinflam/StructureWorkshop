@@ -17,11 +17,8 @@ import pers.roinflam.structworkshop.data.WaterlogMode;
 import pers.roinflam.structworkshop.library.CommandStrip;
 import pers.roinflam.structworkshop.template.SwTemplate;
 
-/**
- * 一个 piece 的调色板预处理：每一项要不要跳过、是不是空气、受不受完整度 / 老化 / 替换影响，
- * 以及「模板某一格最后该放成什么」（设计 5.6 第 4 步）。放置（{@link Placer}）和事后清树（{@link RegrowthCleaner}）
- * 共用这一份判定，两边不会算出不同的结果。所有随机都由 (placementSeed, 模板格子序号, 用途) 算出。
- */
+// 放置（Placer）和事后清树（RegrowthCleaner）共用这一份判定，两边不会算出不同的结果。
+// 所有随机都由 (placementSeed, 模板格子序号, 用途) 算出
 final class PaletteRules {
     final BlockState[] pal;
     private final boolean[] skip;
@@ -93,7 +90,7 @@ final class PaletteRules {
         }
     }
 
-    /** 空位（structure_void）、缺失方块、忽略的方块：放置时原样跳过，世界里那一格是什么就是什么。 */
+    // 放置时原样跳过，世界里那一格是什么就是什么
     boolean skip(int idx) {
         return skip[idx];
     }
@@ -102,12 +99,7 @@ final class PaletteRules {
         return air[idx];
     }
 
-    /**
-     * 非空气格最后放成什么（含水另算，见 {@link #waterlogged}）。完整度把这一格「拿掉」时返回 null。
-     *
-     * @param lin         模板里的线性序号（随机用它）
-     * @param hasBlockEnt 模板这一格带方块实体（保护方块实体时不受完整度影响）
-     */
+    // 完整度把这一格拿掉时返回 null；lin 是模板里的线性序号（随机用它）
     @Nullable
     BlockState resolve(int lin, int idx, boolean hasBlockEnt) {
         if (integrity < 1f && integ[idx] && !(protect && hasBlockEnt)
@@ -133,7 +125,6 @@ final class PaletteRules {
         return st;
     }
 
-    /** 含水：auto 按「原位是不是水源」，dry 一律不含水，template 照模板。 */
     BlockState waterlogged(BlockState st, BlockState cur) {
         if (st.hasProperty(BlockStateProperties.WATERLOGGED)) {
             if (waterlog == WaterlogMode.AUTO) {

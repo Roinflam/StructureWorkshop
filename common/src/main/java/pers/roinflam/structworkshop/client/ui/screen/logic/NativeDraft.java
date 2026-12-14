@@ -14,10 +14,7 @@ import pers.roinflam.structworkshop.data.NativeKind;
 import pers.roinflam.structworkshop.data.PlacementKind;
 import pers.roinflam.structworkshop.overrides.OverridePaths;
 
-/**
- * 一条游戏内记录（集、结构、全局、模板池）的本地草稿。改动是扁平的「路径 → 值」，
- * 值是 JsonNull 表示这一项恢复默认（服务端删掉记录里的这一项）。
- */
+// 值是 JsonNull 表示这一项恢复默认（服务端删掉记录里的这一项）
 public final class NativeDraft {
     private NativeDetail base;
     private final Map<String, JsonElement> edits = new LinkedHashMap<>();
@@ -44,7 +41,6 @@ public final class NativeDraft {
         return inFlight != null;
     }
 
-    /** 界面上这一项该显示的值。 */
     public JsonElement value(String path) {
         JsonElement e = edits.get(path);
         if (e == null) {
@@ -57,7 +53,6 @@ public final class NativeDraft {
         return edits.containsKey(path);
     }
 
-    /** 和基线默认不一样（行上的「↺」显示与否）。 */
     public boolean differsFromDefault(String path) {
         return !Objects.equals(value(path), base.defaultValue(path));
     }
@@ -110,7 +105,6 @@ public final class NativeDraft {
         inFlight = null;
     }
 
-    /** 提交成功：换新基线，提交之后又改的那几项接着留。 */
     public void rebase(NativeDetail newBase) {
         Map<String, JsonElement> sent = inFlight == null ? Map.of() : inFlight;
         Map<String, JsonElement> later = new LinkedHashMap<>();
@@ -125,7 +119,6 @@ public final class NativeDraft {
         later.forEach(this::set);
     }
 
-    /** 别人改了、我这边没动过：直接换基线。 */
     public boolean replaceBaseIfClean(NativeDetail newBase) {
         if (edits.isEmpty() && inFlight == null) {
             base = newBase;
@@ -134,14 +127,12 @@ public final class NativeDraft {
         return false;
     }
 
-    /** 冲突时「载入最新」。 */
     public void reset(NativeDetail newBase) {
         base = newBase;
         edits.clear();
         inFlight = null;
     }
 
-    /** 冲突时「用我的覆盖」之前：基线换成服务端最新的，我的改动照样叠上去。 */
     public void rebaseKeep(NativeDetail newBase) {
         Map<String, JsonElement> mine = changes();
         base = newBase;
@@ -161,7 +152,7 @@ public final class NativeDraft {
         return o.toString();
     }
 
-    /** 改动里重启后才生效的几项。摆放种类相关的（自己另存间距、其它摆放的 spacing / separation）OverridePaths 不标，在这里补。 */
+    // 摆放种类相关的（自己另存间距、其它摆放的 spacing / separation）OverridePaths 不标，在这里补
     public int restartCount() {
         int n = 0;
         for (String p : edits.keySet()) {
@@ -187,7 +178,6 @@ public final class NativeDraft {
         };
     }
 
-    /** 本地先查一遍：范围、类型，和间隔不能大于等于间距。 */
     public List<FieldError> validate() {
         JsonObject o = new JsonObject();
         edits.forEach(o::add);

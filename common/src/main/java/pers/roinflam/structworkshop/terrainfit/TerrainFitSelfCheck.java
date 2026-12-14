@@ -13,9 +13,7 @@ import net.minecraft.world.level.levelgen.GenerationStep;
 import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 import org.slf4j.Logger;
 
-/**
- * 开服后查一次地物到底挂没挂上（DESIGN 19.10）。只影响显示和 /sw terrain status，不改总开关。
- */
+// 只影响显示和 /sw terrain status，不改总开关
 public final class TerrainFitSelfCheck {
     private static final Logger LOGGER = LogUtils.getLogger();
 

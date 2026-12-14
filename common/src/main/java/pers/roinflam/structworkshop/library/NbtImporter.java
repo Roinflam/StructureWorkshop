@@ -31,16 +31,12 @@ import pers.roinflam.structworkshop.template.SwTemplate;
 import pers.roinflam.structworkshop.template.SwTemplateIO;
 import pers.roinflam.structworkshop.template.TemplateMeta;
 
-/**
- * 原版结构 .nbt 导入（设计 6.6）：数据包、结构方块存的、存档 generated 里的都是这个格式。
- * 先整体过一遍 DataFixer 升级，再自己解析调色板、方块、实体；多套调色板取第 0 套。
- * size 内没写到的位置是空位（原版模板里空气是显式写出来的，语义一致）。命令方块在这里剥掉。
- */
+// 先整体过一遍 DataFixer 升级，多套调色板取第 0 套；命令方块在这里剥掉。
+// size 内没写到的位置是空位（原版模板里空气是显式写出来的，语义一致）。
 public final class NbtImporter {
     /** 读文件时的 NBT 限额，防坏文件把内存吃光。 */
     public static final long NBT_LIMIT = 256L << 20;
 
-    /** 导入失败：key 是不带前缀的语言键。 */
     public static final class ImportException extends Exception {
         public final String key;
         public final String[] args;
@@ -52,7 +48,6 @@ public final class NbtImporter {
         }
     }
 
-    /** 导入结果：模板、剥掉了几个命令方块、提示（比如「有多套调色板，只取了第一套」）。 */
     public record Imported(SwTemplate template, int strippedCommandBlocks, List<String> notes) {
     }
 
@@ -63,7 +58,6 @@ public final class NbtImporter {
         return SharedConstants.getCurrentVersion().getDataVersion().getVersion();
     }
 
-    /** 读 NBT 文件：先按 gzip 读，不是 gzip 再按未压缩读。 */
     public static CompoundTag readTag(Path file) throws IOException {
         try (InputStream in = new BufferedInputStream(new GZIPInputStream(Files.newInputStream(file)))) {
             return NbtIo.read(new DataInputStream(in), SwTemplateIO.accounter(NBT_LIMIT));
@@ -164,7 +158,7 @@ public final class NbtImporter {
         }
     }
 
-    /** 调色板的一项：认得的方块给出状态，认不得的留着原始条目（放置时当空位、预览画占位）。 */
+    // 认不得的方块留着原始条目：放置时当空位、预览画占位
     record PaletteSlot(BlockState state, CompoundTag raw, boolean missing) {
     }
 
@@ -177,7 +171,6 @@ public final class NbtImporter {
         return new PaletteSlot(NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), entry), entry, false);
     }
 
-    /** 放一格；命令方块按开关换成空气并丢掉方块实体。返回剥掉了几个（0 或 1）。 */
     static int place(SwTemplate.Builder b, int x, int y, int z, PaletteSlot s, CompoundTag nbt, boolean stripCmd) {
         if (s.missing()) {
             b.setMissing(x, y, z, s.raw());
@@ -201,7 +194,6 @@ public final class NbtImporter {
         return 0;
     }
 
-    /** 单独升级一个调色板条目 / 方块实体 / 实体（.schem 的旧版本用）。 */
     static CompoundTag fix(com.mojang.datafixers.DSL.TypeReference type, CompoundTag tag, int from) {
         int to = currentDataVersion();
         if (from >= to) {

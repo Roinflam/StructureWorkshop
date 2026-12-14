@@ -32,7 +32,7 @@ import pers.roinflam.structworkshop.platform.ConfigReloadResult;
 import pers.roinflam.structworkshop.platform.Platform;
 import pers.roinflam.structworkshop.platform.PlatformConfig;
 
-/** 照 Forge 配置监视线程的做法读一遍、补正、清缓存，再发一次 Reloading，各模块原有的热改处理照常跑。 */
+// 照配置监视线程的做法重读，再发一次 Reloading，各模块原有的热改处理照常跑
 public final class ForgePlatformConfig implements PlatformConfig {
     private static final Logger LOGGER = LogUtils.getLogger();
 
@@ -114,7 +114,6 @@ public final class ForgePlatformConfig implements PlatformConfig {
         return null;
     }
 
-    /** 每个键现在的值，键是「节.键」。 */
     private static Map<String, Object> values() {
         Map<String, Object> out = new LinkedHashMap<>();
         walk(SwConfig.SPEC.getValues(), "", out);

@@ -8,11 +8,6 @@ import pers.roinflam.structworkshop.client.ui.kit.SwPopover;
 import pers.roinflam.structworkshop.client.ui.kit.SwWidget;
 import pers.roinflam.structworkshop.client.ui.screen.logic.CategoryModel.Category;
 
-/**
- * 分类弹层：窄窗口下分类下拉展开的那一层（带「全部」，点一项筛选、按住 Ctrl 增减），以及「移动到分类…」
- * （不带「全部」，点一项就移过去）。内容就是一列 {@link CategoryList}，末尾接「新建分类…」；
- * 打开时把选中的那一项滚进来。
- */
 final class CategoryPopover extends SwPopover {
     private final CategoryList.Host host;
     private final boolean includeAll;
@@ -34,6 +29,11 @@ final class CategoryPopover extends SwPopover {
     @Override
     protected void buildBody(SwPanel body) {
         list = body.add(new CategoryList(host, includeAll, true, false) {
+            @Override
+            protected boolean inPopover() {
+                return true;
+            }
+
             @Override
             protected void draw(net.minecraft.client.gui.GuiGraphics g, float mx, float my, float pt) {
                 // 第一帧才排好位置，这时把选中的那一项滚进弹层的可视范围

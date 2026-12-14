@@ -46,11 +46,8 @@ import pers.roinflam.structworkshop.template.EntityCoords;
 import pers.roinflam.structworkshop.template.SwTemplate;
 import pers.roinflam.structworkshop.template.TemplateMeta;
 
-/**
- * 「在我面前生成一座」：和原版 /place structure 同样的两步把结构放进世界，再存成库里的条目。
- * /place 只放结构自己的方块、包围盒里的地形原样留着，直接框选会把地形一起存进去；所以放之前把包围盒里
- * 每格记下来，放完逐格比，没变的格子存成空位。
- */
+// /place 只放结构自己的方块、包围盒里的地形原样留着，直接框选会把地形一起存进去；
+// 所以放之前把包围盒里每格记下来，放完逐格比，没变的格子存成空位。
 public final class SampleGenerator {
     // 放在玩家朝向前方这么远的地方，起点区块就不会是玩家脚下那个
     private static final int AHEAD = 16;
@@ -140,7 +137,6 @@ public final class SampleGenerator {
                 });
     }
 
-    /** 主线程上调；世界里放出来的那一座留着。 */
     public static Sampled sample(ServerLevel level, Holder<Structure> structure, BlockPos at, String author) {
         return sample(level, start(level, structure, at), author);
     }

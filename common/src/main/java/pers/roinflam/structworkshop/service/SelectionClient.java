@@ -4,7 +4,6 @@ import javax.annotation.Nullable;
 import pers.roinflam.structworkshop.data.SelectionBox;
 import pers.roinflam.structworkshop.net.s2c.S2CSelection;
 
-/** 客户端的选区状态：选区杖模块实现，界面和别的模块用它取当前选区。 */
 public interface SelectionClient {
     @Nullable SelectionBox current();
 

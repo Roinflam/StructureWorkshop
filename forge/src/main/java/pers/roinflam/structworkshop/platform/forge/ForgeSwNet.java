@@ -17,14 +17,13 @@ import pers.roinflam.structworkshop.core.SwIds;
 import pers.roinflam.structworkshop.platform.PacketDef;
 import pers.roinflam.structworkshop.platform.SwNet;
 
-/** 一个 SimpleChannel，线上是「序号字节 + 包体」，和登记表接上之前逐字节相同。 */
+// 线上是「序号字节 + 包体」，格式不能变
 public final class ForgeSwNet implements SwNet {
     private static final String PROTOCOL = SwIds.PROTOCOL;
     private static final ResourceLocation CHANNEL_ID = SwIds.id("main");
 
-    // 客户端这一侧放行没装本模组的服务端：客户端更新先发下去的那段时间，玩家还得进得了没换的服。
-    // 服务端这一侧放行没装本模组的客户端，进得了服、只是没有界面；选区杖注册表那一处由启动开关管。
-    // 服务端这一侧不收 ACCEPTVANILLA，一直是这样；放开会改变原版客户端能不能进，先不动。
+    // 两端都放行没装本模组的另一端：客户端更新先发下去的那段时间，玩家还得进得了没换的服；服务端这边进得了服、只是没有界面。
+    // 服务端不接受 ACCEPTVANILLA 是已发布版本的现状，改了会影响原版客户端能不能进
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(CHANNEL_ID, () -> PROTOCOL,
             v -> PROTOCOL.equals(v) || NetworkRegistry.ABSENT.version().equals(v)
                     || NetworkRegistry.ACCEPTVANILLA.equals(v),
@@ -105,7 +104,6 @@ public final class ForgeSwNet implements SwNet {
         return remotePresent(c);
     }
 
-    /** 连接另一端有没有本模组的频道；客户端查服务端也走这里。 */
     public static boolean remotePresent(Connection c) {
         if (c.isMemoryConnection()) {
             return true;

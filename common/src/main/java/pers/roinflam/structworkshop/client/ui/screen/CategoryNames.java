@@ -14,14 +14,7 @@ import pers.roinflam.structworkshop.data.CategoryStatus;
 import pers.roinflam.structworkshop.data.ToastKind;
 import pers.roinflam.structworkshop.net.s2c.S2CCategoryResult;
 
-/**
- * 分类在界面上的写法：显示名、下拉选项、新名字的提示、操作结果的提示。
- *
- * <p>未分类、自带分类跟客户端语言走（语言键在 library 语言文件里，命令也用），自建分类显示键本身，
- * 本版本不认识的 {@code @} 键归进未分类（{@link CategoryKeys#shown}）。
- */
 public final class CategoryNames {
-    /** 下拉框里「新建分类…」那一项的值，不是合法的分类键。 */
     public static final String NEW = "@@new";
 
     private CategoryNames() {
@@ -41,15 +34,11 @@ public final class CategoryNames {
         return Component.literal(k);
     }
 
-    /** 显示名的纯文字（搜索、和输入的名字比对用）。 */
     public static String text(String key) {
         return display(key).getString();
     }
 
-    /**
-     * 保存框、概览页的分类下拉（规格 3.3）：自带分类、自建分类（表的顺序，后面是表外在用的）、未分类、
-     * 「新建分类…」。current 不在里面时补在未分类前面，免得下拉显示空白。
-     */
+    // current 不在列表里时补在未分类前面，免得下拉显示空白。
     public static List<SwDropdown.Option<String>> options(String current) {
         LibraryClientState st = LibraryClientState.get();
         List<SwDropdown.Option<String>> out = new ArrayList<>();
@@ -69,7 +58,6 @@ public final class CategoryNames {
         return out;
     }
 
-    /** 新建、改名输入框的校验（{@link CategoryModel#checkName}），没问题时为 null。 */
     public static @Nullable Component check(String raw, @Nullable String except) {
         LibraryClientState st = LibraryClientState.get();
         return problem(CategoryModel.checkName(raw, st.categoryCustom(), st.summaries(), CategoryNames::text, except));
@@ -90,7 +78,6 @@ public final class CategoryNames {
         };
     }
 
-    /** 操作结果要不要提示：OK / EXISTS 不提示，其余返回提示文字。 */
     public static @Nullable Component result(S2CCategoryResult r) {
         return switch (r.status()) {
             case OK, EXISTS -> null;
@@ -102,10 +89,6 @@ public final class CategoryNames {
         };
     }
 
-    /**
-     * 「新建分类…」：本地查过名字再发 {@code CREATE}；回 {@code OK} / {@code EXISTS} 时把结果键交给 pick，
-     * 其余弹提示。
-     */
     public static void create(String name, Consumer<String> pick) {
         LibraryClientState.get().createCategory(name, r -> {
             if (r.status() == CategoryStatus.OK || r.status() == CategoryStatus.EXISTS) {

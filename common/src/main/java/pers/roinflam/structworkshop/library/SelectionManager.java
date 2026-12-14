@@ -19,12 +19,9 @@ import pers.roinflam.structworkshop.data.SelOp;
 import pers.roinflam.structworkshop.data.SelectionBox;
 import pers.roinflam.structworkshop.net.s2c.S2CSelection;
 
-/**
- * 每个玩家的选区，以服务端为准（设计 6.1）：只同步给本人；换维度不清空；退出时清掉，重启不保留。
- * 权限在调用方查过，这里只管距离、加载、尺寸这些。
- */
+// 只同步给本人；换维度不清空；退出时清掉，重启不保留。
+// 权限在调用方查过，这里只管距离、加载、尺寸这些。
 public final class SelectionManager {
-    /** 设点 / 改选区的结果：ok 时 box 是新选区；失败时 error 是不带前缀的语言键。 */
     public record Result(boolean ok, @Nullable SelectionBox box, @Nullable String error, Object... args) {
         static Result ok(SelectionBox box) {
             return new Result(true, box, null);
@@ -54,10 +51,8 @@ public final class SelectionManager {
         boxes.clear();
     }
 
-    /**
-     * 客户端选区杖设点。CLICK 距离 ≤ 交互距离 + 1；FAR ≤ selection.maxPickDistance；FEET 必须是脚下方块；
-     * 区块要已加载。两点不在同一维度时，后设的点把另一个点清掉。
-     */
+    // CLICK 距离 ≤ 交互距离 + 1；FAR ≤ selection.maxPickDistance；FEET 必须是脚下方块；区块要已加载。
+    // 两点不在同一维度时，后设的点把另一个点清掉。
     public Result setPoint(ServerPlayer player, int which, BlockPos pos, PickMode mode) {
         if (which != 0 && which != 1) {
             return Result.fail("msg.bad_request");
@@ -88,7 +83,7 @@ public final class SelectionManager {
         return apply(player, which, pos);
     }
 
-    /** 命令设点（/sw pos1 [pos]）：坐标由命令参数保证已加载，不查距离。 */
+    // 坐标由命令参数保证已加载，不查距离
     public Result setPointCommand(ServerPlayer player, int which, BlockPos pos) {
         if (!player.level().isInWorldBounds(pos)) {
             return Result.fail("msg.unloaded");
@@ -110,7 +105,7 @@ public final class SelectionManager {
         return Result.ok(next);
     }
 
-    /** 伸缩 / 平移 / 清除。结果任何一轴超出 selection.maxAxis 就拒绝。 */
+    // 结果任何一轴超出 selection.maxAxis 就拒绝
     public Result op(ServerPlayer player, SelOp op, Direction dir, int amount) {
         SelectionBox cur = boxes.get(player.getUUID());
         if (op == SelOp.CLEAR) {
@@ -134,7 +129,6 @@ public final class SelectionManager {
         return commit(player, next);
     }
 
-    /** 竖直方向直接扩到世界上下界（/sw sel expand vert）。 */
     public Result expandVertical(ServerPlayer player) {
         SelectionBox cur = boxes.get(player.getUUID());
         if (cur == null || !cur.complete()) {
@@ -158,7 +152,7 @@ public final class SelectionManager {
         return Result.ok(next);
     }
 
-    /** 把当前选区发给本人（登录、换维度、每次变化）。没有选区时发一个空的，维度取玩家所在维度。 */
+    // 没有选区时发一个空的，维度取玩家所在维度
     public void sync(ServerPlayer player) {
         SelectionBox b = boxes.get(player.getUUID());
         if (b == null) {
@@ -168,7 +162,6 @@ public final class SelectionManager {
         }
     }
 
-    /** 测试用：直接放一个选区进去。 */
     public void put(UUID player, SelectionBox box) {
         boxes.put(player, box);
     }

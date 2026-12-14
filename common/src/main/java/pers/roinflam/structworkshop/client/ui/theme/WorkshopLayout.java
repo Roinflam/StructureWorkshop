@@ -18,42 +18,34 @@ import static pers.roinflam.structworkshop.client.ui.theme.LibraryLayout.MAX_H;
 import static pers.roinflam.structworkshop.client.ui.theme.LibraryLayout.MAX_W;
 import static pers.roinflam.structworkshop.client.ui.theme.LibraryLayout.SUMMARY_H;
 
-/**
- * 工坊主题的结构库版式（设计 10.1）：内宽 &lt; 440 单栏（列表、详情二选一，详情头有「返回列表」）；
- * 两栏时按 LayoutMath 的断点分 SM、MD 上下叠 / LG 预览和参数并排；XS（内宽 &lt; 380）另收内边距和顶栏。
- * LG 在列表左边单开分类栏，其余断点把分类收成列表顶上的下拉（规格 7.1）。
- * 纯数学，不碰客户端类，GameTest 里能直接测各窗口尺寸下的结果。简易 / 专业两种模式用同一套版式。
- */
+// 纯数学，不碰客户端类，GameTest 里能直接测各窗口尺寸下的结果
 public final class WorkshopLayout implements LayoutStrategy {
     public static final WorkshopLayout INSTANCE = new WorkshopLayout();
 
     private WorkshopLayout() {
     }
 
-    /** 单栏断点：窗口内缩 8 之后的内宽小于它就列表、详情二选一（规格 11.1 第 6 条，界面宽 &lt; 464）。 */
     public static final float SINGLE_BELOW = 440f;
-    /** 「筛选」带字时的宽；只剩图标时用 {@link TopBar#filterIconW()}。 */
     public static final float FILTER_W = 64f;
-    /** 分类栏宽；内容宽到 {@link #WIDE_FROM} 起加宽（列表同时 200 → 240）。 */
     public static final float CATEGORY_W = 112f, CATEGORY_W_WIDE = 128f, WIDE_FROM = 1000f;
-    /** 分类下拉高、离列表面板四边的距离；列表从下拉底下再隔这么多开始。 */
     public static final float CATEGORY_DD_H = 18f, CATEGORY_DD_INSET = 4f;
-    /** 分类栏底「新建分类」的区域：小号按钮高，离分类栏左、下边各 2。 */
     public static final float NEW_CATEGORY_INSET = 2f;
-    /** 顶栏控件之间的间距；右边一组和左边一组之间隔 BAR_GROUP_GAP。 */
     public static final float BAR_GAP = UiTheme.S3, BAR_GROUP_GAP = UiTheme.S5;
     /** 标题槽 = 徽标 16 + 空 2 + 标题字 + 后面的结构数和留白 40。 */
     public static final float TITLE_LOGO_W = 18f, TITLE_TAIL_W = 40f;
-    /** 详情头离正文顶（顶栏分隔线下面）再空 4，名称不贴着顶栏。 */
     public static final float HEADER_TOP = 4f;
 
     @Override
     public LibraryLayout compute(Input in) {
-        LibraryLayout l = compute(in.uiW(), in.uiH(), in.showDetail(), in.collapsePreview(), in.userExpanded());
+        return withBar(compute(in.uiW(), in.uiH(), in.showDetail(), in.collapsePreview(), in.userExpanded()), in, true);
+    }
+
+    // withTitle 为假时顶栏不放标题，月夜像素把标题写在窗景上
+    static LibraryLayout withBar(LibraryLayout l, Input in, boolean withTitle) {
         if (in.bar() == null) {
             return l;
         }
-        Map<Slot, Rect> slots = topBar(l, in.bar());
+        Map<Slot, Rect> slots = topBar(l, in.bar(), withTitle);
         categorySlots(l, slots);
         if (LibraryLayout.unused(in.bar(), Slot.NEW_CATEGORY)) {
             slots.remove(Slot.NEW_CATEGORY);
@@ -61,7 +53,6 @@ public final class WorkshopLayout implements LayoutStrategy {
         if (!l.singleColumn() || !l.detailVisible()) {
             return l.withSlots(slots);
         }
-        // 单栏的详情：「返回列表」是详情头最左一个小号按钮（上下居中），名称、ID 从它右边 8 起
         Rect h = l.header();
         float bw = Math.min(in.bar().backW(), Math.max(0f, h.w() / 2f));
         float bh = UiTheme.H_SM;
@@ -71,11 +62,6 @@ public final class WorkshopLayout implements LayoutStrategy {
         return l.toBuilder().header(header).slots(slots).build();
     }
 
-    /**
-     * 分类的两个落点：有分类栏时「新建分类」在栏底（左、下各空 2，高 14，按钮按字宽靠左摆）；
-     * 没有分类栏而列表看得见时，分类收成列表面板里顶上的下拉（四边各空 4，高 18），
-     * 「新建分类…」在下拉展开的末尾。
-     */
     static void categorySlots(LibraryLayout l, Map<Slot, Rect> out) {
         Rect c = l.categories();
         if (!c.isEmpty()) {
@@ -89,21 +75,19 @@ public final class WorkshopLayout implements LayoutStrategy {
         }
     }
 
-    /**
-     * 顶栏：右边从外往里是关闭、「…」、导入、新建、简易 | 专业，左边是徽标 + 标题、搜索、筛选、排序。
-     * 放不下全部时依次让位：先把排序收进「…」菜单，再把「筛选」缩成图标（有条件时图标后跟个数），
-     * 再把「导入」缩成 16 的图标钮，再缩标题（字截短，最少留 22 的徽标），再缩搜索框（挤没了就不给槽），
-     * 连筛选图标都放不下时搜索和筛选都不在顶栏（筛选进「…」菜单）。各槽互不重叠、都在顶栏里。
-     * XS 时新建、模式、排序都不在顶栏（新建和模式在「…」菜单里），标题只留徽标。
-     * 导入是次要按钮（宽至少 48）。控件中线在木纹条（顶栏高 + 6）正中，相邻控件都隔 6，左右两组之间隔 12。
-     */
+    // 放不下时依次让位：排序收进「…」菜单、筛选缩成图标、导入缩成 16 的图标钮、缩标题（最少留 22 的徽标）、缩搜索框；连筛选图标都放不下时搜索和筛选都不在顶栏。
+    // 控件中线在木纹条（顶栏高 + 6）正中，相邻控件隔 6，左右两组隔 12。
     public static Map<Slot, Rect> topBar(LibraryLayout l, TopBar m) {
-        Map<Slot, Rect> out = topBar(l, m, false);
-        return out != null ? out : topBar(l, m, true);
+        return topBar(l, m, true);
+    }
+
+    static Map<Slot, Rect> topBar(LibraryLayout l, TopBar m, boolean withTitle) {
+        Map<Slot, Rect> out = topBar(l, m, false, withTitle);
+        return out != null ? out : topBar(l, m, true, withTitle);
     }
 
     /** importIcon 为 false 且筛选缩成图标后搜索框仍不够 60 时返回 null，由调用方改用导入图标钮再排一次。 */
-    private static Map<Slot, Rect> topBar(LibraryLayout l, TopBar m, boolean importIcon) {
+    private static Map<Slot, Rect> topBar(LibraryLayout l, TopBar m, boolean importIcon, boolean withTitle) {
         Map<Slot, Rect> out = new EnumMap<>(Slot.class);
         boolean xs = l.bp() == Breakpoint.XS;
         Rect bar = l.topBar();
@@ -140,7 +124,7 @@ public final class WorkshopLayout implements LayoutStrategy {
         float rightEdge = x - BAR_GROUP_GAP;
 
         float lx = bar.x();
-        float titleW = xs ? 22f : TITLE_LOGO_W + m.titleW() + TITLE_TAIL_W;
+        float titleW = !withTitle ? 0f : xs ? 22f : TITLE_LOGO_W + m.titleW() + TITLE_TAIL_W;
         float sortW = 110f;
         float filterW = FILTER_W;
         float srcW = l.inner().w() >= LibraryLayout.SOURCE_WORKSHOP_FROM ? LibraryLayout.sourceW(m) : 0f;
@@ -160,14 +144,15 @@ public final class WorkshopLayout implements LayoutStrategy {
         if (!importIcon && iconFilter && avail < 60f) {
             return null;
         }
-        // 搜索框不够 60 时先缩标题（字截短，最少留 22 的徽标），把宽让给搜索框
-        float titleMin = 22f;
+        float titleMin = withTitle ? 22f : 0f;
         if (avail < 60f && titleW > titleMin) {
             float give = Math.min(60f - avail, titleW - titleMin);
             titleW -= give;
             avail += give;
         }
-        out.put(Slot.TITLE, new Rect(lx, cy - 8f, titleW, 16f));
+        if (withTitle) {
+            out.put(Slot.TITLE, new Rect(lx, cy - 8f, titleW, 16f));
+        }
         lx += titleW;
         if (srcW > 0f) {
             out.put(Slot.SOURCE, new Rect(lx, by, srcW, bh));
@@ -197,12 +182,6 @@ public final class WorkshopLayout implements LayoutStrategy {
         return Math.max(lo, Math.min(hi, v));
     }
 
-    /**
-     * @param uiW / uiH       界面像素的界面大小
-     * @param xsDetail        单栏时当前是不是在详情页
-     * @param collapsePreview 用户把预览折叠了（SM / MD 才有用）；SM / MD 下 detailH &lt; 260 时默认就是折叠的，用户展开后传 false
-     * @param userExpanded    用户手动展开过（覆盖「矮了默认折叠」）
-     */
     public static LibraryLayout compute(float uiW, float uiH, boolean xsDetail, boolean collapsePreview,
                                         boolean userExpanded) {
         float margin = uiW < 480 ? 4 : uiW < 720 ? 8 : 12;
@@ -221,14 +200,11 @@ public final class WorkshopLayout implements LayoutStrategy {
         bp = LayoutMath.breakpoint(inner.w(), inner.h());
         boolean compact = LayoutMath.compact(inner.h(), bp);
         float barH = compact ? 22f : 28f;
-        // 顶栏贴着窗口上沿，左右和内容对齐
         Rect topBar = new Rect(inner.x(), win.y(), inner.w(), barH + (inner.y() - win.y()));
         float bodyY = win.y() + barH + pad;
         Rect body = new Rect(inner.x(), bodyY, inner.w(), inner.bottom() - bodyY);
         float gap = 8f;
 
-        // LG 在列表左边单开分类栏（112，内容宽 >= 1000 时 128），列表随之 200 / 240；
-        // 其余收成列表顶上的分类下拉，见 compute(Input)
         boolean wide = inner.w() >= WIDE_FROM;
         float catW = !single && bp == Breakpoint.LG ? (wide ? CATEGORY_W_WIDE : CATEGORY_W) : 0f;
         float listW = single ? body.w() : switch (bp) {
@@ -257,7 +233,7 @@ public final class WorkshopLayout implements LayoutStrategy {
         boolean side = bp == Breakpoint.LG;
         boolean collapsed = false;
         if (side) {
-            // 取整：参数栏和预览的分界落在整界面像素上（960×540 时预览 272、参数 312）
+            // 参数栏和预览的分界落在整界面像素上
             float paramsW = clamp((float) Math.floor(0.34f * inner.w()), 300, 380);
             float previewW = detail.w() - paramsW - gap;
             float previewH = contentH - SUMMARY_H - gap;

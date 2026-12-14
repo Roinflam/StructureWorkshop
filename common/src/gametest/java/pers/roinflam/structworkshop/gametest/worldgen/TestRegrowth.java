@@ -33,10 +33,7 @@ import pers.roinflam.structworkshop.worldgen.RegrowthCleaner;
 import pers.roinflam.structworkshop.worldgen.RegrowthCleaner.Cell;
 import pers.roinflam.structworkshop.worldgen.RegrowthCleaner.Fix;
 
-/**
- * 事后清树（设计 5.6「邻区块长进来的树」）：模板格 vs 世界格的判定，以及在真实方块上清一遍的结果。
- * 时机（8 个邻居都跑完 FEATURES）依赖真实的区块生成流程，在开发客户端里实测。
- */
+// 时机依赖真实的区块生成流程（8 个邻居都跑完 FEATURES），GameTest 里测不到
 public final class TestRegrowth {
     private static final String XL = "empty_xl";
     private static final int LIVE = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
@@ -111,7 +108,6 @@ public final class TestRegrowth {
                 StructureEntry.LootRules.DEFAULT);
     }
 
-    /** 模板局部坐标 → 世界坐标（和放置同一套变换）。 */
     private static BlockPos at(SwTemplate t, PieceData d, int x, int y, int z) {
         int[] out = new int[2];
         pers.roinflam.structworkshop.worldgen.Transforms.forward(x, z, t.sizeX(), t.sizeZ(), d.rotation(),
@@ -159,7 +155,6 @@ public final class TestRegrowth {
             check(level.getBlockState(outside).is(Blocks.JUNGLE_LOG), "结构外面的原木不动");
             check(s.cleared() == 2 && s.restored() == 2, "应清 2 格、恢复 2 格：" + s);
 
-            // 再清一遍什么都不做
             RegrowthCleaner.Stats again = RegrowthCleaner.clean(t, d, level, area, RegrowthCleaner.FLAGS);
             check(again.cleared() == 0 && again.restored() == 0, "第二遍不该再动：" + again);
         });
@@ -194,7 +189,6 @@ public final class TestRegrowth {
         });
     }
 
-    /** 事后清树恢复容器时照单设处理（设计 15.3）：一个单设 empty、一个单设 table，整体 keep。 */
     @GameTest(template = XL)
     public static void regrowthRestoresContainerOverrides(GameTestHelper helper) {
         TestWorldgen.run(helper, () -> {

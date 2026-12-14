@@ -6,11 +6,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import pers.roinflam.structworkshop.client.ui.theme.Ui;
 
-/**
- * 纵向滚动视图，里面放一个 SwPanel（设计 10.5）：平滑滚轮、拖动翻页（超过 4 px 进入拖动并作废这次点击）、惯性、
- * 过界回弹、会淡出的滚动条。裁剪走 {@link UiCanvas#pushScissor}，只画落在视口里的子项。
- * 右侧固定留 6 界面像素给滚动条，内容变得可滚时宽度不跳。
- */
+// 右侧固定留 6 界面像素给滚动条，内容变得可滚时宽度不跳。
 public class SwScrollView extends SwWidget {
     private static final float BAR_RESERVE = 6f;
 
@@ -33,25 +29,21 @@ public class SwScrollView extends SwWidget {
         return content;
     }
 
-    /** 当前滚动位置（动画的终点）。 */
     public float scroll() {
         return st.target();
     }
 
-    /** 最大可滚距离。 */
     public float maxScroll() {
         refreshMax();
         return st.max();
     }
 
-    /** 滚到指定位置（夹进可滚动范围）。 */
     public void scrollTo(float y, boolean animate) {
         refreshMax();
         st.scrollTo(y, animate);
         layoutContent();
     }
 
-    /** 让 [top, bottom]（内容坐标，0 = 内容顶边）这一段进入可视范围，尽量少滚。 */
     public void ensureVisible(float top, float bottom, boolean animate) {
         refreshMax();
         float h = fh();
@@ -63,7 +55,6 @@ public class SwScrollView extends SwWidget {
         }
     }
 
-    /** 让某个子孙控件进入可视范围（Tab 切焦点时用）。 */
     public void ensureVisible(SwWidget descendant, boolean animate) {
         float top = descendant.fy() - (fy() - st.pos());
         ensureVisible(top - UiTheme.S2, top + descendant.fh() + UiTheme.S2, animate);
@@ -71,13 +62,11 @@ public class SwScrollView extends SwWidget {
 
     private boolean reserveOnlyWhenScrolling;
 
-    /** 内容放得下时不给滚动条留位（经典菜单的弹出层照原版：放不下才在右边让出滚动条）。 */
     public SwScrollView reserveOnlyWhenScrolling(boolean v) {
         this.reserveOnlyWhenScrolling = v;
         return this;
     }
 
-    /** 细滚动条一直显示、不淡出（默认照常淡出）；放不下的内容一眼看得出还能往下滚。 */
     public SwScrollView alwaysShowBar(boolean v) {
         st.alwaysVisible = v;
         return this;
@@ -145,8 +134,6 @@ public class SwScrollView extends SwWidget {
             }
         }
     }
-
-    // ---------------------------------------------------------------- 事件
 
     @Override
     public boolean capturesDrag() {
@@ -238,7 +225,6 @@ public class SwScrollView extends SwWidget {
         return true;
     }
 
-    /** 往上找最近的滚动视图（Tab 切焦点后滚到可见用）。 */
     @Nullable
     static SwScrollView enclosing(SwWidget w) {
         for (SwWidget p = w.parent(); p != null; p = p.parent()) {

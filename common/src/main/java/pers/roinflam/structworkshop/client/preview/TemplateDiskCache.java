@@ -14,14 +14,8 @@ import java.util.regex.Pattern;
 import javax.annotation.Nullable;
 import org.slf4j.Logger;
 
-/**
- * 客户端的模板磁盘缓存 &lt;游戏目录&gt;/structworkshop/cache/&lt;hash&gt;.swt（设计 10.6）。
- * 文件名就是哈希，内容就是服务端发来的原样 .swt，所以不同服务器之间可以共用。
- *
- * <p>超过上限按「最后访问时间」删最旧的。很多系统（含 NTFS 默认设置）不更新文件的访问时间，
- * 所以每次命中都把修改时间改成现在，淘汰时按修改时间排，效果就是按最后访问排。
- * 所有方法都做磁盘 IO，调用方放到 IO 线程上跑。不碰客户端类。
- */
+// 文件名就是哈希，内容就是服务端发来的原样 .swt，所以不同服务器之间可以共用。
+// 很多系统（含 NTFS 默认设置）不更新文件的访问时间，所以每次命中都把修改时间改成现在，淘汰时按修改时间排；所有方法都做磁盘 IO，调用方放到 IO 线程上跑
 public final class TemplateDiskCache {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final Pattern HASH = Pattern.compile("[0-9a-f]{16}");
@@ -44,7 +38,6 @@ public final class TemplateDiskCache {
         return dir.resolve(hash + ".swt");
     }
 
-    /** 读出这个哈希的文件字节；没有返回 null。读到了顺手把修改时间改成现在。 */
     @Nullable
     public byte[] read(String hash) {
         if (!validHash(hash)) {
@@ -64,7 +57,6 @@ public final class TemplateDiskCache {
         }
     }
 
-    /** 坏文件（解析失败、哈希对不上）删掉，下次重新向服务端要。 */
     public void delete(String hash) {
         if (!validHash(hash)) {
             return;
@@ -76,7 +68,7 @@ public final class TemplateDiskCache {
         }
     }
 
-    /** 写入（先写临时文件再改名，写一半崩了不会留下坏文件），然后按上限淘汰。limitBytes ≤ 0 表示不存盘。 */
+    // 先写临时文件再改名，写一半崩了不会留下坏文件；limitBytes ≤ 0 表示不存盘
     public void write(String hash, byte[] bytes, long limitBytes) {
         if (!validHash(hash) || limitBytes <= 0 || bytes.length > limitBytes) {
             return;
@@ -93,7 +85,6 @@ public final class TemplateDiskCache {
         evict(limitBytes, hash);
     }
 
-    /** 总大小超过 limitBytes 时从最久没用的删起，keep 这个哈希（刚写进去的）不删。返回删掉的文件数。 */
     public int evict(long limitBytes, @Nullable String keep) {
         if (!Files.isDirectory(dir)) {
             return 0;
@@ -109,7 +100,6 @@ public final class TemplateDiskCache {
                     all.add(new Entry(p, size, Files.getLastModifiedTime(p)));
                     total += size;
                 } catch (IOException e) {
-                    // 正好被别处删了，跳过
                 }
             }
         } catch (IOException e) {

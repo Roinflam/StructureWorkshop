@@ -5,25 +5,18 @@ import javax.annotation.Nullable;
 import pers.roinflam.structworkshop.data.RejectReason;
 import pers.roinflam.structworkshop.worldgen.LevelRegistry.LevelInfo;
 
-/**
- * 「自然生成到了这个区块会怎么判」的完整复现：网格、概率、出生点、避让、自家重叠，再按排序逐个跑地形判定，
- * 第一个通过的才是真正放下的那个。定位的预测、分布估算、/sw debug 都用它，和生成线程走的是同一套代码，
- * 只是多记下了「被拒在哪一步」。
- */
+// 和生成线程走的是同一套代码，只是多记下了「被拒在哪一步」；
+// 定位的预测、分布估算、/sw debug 都用它
 final class Judge {
     private Judge() {
     }
 
-    /** reject 为空表示这个条目会在这里生成，decision 就是它的放置结果。 */
     record Verdict(@Nullable RejectReason reject, @Nullable Decision decision) {
         boolean passed() {
             return decision != null;
         }
     }
 
-    /**
-     * @param fixedPoint 固定 / 环形分布的点序号；网格条目传 -1
-     */
     static Verdict judge(LevelInfo li, GenSnapshot snap, GenSnapshot.DimIndex dim, GenEntry e, int fixedPoint,
                          int cx, int cz) {
         long seed = li.seed();

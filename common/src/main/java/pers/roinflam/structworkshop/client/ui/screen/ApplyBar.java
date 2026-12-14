@@ -17,9 +17,6 @@ import pers.roinflam.structworkshop.client.ui.kit.UiText;
 import pers.roinflam.structworkshop.client.ui.kit.UiTheme;
 import pers.roinflam.structworkshop.client.ui.screen.widget.Box;
 
-/**
- * 应用条：有本地改动时从参数栏底部滑出（160 ms）「N 处修改未应用 [放弃] [应用]」，应用中按钮转圈。
- */
 final class ApplyBar extends Box {
     private final DetailPanel panel;
     private final SwButton discard;
@@ -51,7 +48,6 @@ final class ApplyBar extends Box {
         discard.enabled(!panel.applying());
     }
 
-    /** 滑出的程度：0 收起，1 完全露出（详情面板据此把收起时的这条空位让给参数区）。 */
     float shownFraction() {
         return slide.value();
     }
@@ -61,7 +57,6 @@ final class ApplyBar extends Box {
         float off = (1f - slide.value()) * fh();
         float y = fy() + off;
         if (ParamRows.adv()) {
-            // 进度主题照原型：20 高按钮宽 = 字宽 + 14，离条顶 4、右边 4，彼此隔 4
             float ay = (float) Math.floor(y) + 4f;
             float aw = (float) Math.ceil(UiText.width(apply.getMessage(), TextRole.BODY)) + 14f;
             float dw = (float) Math.ceil(UiText.width(discard.getMessage(), TextRole.BODY)) + 14f;
@@ -99,7 +94,6 @@ final class ApplyBar extends Box {
                 Component t = panel.applying() ? Names.t("apply.applying")
                         : Names.t("apply.pending", panel.dirtyCount());
                 if (ParamRows.adv()) {
-                    // 金叹号 3×8 离左 8，字在它右边隔 7，黄字
                     float x0 = (float) Math.floor(fx());
                     float y0 = (float) Math.floor(y);
                     pers.roinflam.structworkshop.client.ui.theme.masks.AdvancementMasks.BANG.paint(b, x0 + 8f, y0 + 10f);

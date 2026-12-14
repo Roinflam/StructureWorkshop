@@ -7,10 +7,7 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 import pers.roinflam.structworkshop.core.SwServer;
 import pers.roinflam.structworkshop.core.SwServices;
 
-/**
- * 世界生成模块入口：init 里只 set 自己的服务，各时机由 SwEntry 调下面的静态方法。
- * 不在 init 里调别的模块的服务（它们可能还没 set），要用的都放到运行期的时机里。
- */
+// init 里只 set 自己的服务；不在 init 里调别的模块的服务（它们可能还没 set），要用的都放到运行期的时机里
 public final class WorldgenModule {
     private WorldgenModule() {
     }

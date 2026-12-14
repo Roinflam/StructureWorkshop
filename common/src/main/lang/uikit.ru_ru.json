@@ -210,6 +210,8 @@
   "structworkshop.ui.theme.advancement.desc": "Расширение оконных рам",
   "structworkshop.ui.theme.workshop": "Мастерская",
   "structworkshop.ui.theme.workshop.desc": "Уголь с медной отделкой",
+  "structworkshop.ui.theme.moonlit": "Лунные пиксели",
+  "structworkshop.ui.theme.moonlit.desc": "Пиксельный вид из окна: сумерки сменяются лунной ночью",
   "structworkshop.ui.theme.current": "В использовании",
   "structworkshop.ui.theme.not_ready": "Не готово",
   "structworkshop.ui.theme.not_ready_tip": "Эта тема еще не закончена. Пока доступен только семинар.",

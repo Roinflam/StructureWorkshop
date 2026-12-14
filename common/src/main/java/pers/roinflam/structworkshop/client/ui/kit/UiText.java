@@ -19,14 +19,8 @@ import org.joml.Matrix4f;
 import pers.roinflam.structworkshop.client.ui.theme.Skins;
 import pers.roinflam.structworkshop.client.ui.theme.TextStyle;
 
-/**
- * 文字绘制与度量（设计 10.4 字级）。坐标和宽度都是界面像素。
- *
- * <p>MC 字体是 NEAREST 采样的位图，只有「一个字体像素正好是整数个物理像素」时才不发虚。字级决定这个整数 k
- * （由当前主题定，工坊是 {@link LayoutMath#textScale}），画的时候 pose 再缩放 k / s，起点按当前 pose 的 m30 / m31
- * 对齐到物理像素。默认不加阴影，要阴影用带 {@link TextStyle} 的重载（阴影偏移 1 个字体像素，画出来右边、下边
- * 各多占 1 个字体像素，{@link #width} 不算它，和原版一样）；alpha 低于 4 的字直接跳过（原版 Font 会把这种颜色当成不透明）。
- */
+// MC 字体是 NEAREST 采样的位图，只有一个字体像素正好是整数个物理像素时才不发虚。字级决定这个整数 k，画的时候 pose 再缩放 k / s，起点按 pose 的 m30 / m31 对齐到物理像素。
+// 阴影偏移 1 个字体像素，右边、下边各多占 1 个，width 不算它，和原版一样；alpha 低于 4 的字直接跳过，原版 Font 会把这种颜色当成不透明。
 public final class UiText {
     private UiText() {
     }
@@ -35,21 +29,17 @@ public final class UiText {
         return Minecraft.getInstance().font;
     }
 
-    /** 一个字体像素合多少界面像素：k / s。 */
     private static float unit(TextRole role) {
         int s = UiCanvas.current().s();
         return Skins.current().textScale(role, s) / (float) s;
     }
 
-    /** 一个字体像素合多少界面像素（输入框按鼠标位置找字符时用）。 */
     static float fontUnit(TextRole role) {
         return unit(role);
     }
 
-    /** 宽度 fontPx 个字体像素里能放下 text 的前几个字符（按字符边界，不拆补充平面字符）。 */
     static int indexAtWidth(String text, float widthUi, TextRole role) {
         float u = unit(role);
-        // 落在一个字的右半边就算到它后面
         String s = text;
         int best = 0;
         float acc = 0f;
@@ -71,12 +61,11 @@ public final class UiText {
         draw(g, text.getVisualOrderText(), x, y, role, argb);
     }
 
-    /** 画一行已经排好版的字（{@link #wrap} / {@link #ellipsize} 的结果）。 */
     public static void draw(GuiGraphics g, FormattedCharSequence text, float x, float y, TextRole role, int argb) {
-        drawRaw(g, text, x, y, role, Opacity.apply(argb), false);
+        drawRaw(g, text, x, y, role, Opacity.apply(pers.roinflam.structworkshop.client.ui.theme.Ui.skin().ink(argb)),
+                false);
     }
 
-    /** 按主题给的字样画（颜色 + 阴影开关）。 */
     public static void draw(GuiGraphics g, Component text, float x, float y, TextRole role, TextStyle style) {
         draw(g, text.getVisualOrderText(), x, y, role, style);
     }
@@ -91,7 +80,6 @@ public final class UiText {
         draw(g, seq, cx - width(seq, role) / 2f, y, role, argb);
     }
 
-    /** 超出 maxWidth 时用省略号截断；返回实际占用的宽度。 */
     public static float drawEllipsized(GuiGraphics g, Component text, float x, float y, float maxWidth, TextRole role,
                                        int argb) {
         FormattedCharSequence seq = ellipsize(text, maxWidth, role);
@@ -99,7 +87,6 @@ public final class UiText {
         return width(seq, role);
     }
 
-    /** 放得下就原样返回，放不下截到能放下为止并接上省略号；连省略号都放不下时返回空行。 */
     public static FormattedCharSequence ellipsize(Component text, float maxWidth, TextRole role) {
         float u = unit(role);
         Font font = font();
@@ -123,7 +110,6 @@ public final class UiText {
         return font().width(text) * unit(role);
     }
 
-    /** 纯文本的宽度。 */
     public static float width(String text, TextRole role) {
         return font().width(text) * unit(role);
     }
@@ -132,15 +118,10 @@ public final class UiText {
         return font().lineHeight * unit(role);
     }
 
-    /**
-     * 字形本身的高度（不含行距，约 8 个字体像素）；把一行字竖直居中放进高 h 的框里：
-     * {@code y = top + (h - glyphHeight) / 2}。
-     */
     public static float glyphHeight(TextRole role) {
         return 8f * unit(role);
     }
 
-    /** 一行字在 [top, top + h] 里竖直居中时的 y（对齐到物理像素）。 */
     public static float centerY(float top, float h, TextRole role) {
         return LayoutMath.snap(top + (h - glyphHeight(role)) / 2f, UiCanvas.current().s());
     }
@@ -157,15 +138,12 @@ public final class UiText {
         }
     };
 
-    /** 换主题时清掉折行缓存（键里没有主题，字级换了会对不上）。 */
     public static void clearCaches() {
         BALANCED.clear();
     }
 
-    /**
-     * 均衡折行（同 CSS text-wrap: balance）：行数和普通折行一样，但取能保持这个行数的最窄宽度，
-     * 各行差不多长，最后一行不会只剩一两个字。一段提示文字每帧都画，结果按（文字、字号、宽度）缓存。
-     */
+    // 取能保持行数的最窄宽度，各行差不多长，最后一行不会只剩一两个字（同 CSS text-wrap: balance）。
+    // 提示文字每帧都画，所以结果按（文字、字号、宽度）缓存。
     public static List<FormattedCharSequence> wrapBalanced(Component text, float maxWidth, TextRole role) {
         int fontPx = Math.max(1, (int) (maxWidth / unit(role)));
         String key = role.ordinal() + "|" + fontPx + "|" + text.getString();
@@ -180,11 +158,8 @@ public final class UiText {
         return out;
     }
 
-    /**
-     * 按字体像素宽度折行。原版 {@code Font.split} 只在空格处断行，一句中文里夹着「512 格」这种空格时，
-     * 会在空格那里早早断开、行尾空出一大截。这里中文字之间、中文和数字 / 字母之间都可以断，
-     * 连续的字母数字（英文单词、数字）不拆开，行首不放逗号句号右括号这类标点（挤回上一行）。
-     */
+    // 原版 Font.split 只在空格处断行，一句中文里夹着「512 格」这种空格时会早早断开、行尾空出一大截。
+    // 这里中文字之间、中文和数字 / 字母之间都可以断，连续的字母数字不拆开，行首不放逗号句号右括号这类标点。
     static List<FormattedCharSequence> wrapCjk(Font font, FormattedText text, int maxPx) {
         List<String> parts = new ArrayList<>();
         List<Style> styles = new ArrayList<>();
@@ -235,7 +210,6 @@ public final class UiText {
                 }
                 if (acc + w[i] > maxPx && i > start) {
                     int at = lastBreak > start ? lastBreak : i;
-                    // 行首不放收尾标点：把它挤回这一行
                     while (at < n && closing(str.charAt(at))) {
                         at++;
                     }
@@ -284,10 +258,7 @@ public final class UiText {
         return Language.getInstance().getVisualOrder(FormattedText.composite(pieces));
     }
 
-    /**
-     * 最后一行只剩一个汉字（后面可带收尾标点）时，从上一行末尾挪一个字下来，避免「复。」这种孤字。
-     * 上一行是遇到换行符断开的、或挪完只剩一个字的不动；挪下来的字必须能放在行首。
-     */
+    // 最后一行只剩一个汉字时从上一行末尾挪一个字下来，避免「复。」这种孤字；上一行是换行符断开的、或挪完只剩一个字的不动。
     private static void avoidOrphan(String str, List<int[]> ranges) {
         if (ranges.size() < 2) {
             return;
@@ -307,7 +278,6 @@ public final class UiText {
         last[0] = at;
     }
 
-    /** 第 i 个字符前面能不能断行。 */
     private static boolean canBreakBefore(String s, int i) {
         char prev = s.charAt(i - 1);
         char cur = s.charAt(i);
@@ -352,7 +322,6 @@ public final class UiText {
         }
     }
 
-    /** 颜色已经乘过整体不透明度时用（UiBatch 回放登记的字走这里）。 */
     static void drawRaw(GuiGraphics g, FormattedCharSequence text, float x, float y, TextRole role, int argb,
                         boolean shadow) {
         if ((argb >>> 24) < 4) {
@@ -368,12 +337,10 @@ public final class UiText {
         pose.pushPose();
         pose.translate(sx, sy, 0f);
         pose.scale(u, u, 1f);
-        // 坐标已经平移进 pose，用整数重载：浮点重载是 Forge 补的
         g.drawString(font(), text, 0, 0, argb, shadow);
         pose.popPose();
     }
 
-    /** 按 pose 的缩放和平移把界面坐标 v 换成物理像素、取整，再换回来。 */
     private static float snapAbs(float v, float scale, float translate, double guiScale) {
         if (Math.abs(scale) < 1e-6f) {
             return v;

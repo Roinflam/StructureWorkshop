@@ -10,10 +10,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.levelgen.structure.TerrainAdjustment;
 import pers.roinflam.structworkshop.core.SwIds;
 
-/**
- * 参数校验（设计 3.4）。错误不准保存，警告能保存。
- * 每条规则的文字键是 valid.&lt;规则名&gt;，中英文在基础语言文件里；args[0] 通常是字段路径。
- */
+// 错误不准保存，警告能保存。
+// 每条规则的文字键是 valid.规则名，中英文在基础语言文件里；args[0] 通常是字段路径。
 public final class EntryValidator {
     private EntryValidator() {
     }
@@ -43,7 +41,7 @@ public final class EntryValidator {
         return out;
     }
 
-    /** 跟放法走的字段（主放法用原路径，morePlaces 第 k 种的问题路径前面加 "morePlaces.k."，k 从 1 起）。 */
+    // 主放法用原路径，morePlaces 第 k 种的问题路径前面加 "morePlaces.k."，k 从 1 起
     public static boolean perPlacePath(String path) {
         return path.startsWith("position.") || path.equals("blocks.air") || path.equals("terrain.adapt")
                 || path.startsWith("terrain.foundation.") || path.startsWith("terrain.clear.");
@@ -53,7 +51,6 @@ public final class EntryValidator {
         return k == 0 ? path : "morePlaces." + k + "." + path;
     }
 
-    /** 「放在」多选（设计 3.3a）：种数上限、重复的放法；其余几种各按一个单放法条目查位置和地形。 */
     private static void places(StructureEntry e, ValidationContext ctx, List<FieldError> out) {
         List<StructureEntry.PlaceOption> all = e.places();
         if (all.size() > StructureEntry.MAX_PLACES) {
@@ -79,8 +76,6 @@ public final class EntryValidator {
             }
         }
     }
-
-    // ---- 小工具 ----
 
     private static String s(Object o) {
         String t = String.valueOf(o);
@@ -115,12 +110,11 @@ public final class EntryValidator {
         }
     }
 
-    /** 「id」或「#标签」；语法不对返回 null。 */
     private static @Nullable ResourceLocation parseRef(String ref) {
         return ResourceLocation.tryParse(ref.startsWith("#") ? ref.substring(1) : ref);
     }
 
-    /** 检查一个群系 / 方块引用：语法错是错误，注册表里没有只是警告（可能是别的整合包的模组）。 */
+    // 语法错是错误，注册表里没有只是警告（可能是别的模组的）
     private static void checkRef(List<FieldError> out, String path, String ref, boolean biome, ValidationContext ctx) {
         ResourceLocation rl = parseRef(ref);
         if (rl == null) {
@@ -134,8 +128,6 @@ public final class EntryValidator {
             out.add(FieldError.warning(path, biome ? "valid.unknown_biome" : "valid.unknown_block", s(ref)));
         }
     }
-
-    // ---- 各段 ----
 
     private static void id(StructureEntry e, List<FieldError> out) {
         if (!SwIds.validId(e.id())) {
@@ -152,7 +144,7 @@ public final class EntryValidator {
         maxLen(out, "meta.description", m.description(), 256);
         maxLen(out, "meta.category", m.category(), 32);
         if (CategoryKeys.storedLooksWrong(m.category())) {
-            // 只能是警告：旧版本不限制分类名，换 jar 不能让旧结构悄悄退出生成（设计 15.2）
+            // 只能是警告：旧版本不限制分类名，换 jar 不能让旧结构悄悄退出生成
             out.add(FieldError.warning("meta.category", "valid.bad_category", "meta.category"));
         }
         maxCount(out, "meta.tags", m.tags().size(), 8);
@@ -331,7 +323,7 @@ public final class EntryValidator {
             out.add(FieldError.warning("loot.table", "valid.unknown_loot", l.table().toString()));
         }
         maxCount(out, "loot.overrides", l.overrides().size(), StructureEntry.LootRules.MAX_OVERRIDES);
-        // 坐标不是容器、同一坐标写了两条都只是警告：旧版本写得出这两种数据，错误级会让结构换了 jar 就不再生成（设计 15.3）
+        // 坐标不是容器、同一坐标写了两条都只是警告：旧版本写得出这两种数据，错误级会让结构换了 jar 就不再生成
         Set<BlockPos> containers = new HashSet<>(e.template().containers());
         Set<BlockPos> seen = new HashSet<>();
         Set<BlockPos> dup = new HashSet<>();
@@ -348,7 +340,6 @@ public final class EntryValidator {
         }
     }
 
-    /** 和模板尺寸、和别的条目有关的警告。 */
     private static void crossChecks(StructureEntry e, ValidationContext ctx, List<FieldError> out) {
         int longest = Math.max(e.template().size().getX(), e.template().size().getZ());
         int limit = ctx.limits().naturalMaxHorizontal();

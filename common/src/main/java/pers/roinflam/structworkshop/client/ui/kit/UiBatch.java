@@ -24,49 +24,32 @@ import pers.roinflam.structworkshop.client.ui.theme.TextStyle;
 import pers.roinflam.structworkshop.client.ui.theme.Tiling;
 import pers.roinflam.structworkshop.client.ui.theme.Tiling.Span;
 
-/**
- * 一批形状（设计 10.5 的规矩）：不用 Tesselator；同一时间只能开一批；批里只放形状和贴图，
- * 文字、图标、物品用 {@link #text} / {@link #icon} / {@link #item} 登记，close 时画在形状和贴图之上。
- *
- * <p>形状和贴图（{@link #sprite} / {@link #nineSlice} / {@link #tile}）按调用顺序画：调贴图时先把攒着的形状画出去，
- * 再攒贴图；接着画形状时先把攒着的贴图画出去。同一张贴图的连续调用合成一次提交。只画形状的批和以前一样，close 时一次提交。
- * 剪裁区在每次提交时才生效，批开着的时候别改剪裁：贴图前后的两段形状会按不同的剪裁区画，没有贴图时又是同一个，
- * 结果跟着画没画贴图变。要换剪裁先 close 这批再开一批。
- *
- * <p>形状写进 ui-kit 自己的一个 BufferBuilder（只在渲染线程用，256 KB 起，复用不释放），close 时一次
- * {@code BufferUploader.drawWithShader} 提交。不借 Tesselator 是因为原版 {@code GuiGraphics.blit} 也拿它 begin，
- * 批开着时谁 blit 一下就会撞上「Already building!」。顶点按登记那一刻的 pose 变换，批里可以自己 push / pop pose。
- */
+// 不用 Tesselator：原版 GuiGraphics.blit 也拿它 begin，批开着时谁 blit 一下就会撞上「Already building!」；形状写进自己的 BufferBuilder（只在渲染线程用，256 KB 起，复用不释放）。
+// 同一时间只能开一批；批里只放形状和贴图，文字、图标、物品用 text / icon / item 登记，close 时画在形状和贴图之上；顶点按登记那一刻的 pose 变换。
+// 贴图和形状按调用顺序画，交替时先把攒着的那一边画出去；剪裁区在每次提交时才生效，批开着时别改剪裁，要换先 close 再开一批：
+// 贴图前后的两段形状会按不同的剪裁区画，结果会跟着画没画贴图变。
 public final class UiBatch implements AutoCloseable {
     private static final Logger LOGGER = LogUtils.getLogger();
 
-    /** 当前开着的批；只在渲染线程用。 */
     private static UiBatch open;
-    /** 形状用的缓冲（POSITION_COLOR / TRIANGLES），第一次用时建。 */
     private static BufferBuilder shapes;
-    /** 贴图用的缓冲（POSITION_COLOR_TEX / QUADS），第一次用时建。 */
     private static BufferBuilder sprites;
 
     private final GuiGraphics graphics;
     private final int scale;
     private final List<Object> ops = new ArrayList<>();
-    /** 形状缓冲里还没画出去的顶点数。 */
     private int vertices;
-    /** 贴图缓冲里攒着的是哪张图；null = 没有攒着的贴图。 */
     private ResourceLocation spriteTex;
     private boolean closed;
 
-    /** 登记的一行字：pose 拷一份，close 时按它画。 */
     private record TextOp(Matrix4f pose, FormattedCharSequence text, float x, float y, TextRole role, int argb,
                           boolean shadow) {
     }
 
-    /** 登记的一个物品图标（16 × 16 界面像素）。 */
     private record ItemOp(Matrix4f pose, ItemStack stack, float x, float y, float alpha) {
     }
 
     private static final float ITEM_Z_SCALE = 0.01f;
-    /** 这批回放时已经画过物品图标：之后的字要抬到物品前面。 */
     private boolean itemsDrawn;
 
     private UiBatch(GuiGraphics graphics) {
@@ -74,7 +57,6 @@ public final class UiBatch implements AutoCloseable {
         this.scale = UiCanvas.current().s();
     }
 
-    /** 已有批开着时抛 IllegalStateException。 */
     public static UiBatch begin(GuiGraphics g) {
         if (open != null) {
             throw new IllegalStateException("UiBatch 已经开着一批：同一时间只能开一批，"
@@ -93,9 +75,7 @@ public final class UiBatch implements AutoCloseable {
         return open != null;
     }
 
-    /**
-     * 上一帧有批没关（画到一半抛了异常）时丢掉它，免得之后每一批都报「已经开着」。SwScreen 每帧开头调一次。
-     */
+    // 上一帧画到一半抛了异常没关的批要丢掉，免得之后每一批都报「已经开着」。
     static void abandonLeftover() {
         UiBatch b = open;
         if (b != null) {
@@ -106,14 +86,12 @@ public final class UiBatch implements AutoCloseable {
             try {
                 release(shapes.endOrDiscardIfEmpty());
             } catch (IllegalStateException ignored) {
-                // 本来就没在写
             }
             if (b.spriteTex != null) {
                 b.spriteTex = null;
                 try {
                     release(sprites.endOrDiscardIfEmpty());
                 } catch (IllegalStateException ignored) {
-                    // 本来就没在写
                 }
             }
         }
@@ -125,29 +103,24 @@ public final class UiBatch implements AutoCloseable {
         }
     }
 
-    /** 这批所在的 GuiGraphics。 */
     public GuiGraphics graphics() {
         return graphics;
     }
 
-    /** 一个物理像素合多少界面像素。 */
     public float px() {
         return 1f / scale;
     }
 
-    /** 当前界面倍数。 */
     public int scale() {
         return scale;
     }
 
-    /** 把界面像素坐标对齐到物理像素。 */
     public float snap(float v) {
         return Math.round(v * scale) / (float) scale;
     }
 
     public void tri(float x0, float y0, int c0, float x1, float y1, int c1, float x2, float y2, int c2) {
         if (((c0 | c1 | c2) >>> 24) == 0 || Opacity.get() <= 0f) {
-            // 三个顶点都全透明，画了也看不见
             return;
         }
         if (spriteTex != null) {
@@ -159,7 +132,6 @@ public final class UiBatch implements AutoCloseable {
         vertex(m, x2, y2, c2);
     }
 
-    /** 轴对齐矩形，(x0, y0) 到 (x1, y1)，不做对齐。 */
     public void quad(float x0, float y0, float x1, float y1, int argb) {
         tri(x0, y0, argb, x0, y1, argb, x1, y1, argb);
         tri(x0, y0, argb, x1, y1, argb, x1, y0, argb);
@@ -171,17 +143,15 @@ public final class UiBatch implements AutoCloseable {
         vertices++;
     }
 
-    /** 只登记，close 时画在形状之上。 */
     public void text(Component text, float x, float y, TextRole role, int argb) {
         text(text.getVisualOrderText(), x, y, role, argb);
     }
 
-    /** 同上，收已经排好版的一行（{@link UiText#wrap}、{@link UiText#ellipsize} 的结果）。 */
     public void text(FormattedCharSequence text, float x, float y, TextRole role, int argb) {
-        addText(text, x, y, role, argb, pers.roinflam.structworkshop.client.ui.theme.Ui.skin().shadowColorOnly(argb));
+        pers.roinflam.structworkshop.client.ui.theme.UiSkin skin = pers.roinflam.structworkshop.client.ui.theme.Ui.skin();
+        addText(text, x, y, role, skin.ink(argb), skin.shadowColorOnly(argb));
     }
 
-    /** 按主题给的字样登记（颜色 + 阴影开关）。 */
     public void text(Component text, float x, float y, TextRole role, TextStyle style) {
         addText(text.getVisualOrderText(), x, y, role, style.color(), style.shadow());
     }
@@ -200,14 +170,12 @@ public final class UiBatch implements AutoCloseable {
         ops.add(new TextOp(new Matrix4f(graphics.pose().last().pose()), text, x, y, role, c, sh));
     }
 
-    /** 登记一行超宽时带省略号的字，返回实际宽度。 */
     public float textEllipsized(Component text, float x, float y, float maxWidth, TextRole role, int argb) {
         FormattedCharSequence seq = UiText.ellipsize(text, maxWidth, role);
         text(seq, x, y, role, argb);
         return UiText.width(seq, role);
     }
 
-    /** 登记几行字，行距按字级。 */
     public void lines(List<FormattedCharSequence> lines, float x, float y, TextRole role, int argb) {
         float lh = UiText.lineHeight(role);
         for (int i = 0; i < lines.size(); i++) {
@@ -215,8 +183,8 @@ public final class UiBatch implements AutoCloseable {
         }
     }
 
-    /** 只登记，close 时画在形状之上。 */
     public void icon(UiIcon icon, float x, float y, float size, int argb) {
+        argb = pers.roinflam.structworkshop.client.ui.theme.Ui.skin().ink(argb);
         int c = Opacity.apply(argb);
         if ((c >>> 24) == 0) {
             return;
@@ -227,7 +195,6 @@ public final class UiBatch implements AutoCloseable {
         ops.add(new UiDraw.IconOp(new Matrix4f(graphics.pose().last().pose()), icon, snap(x), snap(y), size, c));
     }
 
-    /** 只登记，close 时和字、图标按登记顺序画在形状之上。物品图标 16 × 16 界面像素，乘整体不透明度。 */
     public void item(ItemStack stack, float x, float y) {
         if (stack.isEmpty() || Opacity.get() <= 0f) {
             return;
@@ -237,14 +204,10 @@ public final class UiBatch implements AutoCloseable {
                 Opacity.get()));
     }
 
-    // ================================================================ 贴图
-
-    /** 整块贴图拉伸到 (x, y, w, h)。tint 是顶点色（0xFFFFFFFF = 原色），会乘上整体不透明度。 */
     public void sprite(SpriteRef r, float x, float y, float w, float h, int tint) {
         sprite(r, x, y, w, h, tint, false, false);
     }
 
-    /** 同上，可以左右 / 上下翻转。 */
     public void sprite(SpriteRef r, float x, float y, float w, float h, int tint, boolean flipU, boolean flipV) {
         float u0 = r.u();
         float u1 = r.u() + r.w();
@@ -254,29 +217,17 @@ public final class UiBatch implements AutoCloseable {
                 flipU ? u1 : u0, flipV ? v1 : v0, flipU ? u0 : u1, flipV ? v0 : v1, tint);
     }
 
-    /**
-     * 平铺：从 (originX, originY) 起按贴图块大小一块块铺满 (x, y, w, h)，落在区域边上的块按剩余截掉。
-     * TILE_MIRROR 相邻块交替翻转；STRETCH 等于 {@link #sprite}。
-     */
     public void tile(SpriteRef r, float x, float y, float w, float h, Fill mode, float originX, float originY) {
         tile(r, x, y, w, h, mode, mode, originX, originY, r.w(), r.h(), 0xFFFFFFFF);
     }
 
-    /**
-     * 平铺的完整版：横向按 fx、纵向按 fy 填（书页边条「横向镜像平铺、纵向拉伸」），一块在界面上铺 cellW × cellH
-     * （经典菜单 16 像素的泥土铺成 32 一格），tint 是顶点色（泥土的 0x404040 / 0x202020），会乘上整体不透明度。
-     * 起点 (originX, originY) 给屏幕左上 (0, 0) 就是「对齐屏幕」的铺法。
-     */
     public void tile(SpriteRef r, float x, float y, float w, float h, Fill fx, Fill fy, float originX, float originY,
                      int cellW, int cellH, int tint) {
         region(r.tex(), r.texW(), r.texH(), r.u(), r.v(), r.w(), r.h(), cellW, cellH, x, y, w, h, fx, fy,
                 originX, originY, tint);
     }
 
-    /**
-     * 九宫格：四个角原样，四条边沿长边按 edge 方式填，中间按 center 方式填；目标比两角加起来还窄 / 矮时，
-     * 角按比例让出（取靠外的那部分）。平铺从各块自己的左上角起算。
-     */
+    // 目标比两角加起来还窄 / 矮时，角按比例让出，取靠外的那部分
     public void nineSlice(NineSlice n, float x, float y, float w, float h) {
         if (w <= 0f || h <= 0f) {
             return;
@@ -311,12 +262,10 @@ public final class UiBatch implements AutoCloseable {
         float x2 = x + w - rw;
         float y1 = y + th;
         float y2 = y + h - bh;
-        // 四个角：取贴图角上靠外的 lw / rw / th / bh 像素
         cell(tex, tw, tht, su, sv, lw, th, x, y, c);
         cell(tex, tw, tht, su + n.w() - rw, sv, rw, th, x2, y, c);
         cell(tex, tw, tht, su, sv + n.h() - bh, lw, bh, x, y2, c);
         cell(tex, tw, tht, su + n.w() - rw, sv + n.h() - bh, rw, bh, x2, y2, c);
-        // 上下两条边横向按 edge 填，左右两条纵向按 edge 填
         if (midW > 0f && midSrcW > 0) {
             if (th > 0f) {
                 region(tex, tw, tht, su + l, sv, midSrcW, (int) th, midSrcW, (int) th, x1, y, midW, th, n.edge(), Fill.STRETCH,
@@ -343,7 +292,6 @@ public final class UiBatch implements AutoCloseable {
         }
     }
 
-    /** 贴图上 (u, v) 起 w × h 的一块原样画到 (x, y)。 */
     private void cell(ResourceLocation tex, int texW, int texH, float u, float v, float w, float h, float x, float y,
                       int tint) {
         if (w <= 0f || h <= 0f) {
@@ -352,10 +300,7 @@ public final class UiBatch implements AutoCloseable {
         spriteQuad(tex, texW, texH, x, y, x + w, y + h, u, v, u + w, v + h, tint);
     }
 
-    /**
-     * 贴图上 (u, v) 起 srcW × srcH 的一块，在界面上按 cellW × cellH 一块、横纵各按 fx / fy 的方式铺满 (x, y, w, h)。
-     * 切块在界面像素里算，再按 srcW / cellW 换回贴图像素。
-     */
+    // 切块在界面像素里算，再按 srcW / cellW 换回贴图像素
     private void region(ResourceLocation tex, int texW, int texH, int u, int v, int srcW, int srcH, int cellW,
                         int cellH, float x, float y, float w, float h, Fill fx, Fill fy, float originX, float originY,
                         int tint) {
@@ -374,7 +319,6 @@ public final class UiBatch implements AutoCloseable {
         }
     }
 
-    /** 一个贴图四边形；u / v 是贴图像素，u0 &gt; u1 就是左右翻转。 */
     private void spriteQuad(ResourceLocation tex, int texW, int texH, float x0, float y0, float x1, float y1,
                             float u0, float v0, float u1, float v1, int tint) {
         int c = Opacity.apply(tint);
@@ -409,14 +353,13 @@ public final class UiBatch implements AutoCloseable {
         sprites.vertex(m, x1, y0, 0f).color(r, g, bl, a).uv(fu1, fv0).endVertex();
     }
 
-    /** 把攒着的形状画出去，再开一段新的。 */
     private void flushShapes() {
         drawShapes(shapes.endOrDiscardIfEmpty());
         shapes.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
         vertices = 0;
     }
 
-    /** 把攒着的贴图画出去。贴图采样照贴图自己的设置（原版界面贴图是 NEAREST）。 */
+    // 贴图采样照贴图自己的设置，原版界面贴图是 NEAREST
     private void flushSprites() {
         ResourceLocation tex = spriteTex;
         spriteTex = null;
@@ -464,8 +407,8 @@ public final class UiBatch implements AutoCloseable {
         if (open == this) {
             open = null;
         }
-        // 先把形状缓冲结束掉，再画贴图：画贴图时抛了异常，形状缓冲也不会停在「正在写」，下一帧还能照常 begin。
-        // 贴图和形状同一时间只有一边攒着东西（画一边之前先把另一边画出去），所以先后不影响画面
+        // 先把形状缓冲结束掉再画贴图：画贴图时抛了异常，形状缓冲也不会停在「正在写」，下一帧还能照常 begin。
+        // 贴图和形状同一时间只有一边攒着东西，所以先后不影响画面
         BufferBuilder.RenderedBuffer rb = shapes.endOrDiscardIfEmpty();
         vertices = 0;
         if (spriteTex != null) {
@@ -483,7 +426,6 @@ public final class UiBatch implements AutoCloseable {
         }
     }
 
-    /** 按登记顺序画字、图标和物品：相邻的图标合成一次提交，相邻的字在托管模式下一起 flush。 */
     @SuppressWarnings("deprecation")
     private void replayOps() {
         List<UiDraw.IconOp> icons = new ArrayList<>();
@@ -501,8 +443,8 @@ public final class UiBatch implements AutoCloseable {
                 graphics.pose().pushPose();
                 graphics.pose().last().pose().set(io.pose());
                 graphics.pose().translate(io.x(), io.y(), 0f);
-                // renderItem 在 z 150±8 画并写深度，会挡住之后登记的字和 z 50 的吸顶条：只压位置矩阵的 z（法线矩阵不动，
-                // 方块物品的光照不变），压到 1.42～1.58，后面的字抬到 z 2
+                // renderItem 在 z 150±8 画并写深度，会挡住之后登记的字和 z 50 的吸顶条：只压位置矩阵的 z（法线矩阵不动，方块物品光照不变）
+                // 压到 1.42～1.58，后面的字抬到 z 2
                 graphics.pose().last().pose().scale(1f, 1f, ITEM_Z_SCALE);
                 if (io.alpha() < 1f) {
                     RenderSystem.setShaderColor(1f, 1f, 1f, io.alpha());

@@ -5,7 +5,7 @@ import net.minecraft.server.level.ServerPlayer;
 import pers.roinflam.structworkshop.core.SwServices;
 import pers.roinflam.structworkshop.net.NetIo;
 
-/** 应用对一个结构的修改。changesJson 是路径到值的 JSON 补丁；太大时先分片上传，uploadId 不为 0 就取已传完的那份。 */
+// 太大时先分片上传，uploadId 不为 0 就取已传完的那份。
 public record C2SEntryEdit(int reqId, String id, int baseRevision, boolean force, String changesJson,
                            int uploadId) {
     public static final int MAX_ID = 64;
@@ -29,7 +29,6 @@ public record C2SEntryEdit(int reqId, String id, int baseRevision, boolean force
         return new C2SEntryEdit(reqId, id, baseRevision, force, json, buf.readVarInt());
     }
 
-    /** 服务端收到：交给 library 模块的处理器，权限、限流这些检查都在那边统一做。 */
     public void handle(ServerPlayer sender) {
         SwServices.serverNet().handle(sender, this);
     }

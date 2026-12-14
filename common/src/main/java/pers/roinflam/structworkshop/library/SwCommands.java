@@ -83,17 +83,12 @@ import pers.roinflam.structworkshop.service.WorldgenService;
 import pers.roinflam.structworkshop.terrainfit.TerrainFitCommands;
 import pers.roinflam.structworkshop.worldgen.RegrowthQueue;
 
-/**
- * 根命令 /structworkshop 和别名（默认 /sw，第八节整棵树）。玩家按权限节点查，控制台 / 命令方块按 OP 等级。
- *
- * <p>brigadier 不带引号的字符串只允许 0-9 A-Z a-z _ - . +，所以 ID、回收站键用 word()；名称、筛选词、文件名、
- * 多个 ID 一律 greedyString() 放在最后，自己按空格切、自己认 * 和 category:&lt;分类&gt;（分类里有空格时加引号）。
- * 文字一律发 Component.translatable，由客户端的语言文件出。
- */
+// brigadier 不带引号的字符串只允许 0-9 A-Z a-z _ - . +，所以 ID、回收站键用 word()；名称、筛选词、文件名、多个 ID 一律 greedyString() 放在末尾，自己按空格切、自己认 * 和 category:<分类>（分类里有空格时加引号）。
+// 文字一律发 Component.translatable，由客户端的语言文件出。
 public final class SwCommands {
     public static final String ROOT = "structworkshop";
     private static final Logger LOGGER = LogUtils.getLogger();
-    /** 见 {@link #shortRoot()}；每次 RegisterCommandsEvent（开服、/reload）重新记。 */
+    // 每次 RegisterCommandsEvent（开服、/reload）重新记
     private static volatile String shortRoot = ROOT;
     private static final int PAGE = 10;
     private static final long CONFIRM_MS = 10_000L;
@@ -152,13 +147,11 @@ public final class SwCommands {
         return SharedSuggestionProvider.suggest(keys, b);
     };
 
-    /** 多个 ID 的补全：结构 ID、*、category:"分类"。 */
     private static final SuggestionProvider<CommandSourceStack> ID_LIST = (ctx, b) -> {
         Library lib = LibraryModule.current();
         List<String> s = new ArrayList<>(List.of("*"));
         if (lib != null) {
             s.addAll(lib.store().snapshot().all().keySet());
-            // 分类表里的、自带的、结构在用的分类键都列出来
             for (String c : CategoryCommands.suggestions(lib, false)) {
                 s.add("category:" + c);
             }
@@ -179,7 +172,6 @@ public final class SwCommands {
     private static final SuggestionProvider<CommandSourceStack> RARITIES = (ctx, b) ->
             SharedSuggestionProvider.suggest(Stream.of(Rarity.values()).map(r -> r.name().toLowerCase(Locale.ROOT)), b);
 
-    /** places 的值：逗号分隔的简易页放法名，补全最后一个。 */
     private static final SuggestionProvider<CommandSourceStack> PLACES = (ctx, b) -> {
         String typed = b.getRemaining();
         int cut = Math.max(typed.lastIndexOf(','), typed.lastIndexOf(' ')) + 1;
@@ -190,7 +182,6 @@ public final class SwCommands {
     private static final SuggestionProvider<CommandSourceStack> DIR_SUGGEST = (ctx, b) ->
             SharedSuggestionProvider.suggest(DIRS, b);
 
-    /** set 的值：列表字段在 add / remove 之后补群系、方块的 ID 和标签。 */
     private static final SuggestionProvider<CommandSourceStack> VALUES = (ctx, b) -> {
         String path = StringArgumentType.getString(ctx, "path");
         String rem = b.getRemaining();
@@ -239,7 +230,6 @@ public final class SwCommands {
                                     .executes(c -> selOp(c, op, StringArgumentType.getString(c, "dir"))))));
         }
         root.then(sel);
-        // /sw save <id> [entities <none|decor|named_or_leashed|all_non_player>] [name]
         // 不写 entities 时不带实体，和保存框的默认一致；四档和保存框「实体」那一栏同一套过滤（刷怪笼刷的一律不收）。
         // 字面量优先于参数：名字第一个词恰好是 entities 时会被当成这个开关，要这样的名字就先把 entities none 写上。
         LiteralArgumentBuilder<CommandSourceStack> saveEntities = Commands.literal("entities");
@@ -395,12 +385,12 @@ public final class SwCommands {
         shortRoot = shortest;
     }
 
-    /** 最近一次注册时装上的短命令名（配了别名就是别名，否则是全名），提示里拼命令用。 */
+    // 配了别名就是别名，否则是全名，提示里拼命令用
     public static String shortRoot() {
         return shortRoot;
     }
 
-    /** 点一下把命令填进聊天栏（不直接执行，删除这类还要自己确认）。 */
+    // 不直接执行，删除这类还要自己确认
     private static Component fillButton(String command) {
         return Component.literal(command).withStyle(Style.EMPTY.withColor(ChatFormatting.AQUA)
                 .withClickEvent(new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, command))
@@ -426,8 +416,6 @@ public final class SwCommands {
         place.then(id);
         return place;
     }
-
-    // ---- 选区 ----
 
     private static int wand(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
         ServerPlayer p = c.getSource().getPlayerOrException();
@@ -497,9 +485,7 @@ public final class SwCommands {
         return 1;
     }
 
-    // ---- 保存与查看 ----
-
-    /** explicitEntities：命令里写了 entities 开关（写了 none 就是有意不带，不再提示）。 */
+    // 命令里写了 entities 开关（写了 none 就是有意不带，不再提示）
     private static int save(CommandContext<CommandSourceStack> c, @Nullable String name, EntityFilter entities,
                             boolean explicitEntities) throws CommandSyntaxException {
         ServerPlayer p = c.getSource().getPlayerOrException();
@@ -527,11 +513,8 @@ public final class SwCommands {
         return 1;
     }
 
-    /**
-     * 存完没带实体时提示里的两条命令：先删、再带实体重存。命令名用注册时实际装上的短别名（没配就用全名），
-     * 不现读配置：别名只在注册命令时（开服、/reload）装上，热改配置后现读会提示一条还不存在的命令。
-     * 名字和 ID 不一样时重存要把名字带上，不然名字会变成 ID。
-     */
+    // 命令名用注册时实际装上的短别名（没配就用全名），不现读配置：别名只在注册命令时（开服、/reload）装上，热改配置后现读会提示一条还不存在的命令。
+    // 名字和 ID 不一样时重存要把名字带上，不然名字会变成 ID。
     public static String[] saveAgainHint(String id, String name) {
         String cmd = "/" + shortRoot;
         String again = cmd + " save " + id + " entities " + EntityFilter.ALL_NON_PLAYER.getSerializedName();
@@ -541,7 +524,6 @@ public final class SwCommands {
         return new String[]{cmd + " delete " + id, again};
     }
 
-    /** 选区里会被「除玩家外全部」收进去的实体个数（刷怪笼刷的不算）；选区不完整或不在这个维度时 0。 */
     public static int leftBehindEntities(Library lib, ServerPlayer p) {
         SelectionBox sel = lib.selections.get(p.getUUID());
         if (sel == null || !sel.complete() || !p.level().dimension().equals(sel.dim())) {
@@ -589,7 +571,6 @@ public final class SwCommands {
         }
     }
 
-    /** greedy 参数按空格切；双引号里的空格不切（category:"村落 小屋"）。 */
     static List<String> tokens(String s) {
         List<String> out = new ArrayList<>();
         StringBuilder cur = new StringBuilder();
@@ -613,7 +594,6 @@ public final class SwCommands {
         return out;
     }
 
-    /** 解析 &lt;ids&gt;：结构 ID、*（全部）、category:&lt;分类&gt;。不认识的 ID 放进 unknown。 */
     static List<String> resolveIds(Library lib, String text, List<String> unknown) {
         LinkedHashSet<String> out = new LinkedHashSet<>();
         for (String t : tokens(text)) {
@@ -772,7 +752,6 @@ public final class SwCommands {
         return 1;
     }
 
-    /** value 按 JSON 解析，不是合法 JSON 就当字符串；add / remove 开头的往列表里加 / 删一项。 */
     static Map<String, JsonElement> setChange(String path, String value) {
         String v = value.trim();
         if (v.startsWith("add ") || v.startsWith("remove ")) {
@@ -883,10 +862,7 @@ public final class SwCommands {
         return 1;
     }
 
-    /**
-     * 「放在」多选的命令版（设计 3.3a，和简易页一致）：已有的那种放法保留它自己的参数，新加的按主放法套这一档的默认。
-     * 列表顺序就是放法顺序，第一个成主放法。
-     */
+    // 已有的那种放法保留它自己的参数，新加的按主放法套这一档的默认；列表顺序就是放法顺序，第一个成主放法
     private static int places(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
         Library lib = lib();
         String id = StringArgumentType.getString(c, "id");
@@ -1001,7 +977,6 @@ public final class SwCommands {
         return 1;
     }
 
-    /** 要确认的操作：第一次给提示和 [确认]，10 秒内再执行一次才真的做。 */
     private static boolean confirmed(Library lib, CommandSourceStack src, String action) {
         String key = src.getTextName() + "|" + action;
         long now = System.currentTimeMillis();
@@ -1100,8 +1075,6 @@ public final class SwCommands {
         lib.trash().purge(key).thenAccept(n -> ok(src, tr("cmd.purged", n)));
         return 1;
     }
-
-    // ---- 试放、定位、估算（交给世界生成模块） ----
 
     private static boolean worldgenReady(CommandSourceStack src) {
         if (SwServices.worldgen() == WorldgenService.NOOP) {
@@ -1259,9 +1232,6 @@ public final class SwCommands {
         return 1;
     }
 
-    // ---- 导入导出、重新选址、维护 ----
-
-    /** 按记住的缺失方块规则导入（设计 15.4「整批导入、命令导入的默认规则」）。 */
     private static int importFile(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
         Library lib = lib();
         CommandSourceStack src = c.getSource();
@@ -1283,7 +1253,6 @@ public final class SwCommands {
         return 1;
     }
 
-    /** 记住的缺失方块规则的补全：原名带冒号等字符时加上英文双引号。 */
     private static final SuggestionProvider<CommandSourceStack> RULE_NAMES = (ctx, b) -> {
         Library lib = LibraryModule.current();
         List<String> names = new java.util.ArrayList<>();
@@ -1332,7 +1301,6 @@ public final class SwCommands {
         return 1;
     }
 
-    /** 分类名的补全：按空格切开后补最后一个词。 */
     private static final SuggestionProvider<CommandSourceStack> CATEGORY_ARGS = (ctx, b) -> {
         Library lib = LibraryModule.current();
         List<String> s = lib == null ? List.of() : CategoryCommands.suggestions(lib, true);
@@ -1391,7 +1359,7 @@ public final class SwCommands {
         reportConfig(src, o, "msg.config_reloaded");
     }
 
-    /** 配置界面保存后给房主的回报，格式和 /sw reload 一样，只是开头一句不同；没有变化时不报。 */
+    // 格式和 /sw reload 一样，只是开头一句不同；没有变化时不报
     public static void reportConfigSaved(CommandSourceStack src, ConfigReload.Outcome o) {
         if (!o.ok() || !o.changes().isEmpty() || o.corrected()) {
             reportConfig(src, o, "config.saved");
@@ -1458,7 +1426,7 @@ public final class SwCommands {
             ok(src, Component.literal(l.isHeader() ? " ▸ " : l.ok() ? " ✔ " : " ✘ ").withStyle(l.isHeader()
                     ? ChatFormatting.GRAY : l.ok() ? ChatFormatting.GREEN : ChatFormatting.RED).append(l.label()));
         }
-        // 事后清树（5.6）：本区块是否还在排队，以及开服以来的累计耗时
+        // 本区块是否还在排队，以及开服以来的累计耗时
         RegrowthQueue.Totals rt = RegrowthQueue.totals();
         ok(src, tr("cmd.debug_regrowth", tr(RegrowthQueue.pending(src.getLevel(),
                         new ChunkPos(BlockPos.containing(src.getPosition()))) ? "cmd.debug_regrowth.pending"

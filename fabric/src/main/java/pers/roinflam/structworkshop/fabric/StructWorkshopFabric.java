@@ -14,7 +14,6 @@ import pers.roinflam.structworkshop.net.SwNetwork;
 import pers.roinflam.structworkshop.platform.fabric.FabricConfigBackups;
 import pers.roinflam.structworkshop.terrainfit.TerrainFitFeature;
 
-/** 先后照 Forge 入口的构造器：注册、配置、网络、各模块登记服务，再挂事件。 */
 public final class StructWorkshopFabric implements ModInitializer {
     @Override
     public void onInitialize() {

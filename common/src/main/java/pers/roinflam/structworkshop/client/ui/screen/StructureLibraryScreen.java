@@ -61,6 +61,7 @@ import pers.roinflam.structworkshop.client.ui.screen.logic.SaveIds;
 import pers.roinflam.structworkshop.client.ui.screen.widget.MenuPopover;
 import pers.roinflam.structworkshop.client.ui.screen.widget.Paint;
 import pers.roinflam.structworkshop.client.ui.theme.LayoutStrategy;
+import pers.roinflam.structworkshop.client.ui.theme.MoonlitKit;
 import pers.roinflam.structworkshop.client.ui.theme.Part;
 import pers.roinflam.structworkshop.client.ui.theme.PartState;
 import pers.roinflam.structworkshop.client.ui.theme.Skins;
@@ -90,12 +91,7 @@ import pers.roinflam.structworkshop.net.s2c.S2CEditResult;
 import pers.roinflam.structworkshop.net.s2c.S2CRequestFailed;
 import pers.roinflam.structworkshop.platform.Platform;
 
-/**
- * 结构库（设计 10.2）：顶栏、左边的结构列表、右边的详情。断点、密度按 {@link LibraryLayout} 算。
- * 界面开着时订阅库变更推送；列表、详情、草稿都在 {@link LibraryClientState} 里，关了再开还在。
- */
 public final class StructureLibraryScreen extends SwScreen {
-    /** 关了再开时保留的界面偏好（模式、排序、筛选、标签页、预览折叠）。 */
     private static final class Prefs {
         static Boolean pro;
         static Sort sort = Sort.MODIFIED;
@@ -105,15 +101,13 @@ public final class StructureLibraryScreen extends SwScreen {
         static int proTab;
         static boolean previewCollapsed;
         static boolean userExpanded;
-        /** 当前来源是「游戏内结构」。 */
         static boolean natives;
         @Nullable
         static String lastSelected;
-        /** 参数页各分组展开没有，按 {@link SettingGroup#key()} 记；没记过的算展开。 */
         static final java.util.Map<String, Boolean> groupOpen = new java.util.HashMap<>();
 
         static {
-            // 筛选里记的分类键跟着分类表走：改名换成新键，失效的去掉（界面关着也照做，再开时不残留）
+            // 界面关着也要跟着改，不然再开时筛选里留着失效的分类键
             LibraryClientState.get().addKeyFixer(f -> {
                 Set<String> next = f.apply(filter.categories());
                 if (next != filter.categories()) {
@@ -123,16 +117,13 @@ public final class StructureLibraryScreen extends SwScreen {
         }
     }
 
-    /** 参数页分组的折叠状态（关了界面再开、换结构都记着）。 */
     static java.util.Map<String, Boolean> groupOpen() {
         return Prefs.groupOpen;
     }
 
     private static final long DETAIL_DEBOUNCE_MS = 150L;
-    /** 分类栏里那一列离栏四边的距离、栏底留给分隔线和「新建分类」的高（工坊的量，规格 7.1）。 */
     private static final float CAT_INSET = 4f;
     private static final float CAT_FOOTER_H = 18f;
-    /** 分类弹层（「移动到分类…」、窄窗口下拉的最小宽）和分类右键菜单的宽。 */
     private static final float CAT_POPOVER_W = 200f;
     private static final float CAT_MENU_W = 160f;
     private static final long SEARCH_DEBOUNCE_MS = 120L;
@@ -151,20 +142,16 @@ public final class StructureLibraryScreen extends SwScreen {
     private long queryAt;
     private long detailAt;
     private boolean xsDetail;
-    /** 单栏详情页上选中的结构没了，下一个 tick 回列表。 */
     private boolean backPending;
     private boolean listDirty = true;
     private List<String> visibleIds = new ArrayList<>();
     private LibraryLayout layout;
 
-    // 控件（buildLayout 里建）
     private SwTextField search;
     private SwButton filterBtn;
-    /** 顶栏太窄：「筛选」只剩图标（有条件时图标后跟个数）。 */
     private boolean filterIconOnly;
     @Nullable
     private String laidLinks;
-    /** 顶栏放不下排序下拉，排序挪进「…」菜单。 */
     private boolean sortInMenu;
     private SwDropdown<Sort> sortDd;
     private SwIconButton orderBtn;
@@ -174,7 +161,6 @@ public final class StructureLibraryScreen extends SwScreen {
     private SwWidget closeBtn;
     private SwButton backBtn;
     private SwWidget importBtn;
-    /** 这次排版时「筛选」只剩图标的宽（随条件个数变），个数的位数变了要重排。 */
     private float filterIconW;
     private SwList<String> list;
     private EntryRowRenderer rows;
@@ -184,20 +170,17 @@ public final class StructureLibraryScreen extends SwScreen {
     private SwButton giveWandBtn;
     private SwButton clearFilterBtn;
     private Paint footer;
-    /** LG 的分类栏（版式给了 categories 时才有）、栏底的「新建分类」、窄窗口列表顶上的分类下拉。 */
     @Nullable
     private CategoryList catList;
     @Nullable
     private SwButton newCatBtn;
     @Nullable
     private CategoryDropdown catDropdown;
-    /** 刚在分类栏里新建的分类，表推送到了、列表刷新时把它滚进来。 */
     @Nullable
     private String revealCategory;
 
     private final NativeSourceView nativeView = new NativeSourceView(this);
     private final Runnable nativeListener = () -> nativeView.onStateChanged();
-    /** 上一次排版建的是游戏内结构；两个来源的列表各记各的滚动位置和折叠状态，切回来时还原。 */
     private boolean builtNative;
     @Nullable
     private SwList.Anchor libAnchor;
@@ -228,14 +211,11 @@ public final class StructureLibraryScreen extends SwScreen {
         }
     }
 
-    // ================================================================ 给详情面板和标签页用
-
     @Nullable
     String selectedId() {
         return selected;
     }
 
-    /** 列表里现在显示的结构（按显示顺序）；分组显示时 grouped 为真。给进度主题的行定第一行、最后一行。 */
     List<String> visibleIds() {
         return visibleIds;
     }
@@ -244,7 +224,6 @@ public final class StructureLibraryScreen extends SwScreen {
         return LibraryQuery.grouped(Prefs.sort);
     }
 
-    /** 当前选中结构的名字（二级窗口标题下的上下文行用）；没选中是 null。 */
     @Nullable
     String selectedName() {
         if (Prefs.natives) {
@@ -254,7 +233,6 @@ public final class StructureLibraryScreen extends SwScreen {
         return s == null ? selected : s.name();
     }
 
-    /** 槽比高宽出一倍以上时放带字按钮（经典菜单底栏的「更多」「关闭」），否则放图标钮。 */
     private static boolean textSlot(LibraryLayout l, Slot s) {
         Rect r = l.slot(s);
         return l.has(s) && r.w() > 2f * r.h();
@@ -267,16 +245,12 @@ public final class StructureLibraryScreen extends SwScreen {
         return layout;
     }
 
-    /** 结构库的版式由当前主题定。 */
     private LibraryLayout computeLayout(float w, float h) {
         return Skins.current().libraryLayout().compute(new LayoutStrategy.Input(w, h, xsDetail,
                 Prefs.previewCollapsed, Prefs.userExpanded, pro()));
     }
 
-    /**
-     * 按版式落点表摆一个顶栏控件；表里没有这个槽、或者给的宽高不大于 0（窗口太窄被挤没了），就藏起来，
-     * 点不中也 Tab 不到（和弹窗的 {@code SwModal.set} 同一个判法）。控件每次排版都重建，不用把 visible 改回来。
-     */
+    // 窄到被挤没的控件藏起来，点不中也 Tab 不到；控件每次排版都重建，不用把 visible 改回来
     private static void place(SwWidget wd, LibraryLayout l, Slot s) {
         Rect r = l.slot(s);
         if (!l.has(s) || r.w() <= 0f || r.h() <= 0f) {
@@ -310,7 +284,6 @@ public final class StructureLibraryScreen extends SwScreen {
         }
     }
 
-    /** 切简易 / 专业：尽量留在对应页（简易「生成」↔ 专业「分布」，概览、容器各自对应）。 */
     void setPro(boolean pro, int proTab) {
         if (pro == pro()) {
             if (pro) {
@@ -341,19 +314,14 @@ public final class StructureLibraryScreen extends SwScreen {
         listDirty = true;
     }
 
-    // ================================================================ 排版
-
     @Override
     protected void buildLayout(float w, float h) {
-        // 重建（换主题、改窗口大小）前记下列表滚到哪一条、收起了哪些组，建好后按新行高换算回去
         if (list != null && !builtNative) {
             libAnchor = list.anchor();
             libCatScroll = catList != null ? catList.scroll() : 0f;
         }
         SwList.Anchor keepList = libAnchor;
         float keepCatScroll = libCatScroll;
-        // 新建按钮和模式分段的宽随文字变，先建出来量好再交给版式
-        // 进度主题的工具条照原型：新建、导入只写字，简易 / 专业是两颗独立按钮，搜索框不带放大镜
         boolean adv = Ui.skin().sectionBars();
         newBtn = new SwButton(Names.t("library.new"), SwButton.Style.PRIMARY, this::onNew).icon(adv ? null : UiIcon.PLUS);
         modeSeg = new SwSegmented<>(List.of(SwDropdown.Option.of(false, Names.t("library.mode.simple")),
@@ -367,13 +335,12 @@ public final class StructureLibraryScreen extends SwScreen {
                 .glyph((b, gx, gy) -> AdvancementMasks.BACK.paint(b, gx, gy), 8f, 6f)
                 : new SwButton(Names.t("library.back"), SwButton.Style.GHOST, this::backToList)
                 .icon(UiIcon.CHEVRON_LEFT).size(SwButton.Size.SM);
-        // 进度主题照原型：箭头 8、和字隔 6，左右各空 7
         float backW = book() ? SwButton.BACK_ARROW_W + SwButton.BACK_ARROW_GAP
                 + UiText.width(Names.t("library.back"), TextRole.BODY)
                 : adv ? 28f + UiText.width(Names.t("library.back"), TextRole.BODY) : back.preferredWidth();
         sourceSeg = new SwSegmented<>(List.of(SwDropdown.Option.of(false, Names.t("native.source.mine")),
                 SwDropdown.Option.of(true, Names.t("native.source.natives"))), Prefs.natives,
-                v -> switchSource(Boolean.TRUE.equals(v))).fitContent(true).separate(adv);
+                v -> switchSource(Boolean.TRUE.equals(v))).fitContent(true).separate(adv).bookmarks(true);
         filterIconW = filterIconWidth();
         laidLinks = laidLinksKey();
         layout = Skins.current().libraryLayout().compute(new LayoutStrategy.Input(w, h, xsDetail,
@@ -384,8 +351,6 @@ public final class StructureLibraryScreen extends SwScreen {
         LibraryLayout l = layout;
         float bh = Ui.metrics().buttonH();
 
-        // 顶栏控件的位置全部照版式的落点表；表里没有的控件不显示（排序进「…」菜单）
-        // 槽比高宽出一倍以上（经典菜单的底栏按钮）就用带字按钮，否则是图标钮
         closeBtn = addSw(textSlot(l, Slot.CLOSE)
                 ? new SwButton(Names.t("library.close"), SwButton.Style.SECONDARY, this::onClose)
                 : new SwIconButton(UiIcon.CLOSE, Names.t("library.close"), this::onClose));
@@ -402,7 +367,6 @@ public final class StructureLibraryScreen extends SwScreen {
             return;
         }
         builtNative = false;
-        // 导入：给的宽不比高大就是 16 的图标钮，否则是带字的次要按钮；没有槽时进「…」菜单
         Rect ir = l.slot(Slot.IMPORT);
         if (l.has(Slot.IMPORT) && ir.w() <= ir.h()) {
             importBtn = addSw(new SwIconButton(UiIcon.IMPORT, Names.t("import.title"), this::openImport));
@@ -427,8 +391,7 @@ public final class StructureLibraryScreen extends SwScreen {
             listDirty = true;
         }));
         orderBtn.toggled(Prefs.asc);
-        // 顶栏有排序下拉但没有升降序钮（经典菜单）时，「…」里照样有排序项，升降序在它的二级菜单里换
-        // 图册没有升降序钮，升降序在排序自己的纸条里
+        // 经典菜单有排序下拉没有升降序钮，升降序放进「…」里排序的二级菜单；图册的升降序在排序自己的纸条里
         sortInMenu = !l.has(Slot.SORT) || !l.has(Slot.SORT_DIR) && !book();
         search = addSw(new SwTextField(Names.t("library.search"), 64, v -> {
             pendingQuery = v;
@@ -439,7 +402,6 @@ public final class StructureLibraryScreen extends SwScreen {
         search.setValue(typed);
         pendingQuery = typed;
         place(search, l, Slot.SEARCH);
-        // 版式给的就是图标宽（方块，或图标后跟个数）时只画图标；没有筛选槽时它在「…」菜单里，用完整的字
         Rect fr = l.slot(Slot.FILTER);
         filterIconOnly = l.has(Slot.FILTER) && fr.w() <= filterIconW + 0.01f;
         filterBtn = addSw(new SwButton(filterLabel(), SwButton.Style.SECONDARY, this::openFilter).icon(UiIcon.FILTER)
@@ -449,7 +411,6 @@ public final class StructureLibraryScreen extends SwScreen {
         place(sortDd, l, Slot.SORT);
         place(orderBtn, l, Slot.SORT_DIR);
 
-        // 列表
         rows = new EntryRowRenderer(this);
         list = new SwList<>(rows);
         list.compact(l.compact());
@@ -462,7 +423,6 @@ public final class StructureLibraryScreen extends SwScreen {
         list.onContextMenu((id, at) -> openRowMenu(id));
         Rect lr = l.list();
         float footerH = 18f;
-        // 窄窗口下列表面板顶上是分类下拉，列表从下拉底下 4 开始，底边不变
         float listTop = l.has(Slot.CATEGORY_DROPDOWN) ? l.slot(Slot.CATEGORY_DROPDOWN).bottom() + 4f : lr.y() + 4f;
         if (l.listVisible()) {
             addSw(list).bounds(lr.x(), listTop, lr.w(), lr.bottom() - footerH - 4f - listTop);
@@ -471,7 +431,6 @@ public final class StructureLibraryScreen extends SwScreen {
         footer.bounds(lr.x(), lr.bottom() - footerH, lr.w(), footerH);
         footer.visible = l.listVisible();
         if (l.flatPanels()) {
-            // 整屏主题：列表照给的区域原样放，统计行在版式给的位置（经典菜单在列表栏头），没给就不显示
             Rect sr = l.listStats();
             list.bounds(lr.x(), lr.y(), lr.w(), lr.h());
             if (book()) {
@@ -481,7 +440,6 @@ public final class StructureLibraryScreen extends SwScreen {
             footer.bounds(sr.x(), sr.y(), sr.w(), sr.h());
             footer.visible = l.listVisible() && !sr.isEmpty();
         } else if (!l.listStats().isEmpty()) {
-            // 统计行在列表外面（进度写在窗口底那一条上），列表占满给的区域
             Rect sr = l.listStats();
             if (l.listVisible()) {
                 // 进度树从列表左上角起排，右边让出滚动条 6 + 空 2
@@ -490,7 +448,6 @@ public final class StructureLibraryScreen extends SwScreen {
                 list.rowInsets(0f, 0f, 2f);
             }
             footer.bounds(sr.x(), sr.y(), sr.w(), sr.h());
-            // 单栏的详情也有这一行，写当前结构的名称和 ID
             footer.visible = l.listVisible() || Ui.skin().sectionBars();
         }
         batch = addSw(new BatchBar(this));
@@ -513,11 +470,9 @@ public final class StructureLibraryScreen extends SwScreen {
         float gw = Math.max(120f, giveWandBtn.preferredWidth());
         giveWandBtn.bounds(body.x() + (body.w() - gw) / 2f, body.y() + body.h() / 2f + 60f, gw, UiTheme.H_LG);
 
-        // 分类：LG 单开一栏（列在栏里四边各空 4、底下留 22 给分隔线和「新建分类」），其余是列表顶上的下拉
         Rect cr = l.categories();
         catList = null;
         if (!cr.isEmpty()) {
-            // 图册的「新建分类…」是栏里最后一行可点文字，不另放按钮
             catList = addSw(new CategoryList(barHost(), true,
                     Ui.skin() instanceof pers.roinflam.structworkshop.client.ui.theme.BookSkin, true));
             catList.bounds(cr.x() + CAT_INSET, cr.y() + CAT_INSET, cr.w() - 2 * CAT_INSET,
@@ -543,7 +498,6 @@ public final class StructureLibraryScreen extends SwScreen {
             place(catDropdown, l, Slot.CATEGORY_DROPDOWN);
         }
 
-        // 详情
         DetailPanel old = detail;
         detail = addSw(new DetailPanel(this));
         detail.setLayout(l);
@@ -555,14 +509,13 @@ public final class StructureLibraryScreen extends SwScreen {
             old.close();
         }
         detail.show(selected);
-        // 单栏详情头最左的「返回列表」：加在详情后面，压在详情面板上面才点得到
+        // 「返回列表」加在详情后面，压在详情面板上面才点得到
         if (l.has(Slot.BACK)) {
             backBtn = addSw(back);
             place(backBtn, l, Slot.BACK);
         } else {
             backBtn = null;
         }
-        // 图册右页底的翻页：一个结构一页，翻页 = 选中列表里的上一个 / 下一个
         if (l.has(Slot.PAGE_FOOTER) && l.detailVisible()) {
             Rect pf = l.slot(Slot.PAGE_FOOTER);
             // 列表刷新时 visibleIds 整个换掉，这里每次现取，不能绑定在建控件时的那个列表上
@@ -579,7 +532,6 @@ public final class StructureLibraryScreen extends SwScreen {
         }
     }
 
-    /** 游戏内结构来源的顶栏其余控件、列表、详情；新建、导入、模式、新建分类这几个槽版式不给。 */
     private void buildNative(LibraryLayout l, boolean adv, SwButton back) {
         if (detail != null) {
             detail.close();
@@ -662,10 +614,8 @@ public final class StructureLibraryScreen extends SwScreen {
         }
     }
 
-    /** 切来源前先看当前这边有没有没应用的改动。 */
     private void switchSource(boolean natives) {
         if (sourceSeg != null) {
-            // 取消的话分段要回到原值；切过去了重建时会照新值再建
             sourceSeg.setValue(Prefs.natives, false);
         }
         if (natives == Prefs.natives) {
@@ -682,7 +632,6 @@ public final class StructureLibraryScreen extends SwScreen {
         });
     }
 
-    /** 游戏内结构的内容页「在结构库中查看」：切回我的结构并选中这个条目。 */
     void openInLibrary(String id) {
         if (!Prefs.natives) {
             select(id);
@@ -697,7 +646,7 @@ public final class StructureLibraryScreen extends SwScreen {
         });
     }
 
-    // 给 NativeSourceView 用：addSw、currentPopover 是 protected，同包的类调不到
+    // addSw、currentPopover 是 protected，NativeSourceView 够不着
 
     <W extends SwWidget> W addNative(W w) {
         return addSw(w);
@@ -724,7 +673,6 @@ public final class StructureLibraryScreen extends SwScreen {
         rebuildWidgets();
     }
 
-    /** 游戏内结构列表刷新后，顶栏「筛选」上的个数跟着变。 */
     void nativeRefreshed() {
         if (filterBtn != null) {
             filterBtn.label(filterLabel());
@@ -736,10 +684,6 @@ public final class StructureLibraryScreen extends SwScreen {
         return Prefs.natives ? nativeView.filter().activeCount() : Prefs.filter.activeCount();
     }
 
-    /**
-     * 顶栏里按字宽排的几样想要的宽（图册的可点文字和书下按钮用；工坊按自己的固定宽排，不看）：
-     * 下拉类是字 + 隔 2 + 5 宽的小三角，书下按钮是字 + 两边各 6。
-     */
     private String laidLinksKey() {
         if (Prefs.natives) {
             return filterLabel().getString() + "|" + nativeView.sort() + "|" + nativeView.dropdownLabel(book())
@@ -786,7 +730,6 @@ public final class StructureLibraryScreen extends SwScreen {
         return out;
     }
 
-    /** 进度主题的筛选钮只画漏斗：有条件时换金框，条件数照物品堆叠数写在右下角。 */
     private void filterMark() {
         int n = filterCount();
         boolean on = Ui.skin().sectionBars() && filterIconOnly && n > 0;
@@ -804,7 +747,6 @@ public final class StructureLibraryScreen extends SwScreen {
         return n == 0 ? Names.t("library.filter") : Names.t("library.filter_count", n);
     }
 
-    /** 「筛选」只剩图标时的宽：没有条件是按钮高的方块，有条件时图标后跟个数（左右各留 8）。 */
     private float filterIconWidth() {
         int n = filterCount();
         float bh = Ui.metrics().buttonH();
@@ -836,7 +778,6 @@ public final class StructureLibraryScreen extends SwScreen {
         clearFilterBtn.visible = noMatch && layout.listVisible();
         detail.visible = layout.detailVisible() && !empty;
         batch.visible = multi.size() > 1 && layout.listVisible();
-        // 分类栏在列表到了以后才画行（之前的个数都是 0）；下拉跟着列表走，库是空的时候不显示
         if (catList != null) {
             catList.visible = ready;
         }
@@ -854,12 +795,9 @@ public final class StructureLibraryScreen extends SwScreen {
             importBtn.tooltip(SwTooltip.of(Names.t("library.need_edit")));
         } else {
             newBtn.tooltip(null);
-            // 图标钮的悬停说明就是它的名字
             importBtn.tooltip(importBtn instanceof SwButton ? null : SwTooltip.of(Names.t("import.title")));
         }
     }
-
-    // ================================================================ 列表
 
     private void onStateChanged() {
         listDirty = true;
@@ -919,7 +857,7 @@ public final class StructureLibraryScreen extends SwScreen {
         }
         list.setSelection(sel);
         if (selected != null && st.loaded() && st.summary(selected) == null) {
-            // 选中的被删了（或者被别人改了 ID 而没收到映射）；单栏详情页上就回列表（这里可能在建界面途中，留到 tick 里回）
+            // 这里可能在建界面途中，单栏详情页回列表留到 tick 里做
             selected = null;
             detail.show(null);
             backPending = xsDetail;
@@ -935,7 +873,6 @@ public final class StructureLibraryScreen extends SwScreen {
         refreshVisibility();
     }
 
-    /** 分类栏、分类下拉跟着分类表、列表、筛选走（筛选弹层改的是同一个集合，两边一起变）。 */
     private void refreshCategories() {
         List<Category> cats = st.categories();
         if (catList != null) {
@@ -951,7 +888,6 @@ public final class StructureLibraryScreen extends SwScreen {
         }
     }
 
-    /** 分类下拉上的字：「全部结构 · 10」「民居 · 3」，选了几项时「已选 N 个分类」。 */
     private Component categoryDropdownLabel(List<Category> cats) {
         Set<String> sel = Prefs.filter.categories();
         String key = CategoryRows.dropdownKey(sel);
@@ -959,7 +895,6 @@ public final class StructureLibraryScreen extends SwScreen {
             return Names.t("category.selected_many", sel.size());
         }
         if (book()) {
-            // 图册的下拉是搜索行里一段可点文字，只写分类名
             return CategoryModel.ALL.equals(key) ? Names.t("category.all") : CategoryNames.display(key);
         }
         int n = 0;
@@ -1014,7 +949,6 @@ public final class StructureLibraryScreen extends SwScreen {
         multi.clear();
         anchor = id;
         if (layout.singleColumn()) {
-            // 单栏：点一下就进详情（四套主题一致，规格 1.3）；有没应用的修改时照常先问
             if (id.equals(selected)) {
                 openXsDetail();
             } else {
@@ -1028,7 +962,6 @@ public final class StructureLibraryScreen extends SwScreen {
         select(id);
     }
 
-    /** 选中一个结构；当前结构有没应用的改动时先问一句。 */
     public void select(String id) {
         if (id.equals(selected)) {
             listDirty = true;
@@ -1039,7 +972,6 @@ public final class StructureLibraryScreen extends SwScreen {
 
     private void doSelect(String id) {
         if (detail == null) {
-            // 游戏内结构来源下没有库的详情，只记下来，切回来时选中它
             selected = id;
             Prefs.lastSelected = id;
             return;
@@ -1063,7 +995,6 @@ public final class StructureLibraryScreen extends SwScreen {
         select(visibleIds.get(next));
     }
 
-    /** 当前结构有改动没应用：「放弃对『X』的修改？[继续编辑] [放弃修改] [应用后继续]」。 */
     private void guardDirty(Runnable proceed) {
         if (Prefs.natives) {
             nativeView.guardDirty(proceed);
@@ -1101,9 +1032,6 @@ public final class StructureLibraryScreen extends SwScreen {
         }
     }
 
-    // ================================================================ 操作
-
-    /** 立即启停（不进草稿），配一条带「撤销」的提示。 */
     void setEnabled(List<String> ids, boolean on) {
         // List.of(...) 这类不可变列表的 contains(null) 会直接抛空指针，所以逐个判
         if (ids.isEmpty() || ids.stream().anyMatch(i -> i == null || i.isEmpty())) {
@@ -1114,12 +1042,10 @@ public final class StructureLibraryScreen extends SwScreen {
                 () -> entryAction(on ? EntryAction.DISABLE : EntryAction.ENABLE, ids, "", null)));
     }
 
-    /** 发一个列表 / 菜单操作；成功后跑 onOk（没给就弹默认提示）。 */
     void entryAction(EntryAction action, List<String> ids, String arg, @Nullable Runnable onOk) {
         entryAction(action, ids, arg, onOk, null);
     }
 
-    /** 同上；onFail 非空时失败的回包交给它（回收站恢复时 ID 被占用要弹框换一个）。 */
     void entryAction(EntryAction action, List<String> ids, String arg, @Nullable Runnable onOk,
                      @Nullable java.util.function.Consumer<S2CEditResult> onFail) {
         List<String> copy = List.copyOf(ids);
@@ -1206,10 +1132,6 @@ public final class StructureLibraryScreen extends SwScreen {
                 });
     }
 
-    /**
-     * 「移动到分类…」：在鼠标处弹出分类表（不带「全部」，这几个结构的分类都一样时那一项画成选中），点一项就移过去，
-     * 末尾「新建分类…」先在表里建出来再移进去（规格 7.1）。详情「…」菜单、列表右键菜单和批量条都从这里进。
-     */
     void promptCategory(List<String> ids) {
         if (ids.isEmpty()) {
             return;
@@ -1249,9 +1171,6 @@ public final class StructureLibraryScreen extends SwScreen {
                 st.categories(), common));
     }
 
-    // ================================================================ 分类栏
-
-    /** 分类栏：点一项筛这一类，按住 Ctrl 增减一项（和筛选弹层的分类多选是同一个集合），右键自建分类出菜单。 */
     private CategoryList.Host barHost() {
         return new CategoryList.Host() {
             @Override
@@ -1285,7 +1204,6 @@ public final class StructureLibraryScreen extends SwScreen {
         }
     }
 
-    /** 窄窗口的分类下拉：展开的弹层和分类栏同一套行为，点一项（不按 Ctrl）筛完就收起。 */
     private void openCategoryDropdown() {
         if (catDropdown == null) {
             return;
@@ -1322,10 +1240,6 @@ public final class StructureLibraryScreen extends SwScreen {
                 st.categories(), reveal));
     }
 
-    /**
-     * 右键自建分类：重命名、上移、下移、删除。表外在用的名字（表满或旧数据留下的）没有上移、下移；
-     * 表里的第一项、最后一项对应那一项置灰。全部、未分类、自带分类没有菜单。
-     */
     private void openCategoryMenu(Category c, Rect row) {
         Set<CategoryRows.Action> acts = CategoryRows.actions(c, st.categoryCustom());
         if (acts.isEmpty()) {
@@ -1356,10 +1270,6 @@ public final class StructureLibraryScreen extends SwScreen {
         }
     }
 
-    /**
-     * 重命名：撞上已有分类（自建的同名、或自带分类当前语言的名字）时不算错，确定后问要不要并进去；
-     * 本地查不出、服务端回 EXISTS 时也一样问。只改大小写算普通重命名。
-     */
     private void promptRenameCategory(String key) {
         TextPromptModal.open(this, Names.t("category.rename_title"), Names.t("category.name"), key,
                 Names.t("category.rename_note"), List.of(), v -> {
@@ -1392,7 +1302,6 @@ public final class StructureLibraryScreen extends SwScreen {
         return c.problem() == NameProblem.EXISTS_CUSTOM || c.problem() == NameProblem.EXISTS_PRESET;
     }
 
-    /** 「已有分类『X』。是否将『旧名』并入该分类？其中的 N 个结构将移入『X』。」确定后发 MERGE。 */
     private void confirmMergeCategory(String from, String into) {
         int n = CategoryModel.counts(st.summaries()).getOrDefault(from, 0);
         ConfirmModal.open(this, Names.t("category.merge_title"), Names.t("category.confirm_merge",
@@ -1400,7 +1309,6 @@ public final class StructureLibraryScreen extends SwScreen {
                 null, checked -> st.categoryOp(CategoryOp.MERGE, from, into, this::categoryResult));
     }
 
-    /** 删除：空分类直接删；里面还有结构的先确认，这些结构变成未分类。 */
     private void confirmDeleteCategory(Category c) {
         String key = c.key();
         if (c.count() == 0) {
@@ -1412,7 +1320,6 @@ public final class StructureLibraryScreen extends SwScreen {
                 checked -> st.categoryOp(CategoryOp.DELETE, key, "", this::categoryResult));
     }
 
-    /** 分类操作的结果：要提示的（部分没改成、名字不合规、找不到、没权限）弹一条。 */
     private void categoryResult(S2CCategoryResult r) {
         Component msg = CategoryNames.result(r);
         if (msg != null) {
@@ -1420,10 +1327,6 @@ public final class StructureLibraryScreen extends SwScreen {
         }
     }
 
-    /**
-     * 新建分类：单行输入框，名字先在本地查一遍（和自建分类同名、和自带分类的名字相同、表满都不发包）。
-     * 表已满时框一打开就显示上限提示。建好后交给 then；没给时在分类栏里把它滚进来。
-     */
     private void promptNewCategory(@Nullable Consumer<String> then) {
         if (!ClientSession.can(Perm.EDIT)) {
             toasts().show(ToastKind.WARN, Names.t("library.need_edit"));
@@ -1443,7 +1346,6 @@ public final class StructureLibraryScreen extends SwScreen {
                 }), full);
     }
 
-    /** 弹层、菜单挂靠用的一块看不见的区域（不进界面，只给弹层量位置）。 */
     private static SwWidget pointAnchor(float x, float y) {
         return pointAnchor(x, y, 0f, 0f);
     }
@@ -1463,7 +1365,7 @@ public final class StructureLibraryScreen extends SwScreen {
         guardDirty(() -> minecraft.setScreen(SaveStructureScreen.forUpdate(this, id, s == null ? id : s.name())));
     }
 
-    /** 单人时打开 config/structworkshop/&lt;sub&gt;（内置服和本机是同一个 config）。 */
+    // 内置服和本机共用一个 config 目录
     void openConfigFolder(String sub) {
         if (!Minecraft.getInstance().hasSingleplayerServer()) {
             toasts().show(ToastKind.INFO, Names.t("detail.dedicated_files"));
@@ -1503,7 +1405,6 @@ public final class StructureLibraryScreen extends SwScreen {
             nativeView.openFilter(filterBtn.visible ? filterBtn : moreBtn);
             return;
         }
-        // 顶栏窄到放不下筛选钮时从「…」菜单打开，弹层挂在「…」上
         showPopover(new FilterPopover(filterBtn.visible ? filterBtn : moreBtn, Prefs.filter, new ArrayList<>(st.summaries()), f -> {
             Prefs.filter = f;
             listDirty = true;
@@ -1519,7 +1420,6 @@ public final class StructureLibraryScreen extends SwScreen {
                     UiIcon.GRID, () -> switchSource(!Prefs.natives)));
         }
         if (Prefs.natives) {
-            // 游戏内结构没有回收站、导入、新建和模式
             if (!filterBtn.visible) {
                 items.add(MenuPopover.Item.of(filterLabel(), UiIcon.FILTER, this::openFilter));
             }
@@ -1538,7 +1438,6 @@ public final class StructureLibraryScreen extends SwScreen {
             showPopover(new MenuPopover(moreBtn, 200f, items));
             return;
         }
-        // 顶栏放不下的控件进这里：新建、模式（XS）、筛选、排序、导入
         if (!layout.has(Slot.NEW)) {
             items.add(MenuPopover.Item.of(Names.t("library.new"), UiIcon.PLUS, this::onNew).disabled(!edit,
                     Names.t("library.need_edit")));
@@ -1551,7 +1450,7 @@ public final class StructureLibraryScreen extends SwScreen {
             items.add(MenuPopover.Item.of(filterLabel(), UiIcon.FILTER, this::openFilter));
         }
         if (sortInMenu) {
-            // 排序收成一项，点开换成排序方式 + 升降序的二级菜单（六种全列出来时矮窗口会超出屏高）
+            // 六种排序全列出来在矮窗口下会超出屏高，所以收成一项开二级菜单
             items.add(MenuPopover.Item.of(Names.t("library.sort_by", sortName(Prefs.sort)), UiIcon.SORT,
                     () -> openSortMenu(moreBtn)));
         }
@@ -1567,13 +1466,11 @@ public final class StructureLibraryScreen extends SwScreen {
                 minecraft.player.connection.sendCommand("sw reload");
             }
         }).disabled(!admin, Names.t("library.need_admin")));
-        // 界面主题：放最后一项、前面一条分隔线，不受权限限制（规格 6.1）
         items.add(MenuPopover.Item.of(Names.t("library.theme"), UiIcon.SPARKLE, () -> ThemePickerModal.open(this))
                 .separated());
         showPopover(new MenuPopover(moreBtn, 200f, items));
     }
 
-    /** 图册的小册子压到结构库那本书上时，书下按钮排后面垫暗化条。 */
     @Override
     @Nullable
     protected Rect backdropPanel() {
@@ -1588,7 +1485,6 @@ public final class StructureLibraryScreen extends SwScreen {
         return Names.t("library.sort." + s.name().toLowerCase(Locale.ROOT));
     }
 
-    /** 「…」菜单里「排序」的二级菜单：六种排序方式（当前的打勾），分隔线下面升序 / 降序。 */
     private void openSortMenu(SwWidget anchor) {
         List<MenuPopover.Item> items = new ArrayList<>();
         for (Sort s : Sort.values()) {
@@ -1638,7 +1534,6 @@ public final class StructureLibraryScreen extends SwScreen {
         showPopover(new MenuPopover(list, 180f, items));
     }
 
-    /** 批量改稀有度：只改分布方式和两个间距（设计 7.1 的 C2SBatchEdit）。 */
     void batchRarity(List<String> ids, Rarity r) {
         JsonObject o = new JsonObject();
         o.addProperty("placement.mode", "grid");
@@ -1687,8 +1582,6 @@ public final class StructureLibraryScreen extends SwScreen {
         }
     }
 
-    // ================================================================ 拖文件进窗口（P1，只在单人可用）
-
     @Override
     public void onFilesDrop(List<Path> paths) {
         if (!Minecraft.getInstance().hasSingleplayerServer()) {
@@ -1724,11 +1617,8 @@ public final class StructureLibraryScreen extends SwScreen {
         ImportModal.open(this, last);
     }
 
-    // ================================================================ 键盘
-
     @Override
     public boolean keyPressed(int key, int scan, int mods) {
-        // 开着弹层（「…」菜单、下拉、筛选）时 Esc 先关弹层，交给 SwScreen
         if (key == GLFW.GLFW_KEY_ESCAPE && topModal() == null && currentPopover() == null && xsDetail
                 && layout().singleColumn() && !anyTextFocused()) {
             backToList();
@@ -1759,7 +1649,6 @@ public final class StructureLibraryScreen extends SwScreen {
         if (ctrl) {
             switch (key) {
                 case GLFW.GLFW_KEY_F -> {
-                    // 版式没给搜索框（或窄到被挤没）时别把焦点交给看不见的框
                     if (!search.visible) {
                         return false;
                     }
@@ -1845,10 +1734,8 @@ public final class StructureLibraryScreen extends SwScreen {
         Minecraft.getInstance().setScreen(null);
     }
 
-    /**
-     * 每次成为当前界面时登记（和 {@link #removed} 成对）：全屏预览这类子界面会经过 setScreen 再回到同一个实例，
-     * 只在构造时登记的话回来以后就收不到状态通知，服务端也不再推送。
-     */
+    // 每次成为当前界面都要登记：全屏预览这类子界面经 setScreen 回到同一个实例，
+    // 只在构造时登记的话回来就收不到状态通知，服务端也不再推送
     @Override
     public void added() {
         super.added();
@@ -1874,8 +1761,6 @@ public final class StructureLibraryScreen extends SwScreen {
         super.removed();
     }
 
-    // ================================================================ tick
-
     @Override
     public void tick() {
         super.tick();
@@ -1895,13 +1780,10 @@ public final class StructureLibraryScreen extends SwScreen {
                 backToList();
             }
         }
-        // 「筛选」只剩图标时宽随条件个数变：个数变了（0 ↔ 有、位数变）等筛选弹层关了再重排顶栏；
-        // 筛选被挤进「…」菜单时也比，条件少了可能又放得回顶栏
         if ((filterIconOnly || !layout.has(Slot.FILTER)) && currentPopover() == null && topModal() == null
                 && Math.abs(filterIconWidth() - filterIconW) > 0.01f) {
             rebuildWidgets();
         }
-        // 图册的「筛选 N」「排序方式」按字宽排：字变了等弹层关了重排，不然新字被截短
         if ((book() || Ui.skin().sectionBars()) && currentPopover() == null && topModal() == null && laidLinks != null
                 && !laidLinks.equals(laidLinksKey())) {
             rebuildWidgets();
@@ -1927,14 +1809,13 @@ public final class StructureLibraryScreen extends SwScreen {
         }
     }
 
-    // ================================================================ 绘制
-
     @Override
     protected void drawContent(GuiGraphics g, float mx, float my, float pt) {
         LibraryLayout l = layout();
         Rect win = l.win();
         float barH = l.compact() ? 22f : 28f;
         try (UiBatch b = UiBatch.begin(g)) {
+            Ui.skin().libraryBackdrop(b, uiW(), uiH(), l, Prefs.natives);
             Ui.paint(b, Part.WINDOW, PartState.NORMAL, win.x(), win.y(), win.w(), win.h());
             if (Ui.skin() instanceof pers.roinflam.structworkshop.client.ui.theme.BookSkin) {
                 if (Prefs.natives) {
@@ -1952,14 +1833,12 @@ public final class StructureLibraryScreen extends SwScreen {
                 b.quad(win.x(), win.y() + barH + 6f, win.right(), win.y() + barH + 6f + b.px(), Ui.palette().divider());
             }
             if (Ui.skin().centeredTitle()) {
-                // 标题白字在整屏顶上居中，y = 8，没有徽标和数量（原版菜单界面的标题）；单栏看详情时写结构名
                 String sn = l.singleColumn() && xsDetail && (Prefs.natives || selected != null) ? selectedName() : null;
                 Component t = sn == null || sn.isEmpty() ? Names.t("library.title") : Component.literal(sn);
                 float tw = UiText.width(t, TextRole.TITLE);
                 b.text(t, (float) Math.floor((uiW() - tw) / 2f), pers.roinflam.structworkshop.client.ui.theme.ClassicLayout.TITLE_Y,
                         TextRole.TITLE,
                         Ui.style(Tone.TITLE, pers.roinflam.structworkshop.client.ui.theme.Surface.CHROME));
-                // 分类栏头：栏上方那一行（列表栏头放统计的同一行）白字居中
                 Rect cr = l.categories();
                 if (!cr.isEmpty() && l.flatPanels()) {
                     Component ch = Names.t("library.filter.category");
@@ -1969,14 +1848,10 @@ public final class StructureLibraryScreen extends SwScreen {
                             TextRole.BODY, Ui.text(Tone.PRIMARY));
                 }
             }
-            // 徽标在 TITLE 槽左端，标题字从徽标右边 20 起，数量跟在标题后面
             Rect tr = l.slot(Slot.TITLE);
             float x = tr.x();
             float cy = tr.y() + tr.h() / 2f;
-            // 版式不给标题槽（进度主题单栏的详情把详情头并进了工具条）时徽标和标题都不画
-            // 图册的标题只是纸上一行黑字，不带徽标和数量（数量在列表底的统计行里）
             boolean book = Ui.skin() instanceof pers.roinflam.structworkshop.client.ui.theme.BookSkin;
-            // 进度主题照原版进度窗口：只有「结构工坊」几个字，不带徽标和数量
             boolean plainTitle = book || Ui.skin().sectionBars();
             if (l.has(Slot.TITLE) && !plainTitle) {
                 b.icon(UiIcon.LOGO, x, cy - 8f, 16f, 0xFFFFFFFF);
@@ -1991,34 +1866,39 @@ public final class StructureLibraryScreen extends SwScreen {
                 Component count = known && !plainTitle ? Component.literal("· " + shown) : null;
                 float tw = UiText.width(t, TextRole.TITLE);
                 float room = tr.right() - tx;
-                if (tw + (count == null ? 0f : 4f + UiText.width(count, TextRole.CAPTION)) <= room) {
+                // 月夜像素的标题压在窗景上、字大，数量和标题多隔一点
+                float countGap = MoonlitKit.on() ? 8f : 4f;
+                if (tw + (count == null ? 0f : countGap + UiText.width(count, TextRole.CAPTION)) <= room) {
                     b.text(t, tx, ty, TextRole.TITLE, Ui.text(Tone.TITLE, Surface.CHROME));
-                    if (count != null) {
+                    if (count != null && MoonlitKit.on()) {
+                        float countY = (float) Math.floor(ty + UiText.glyphHeight(TextRole.TITLE)
+                                - UiText.glyphHeight(TextRole.CAPTION));
+                        b.text(count, tx + tw + countGap, countY, TextRole.CAPTION,
+                                pers.roinflam.structworkshop.client.ui.theme.TextStyle.shadowed(Ui.text(Tone.HINT)));
+                    } else if (count != null) {
                         b.text(count, tx + tw + 4f, cy - UiText.glyphHeight(TextRole.CAPTION) / 2f + 1f,
                                 TextRole.CAPTION, Ui.text(Tone.HINT));
                     }
                 } else if (room > 0f) {
-                    // 版式把标题槽缩窄了（窄窗口、长标题）：字截短，数量不画
                     b.textEllipsized(t, tx, ty, room, TextRole.TITLE, Ui.text(Tone.TITLE, Surface.CHROME));
                 }
             }
-            // 分类栏：面板，底下留 18 给「新建分类」，上面一条分隔线（和列表底的统计行同一种线）
+            boolean sheets = MoonlitKit.on();
+            if (sheets) {
+                moonlitSheets(b, l);
+            }
             Rect cr = l.categories();
-            if (!cr.isEmpty() && !book) {
+            if (!cr.isEmpty() && !book && !sheets) {
                 Ui.paint(b, Part.PANEL, PartState.NORMAL, cr.x(), cr.y(), cr.w(), cr.h());
-                // 整屏主题的分类列占满整栏、「新建分类」在底栏，没有这条线
                 if (!l.flatPanels()) {
                     float ly = cr.bottom() - CAT_FOOTER_H;
                     b.quad(cr.x() + 6f, ly, cr.right() - 6f, ly + b.px(), Ui.palette().divider());
                 }
             }
-            // 列表栏
-            if (l.listVisible()) {
+            if (l.listVisible() && !sheets) {
                 Rect lr = l.list();
                 Ui.paint(b, Part.PANEL, PartState.NORMAL, lr.x(), lr.y(), lr.w(), lr.h());
             }
-            // 预览底：图纸蓝 + 两级网格 + 铜色角标（模型由预览控件画在上面）
-            // 预览压在页内容里的版式只有概览页有预览，别的页签不画这块底
             Rect nativePreview = Prefs.natives ? nativeView.previewArea() : null;
             if (nativePreview != null || detail != null && detail.visible && detail.id() != null
                     && !l.previewCollapsed() && detail.previewOnPage()) {
@@ -2026,15 +1906,33 @@ public final class StructureLibraryScreen extends SwScreen {
                 if (Ui.skin().decor() == pers.roinflam.structworkshop.client.ui.theme.Decor.NONE) {
                     Ui.paint(b, Part.PREVIEW_FRAME, PartState.NORMAL, p.x(), p.y(), p.w(), p.h());
                 }
-                // 图册的图版只要框和方格（PREVIEW_FRAME）
                 if (!book && !Ui.skin().plainControls()) {
                     UiDecor.blueprint(b, p.x(), p.y(), p.w(), p.h(), UiTheme.R_LG);
-                    // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
                     UiDecor.cornerBrackets(b, p.x(), p.y(), p.w(), p.h(), 4f, 10f, 2f, UiTheme.accent());
+                    if (Ui.skin().decor() == pers.roinflam.structworkshop.client.ui.theme.Decor.PIXEL) {
+                        pers.roinflam.structworkshop.client.ui.theme.MoonlitSkin.compass(b, p);
+                    }
                 }
             }
         }
         drawEmptyStates(g, l);
+    }
+
+    private static void moonlitSheets(UiBatch b, LibraryLayout l) {
+        float head = MoonlitKit.SHEET_HEAD;
+        Rect cr = l.categories();
+        if (!cr.isEmpty()) {
+            MoonlitKit.sheet(b, cr.x(), cr.y() - head, cr.w(), cr.h() + head, 1,
+                    Names.t(Prefs.natives ? "library.sheet.sources" : "library.sheet.categories"));
+        }
+        Rect lr = l.list();
+        if (l.listVisible() && !lr.isEmpty()) {
+            MoonlitKit.sheet(b, lr.x(), lr.y() - head, lr.w(), lr.h() + head, 2, Names.t("library.sheet.structures"));
+        }
+        Rect d = l.detail();
+        if (l.detailVisible() && !d.isEmpty()) {
+            MoonlitKit.sheet(b, d.x(), d.y(), d.w(), d.h(), 3, null);
+        }
     }
 
     private void drawEmptyStates(GuiGraphics g, LibraryLayout l) {
@@ -2043,12 +1941,11 @@ public final class StructureLibraryScreen extends SwScreen {
             return;
         }
         Rect lr = l.list();
-        // 列表到之前画骨架；手里只有一份空的旧列表、新的还在路上时也一样，别先闪一下「还没有结构」
+        // 新列表还在路上时手里可能只有一份空的旧列表，也画骨架，别先闪一下「还没有结构」
         if (st.listPending()) {
             if (st.listError() != null) {
                 try (UiBatch b = UiBatch.begin(g)) {
                     Component t = Names.t("library.load_failed", st.listError());
-                    // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
                     b.lines(UiText.wrap(t, lr.w() - 16f, TextRole.BODY), lr.x() + 8f, lr.y() + 30f, TextRole.BODY,
                             UiTheme.DANGER_TEXT);
                 }
@@ -2076,7 +1973,6 @@ public final class StructureLibraryScreen extends SwScreen {
             return;
         }
         if (!nst.available()) {
-            // 服务端自检没过：整块只写原因，列表和详情都不出
             int code = nst.reasonCode();
             Component reason = Names.t("native.unavailable." + (code >= 1 && code <= 4 ? code : 0));
             Rect body = emptyArea(l);
@@ -2097,20 +1993,18 @@ public final class StructureLibraryScreen extends SwScreen {
     private void drawSkeleton(GuiGraphics g, LibraryLayout l) {
         Rect lr = l.list();
         {
-            // 骨架卡片：透明度 0.55~1.0，周期 1.2 s
             float phase = LayoutMath.reduceMotion() ? 0.8f
                     : 0.775f + 0.225f * (float) Math.sin(System.currentTimeMillis() / 1200.0 * Math.PI * 2);
             try (UiBatch b = UiBatch.begin(g)) {
                 float rh = l.compact() ? 22f : 32f;
                 for (int i = 0; i < 6; i++) {
                     float y = lr.y() + 8f + i * (rh + 2f);
-                    // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
-                    int c = UiTheme.withAlpha(UiTheme.SURFACE_2, phase);
+                    int c = UiTheme.withAlpha(UiTheme.surface2(), phase);
                     UiDraw.roundRect(b, lr.x() + 6f, y, lr.w() - 12f, rh, UiTheme.R_MD, c);
                     UiDraw.roundRect(b, lr.x() + 10f, y + (rh - 16f) / 2f, 16f, 16f, UiTheme.R_SM,
-                            UiTheme.withAlpha(UiTheme.SURFACE_3, phase));
+                            UiTheme.withAlpha(UiTheme.surface3(), phase));
                     b.quad(lr.x() + 32f, y + 6f, lr.x() + 32f + (lr.w() - 60f) * (0.5f + 0.08f * i), y + 10f,
-                            UiTheme.withAlpha(UiTheme.SURFACE_3, phase));
+                            UiTheme.withAlpha(UiTheme.surface3(), phase));
                 }
             }
         }
@@ -2121,7 +2015,6 @@ public final class StructureLibraryScreen extends SwScreen {
             Rect body = emptyArea(l);
             float cx = body.x() + body.w() / 2f;
             float cy = body.y() + body.h() / 2f;
-            // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
             UiDraw.icon(g, UiIcon.WAND, cx - 32f, cy - 100f, 64f, UiTheme.accent());
             try (UiBatch b = UiBatch.begin(g)) {
                 Component t = Names.t("library.empty.title");
@@ -2139,7 +2032,6 @@ public final class StructureLibraryScreen extends SwScreen {
         }
     }
 
-    /** 库是空的时候提示画在哪：有分类栏时在它右边那一块居中（不压分类栏），否则整个主体。 */
     private static Rect emptyArea(LibraryLayout l) {
         Rect b = l.body();
         Rect c = l.categories();
@@ -2173,7 +2065,6 @@ public final class StructureLibraryScreen extends SwScreen {
                 return;
             }
             if (Ui.skin().sectionBars()) {
-                // 进度主题的状态字前面带当前分类名，和原版容器标题一样写在窗口框上
                 Set<String> sel = Prefs.filter.categories();
                 String key = CategoryRows.dropdownKey(sel);
                 Component cat = key == null ? Names.t("category.selected_many", sel.size())
@@ -2224,7 +2115,6 @@ public final class StructureLibraryScreen extends SwScreen {
         }
     }
 
-    /** 当前打开的结构库（保存框关掉后回到它）。 */
     @Nullable
     static StructureLibraryScreen current() {
         Screen s = Minecraft.getInstance().screen;

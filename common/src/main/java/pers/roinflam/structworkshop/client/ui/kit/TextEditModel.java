@@ -8,14 +8,8 @@ import net.minecraft.client.StringSplitter;
 import net.minecraft.client.gui.screens.Screen;
 import org.lwjgl.glfw.GLFW;
 
-/**
- * 输入框的编辑逻辑：文字、光标、选区、剪贴板，单行和多行共用（单行不收换行）。
- * 按键的行为照原版 EditBox 的写法：←→ 移动（Shift 选、Ctrl 按词）、Home / End、Backspace / Delete（Ctrl 按词）、
- * Ctrl+A / C / V / X；多行另有 ↑↓ 由外面按排版换算成位置后调 {@link #moveTo}。
- *
- * <p>没直接用 EditBox 来画字：它画字带阴影，和界面「文字不加阴影」的规矩冲突，光标、选区也只能画在整数 GUI 坐标上。
- * 字和光标由输入框自己按 UiText 的物理像素对齐画，这里只管数据。
- */
+// 没直接用 EditBox 来画字：它画字带阴影，和界面「文字不加阴影」的规矩冲突，光标、选区也只能画在整数 GUI 坐标上。
+// 字和光标由输入框自己按 UiText 的物理像素对齐画，这里只管数据。
 final class TextEditModel {
     private String value = "";
     private int cursor;
@@ -23,7 +17,6 @@ final class TextEditModel {
     private int maxLength;
     private final boolean multiline;
     private Predicate<String> filter = s -> true;
-    /** 光标上次动的时间，闪烁从这里重新起算（打字时光标常亮）。 */
     private long blinkStartNs = System.nanoTime();
 
     TextEditModel(int maxLength, boolean multiline) {
@@ -67,7 +60,6 @@ final class TextEditModel {
         this.filter = f == null ? s -> true : f;
     }
 
-    /** 直接设值（不过滤），光标放到末尾。 */
     void set(String v) {
         String s = v == null ? "" : v;
         if (!multiline) {
@@ -82,7 +74,6 @@ final class TextEditModel {
         touch();
     }
 
-    /** 光标是不是在亮的那半个周期（半周期由主题给，工坊 500 ms 一亮一灭）。 */
     boolean caretVisible() {
         long ms = (System.nanoTime() - blinkStartNs) / 1_000_000L;
         long half = Math.max(1, Ui.motion().caretBlinkMs());
@@ -112,7 +103,6 @@ final class TextEditModel {
         touch();
     }
 
-    /** 选中光标所在的词（双击用）。 */
     void selectWordAt(int pos) {
         int p = Math.max(0, Math.min(value.length(), pos));
         anchor = StringSplitter.getWordPosition(value, -1, Math.min(value.length(), p + 1), false);
@@ -127,7 +117,6 @@ final class TextEditModel {
         return value.substring(selStart(), selEnd());
     }
 
-    /** 在光标处插入文字（替换选区）；过滤非法字符、按 maxLength 截断、整串过一遍 filter。返回是否改了值。 */
     boolean insert(String text) {
         StringBuilder clean = new StringBuilder(text.length());
         for (int i = 0; i < text.length(); i++) {
@@ -166,7 +155,6 @@ final class TextEditModel {
         return changed;
     }
 
-    /** 删除：有选区删选区，否则按 dir（−1 往前、+1 往后）删一个字或（word）一个词。 */
     boolean delete(int dir, boolean word) {
         if (hasSelection()) {
             return insert("");
@@ -200,10 +188,8 @@ final class TextEditModel {
         return true;
     }
 
-    /**
-     * 处理编辑类按键。返回 0 = 没处理，1 = 处理了（光标 / 选区动了），2 = 处理了而且文字变了。
-     * Home / End 在多行里是行首行尾，由外面先处理；这里的 Home / End 是整段的开头结尾。
-     */
+    // 返回 0 没处理，1 光标 / 选区动了，2 文字变了。
+    // 多行里的 Home / End 是行首行尾，由外面先处理；这里的是整段的开头结尾。
     int key(int key) {
         boolean shift = Screen.hasShiftDown();
         boolean ctrl = Screen.hasControlDown();
@@ -265,7 +251,6 @@ final class TextEditModel {
         return Math.max(0, Math.min(value.length(), to));
     }
 
-    /** 打一个字。 */
     boolean typed(char c) {
         if (!SharedConstants.isAllowedChatCharacter(c)) {
             return false;

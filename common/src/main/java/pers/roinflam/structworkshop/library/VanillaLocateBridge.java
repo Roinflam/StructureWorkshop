@@ -48,23 +48,8 @@ import pers.roinflam.structworkshop.overrides.SubRule;
 import pers.roinflam.structworkshop.service.CancelToken;
 import pers.roinflam.structworkshop.service.WorldgenService;
 
-/**
- * 原版 {@code /locate structure} 指着承载结构（structworkshop:normal / late）时，找最近的一处工坊结构（设计 6.5）。
- * <p>
- * 原版 {@code ChunkGenerator.findNearestMapStructure} 只认 ConcentricRings / RandomSpread 两种放置，碰到
- * {@code WorkshopPlacement} 直接返回找不到；它又是在主线程上同步搜的，照它的路子在主线程上逐个结构预测会卡服。
- * 所以不动注册表、不写 mixin：命令注册时（原版命令已经注册完）把原版 {@code locate structure <structure>}
- * 节点的执行体换成一层包装——Brigadier 往已有的同名节点上合并时，新节点带的执行体会覆盖旧的，权限要求、补全照旧。
- * 参数是承载结构就把这个生成时机下所有在用的结构依次交给 {@link WorldgenService#locate}（搜索线程上跑，
- * 主线程只按批读已加载区块；带核实，已生成没加载的区块会去读存档；前面已经找到一处时，后面的只搜那么远），
- * 全部回来后在主线程上按原版的格式发最近那一处，没核实过的在名字后面标「预测」；
- * 别的结构、结构标签照原版的办法找，但交给 {@link NativeLocate} 分到多个 tick 里搜、有时限（原版在主线程上一口气
- * 搜满 100 圈，在不出结构的世界里能卡死服务器）；时限配成 0 时原样交还原来的执行体。
- * 被整座顶替的结构换成它的承载结构，同样分 tick 找（设计 17.6）。
- * <p>
- * 结果是异步发出的，命令本身的返回值是 1（原版返回距离），{@code execute store} 拿不到距离。
- * 每次 RegisterCommandsEvent（开服、/reload）装一次；接管与否只看原版节点在不在，和配置、权限模组无关。
- */
+// 原版 findNearestMapStructure 只认 ConcentricRings / RandomSpread，碰到 WorkshopPlacement 找不到；
+// 不写 mixin，注册命令时换掉原版节点的执行体（Brigadier 合并同名节点时新的覆盖旧的）；结果异步发出，命令返回 1。
 public final class VanillaLocateBridge {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final DynamicCommandExceptionType NOT_FOUND = new DynamicCommandExceptionType(
@@ -72,20 +57,14 @@ public final class VanillaLocateBridge {
     private static final DynamicCommandExceptionType INVALID = new DynamicCommandExceptionType(
             s -> Component.translatable("commands.locate.structure.invalid", s));
 
-    /**
-     * 正在跑的那一次属于哪个服务端、用的哪个取消标记。搜索线程池只有两个线程，还和 /sw locate、估算共用；
-     * 条件很窄时一次能搜一分钟，所以同一时间只放一次，没完时再发就让人等。结构是一个接一个搜的，只占一条线程。
-     * 关服时 {@link #stop} 取消并清掉，单人退出世界时没完成的那次不会挡住下一个世界。两个字段只在主线程上改。
-     */
+    // 搜索线程池只有两个线程，还和 /sw locate、估算共用，条件窄时一次能搜一分钟，所以同一时间只放一次。
     private static volatile @Nullable MinecraftServer busyOn;
-    /** 默认搜索半径，和 /sw locate 不写半径时一样。 */
     static final int SEARCH_RADIUS = 6400;
     private static volatile @Nullable CancelToken busyToken;
 
     private VanillaLocateBridge() {
     }
 
-    /** 在 RegisterCommandsEvent 里调；原版节点不在（被别的模组拿掉了）就什么都不做。 */
     static void install(CommandDispatcher<CommandSourceStack> d) {
         CommandNode<CommandSourceStack> locate = d.getRoot().getChild("locate");
         CommandNode<CommandSourceStack> structure = locate == null ? null : locate.getChild("structure");
@@ -100,10 +79,7 @@ public final class VanillaLocateBridge {
                         .executes(c -> run(c, original)))));
     }
 
-    /**
-     * 关服时调：取消没搜完的那次，放开占位。ServerStoppingEvent 和 ServerStoppedEvent 里各调一次
-     * （tick 里崩了的服务端只发后者），第二次什么都不做。
-     */
+    // ServerStoppingEvent 和 ServerStoppedEvent 各调一次，tick 里崩了的服务端只发后者。
     static void stop(MinecraftServer server) {
         if (busyOn == server) {
             CancelToken t = busyToken;
@@ -115,11 +91,7 @@ public final class VanillaLocateBridge {
         }
     }
 
-    /**
-     * 后面的结构搜多远：前面已经找到 bestDist 远的一处时，只有 bestDist 以内的才可能赢。Locator 先按候选区块中心
-     * 筛半径，报的却是结构（或接力的那一块）中心，两者能差出结构的大半个对角线，所以再留出长 + 宽和两个区块的余量。
-     * 还没找到（bestDist &lt; 0）或剪完反而更远时用默认半径。
-     */
+    // Locator 按候选区块中心筛半径，报的却是结构（或接力那一块）中心，两者能差出大半个对角线，所以留出长 + 宽和两个区块的余量。
     public static int searchRadius(int bestDist, Vec3i size) {
         if (bestDist < 0) {
             return SEARCH_RADIUS;
@@ -128,7 +100,6 @@ public final class VanillaLocateBridge {
         return (int) Math.min(SEARCH_RADIUS, r);
     }
 
-    /** 承载结构的 ID 对应哪个生成时机；不是承载结构返回 null。 */
     @Nullable
     static WorkshopStage stageOf(ResourceLocation id) {
         if (id.equals(SwIds.id("normal"))) {
@@ -140,14 +111,9 @@ public final class VanillaLocateBridge {
         return null;
     }
 
-    /** 挑出来的一处：index 是第几个结构，hit 是它的那一处。 */
     public record Pick(int index, LocateHit hit) {
     }
 
-    /**
-     * 每个结构各自找到的几处里挑最近的一处：距离小的赢；一样近时已生成的赢，再一样就取靠前的结构。
-     * 列表可以没排序、可以为空、可以是 null（那个结构没搜成）。一处都没有返回 null。
-     */
     @Nullable
     public static Pick nearest(List<? extends List<LocateHit>> perEntry) {
         Pick best = null;
@@ -199,10 +165,8 @@ public final class VanillaLocateBridge {
         busyToken = token;
         BlockPos from = BlockPos.containing(src.getPosition());
         long t0 = System.nanoTime();
-        // 主线程上花的时间：每个结构的起步（筛条目、draftContext）都在主线程上，第一个在这里，
-        // 后面的在前一个回来后的主线程回调里（Locator 用 server.execute 完成 future）
         long[] mainNanos = {0L};
-        // 一个结构搜完再交下一个。某一个搜失败只当它没找到，不丢别的结构的结果。
+        // 一个搜失败只当没找到，不丢别的结构的结果
         List<List<LocateHit>> results = new ArrayList<>(entries.size());
         CompletableFuture<Void> chain = CompletableFuture.completedFuture(null);
         for (StructureEntry e : entries) {
@@ -214,7 +178,6 @@ public final class VanillaLocateBridge {
                 long s0 = System.nanoTime();
                 CompletableFuture<List<LocateHit>> one;
                 try {
-                    // 前面已经有一处了，后面的结构只搜得过它的范围（留出这个结构自己的宽度）
                     Pick sofar = nearest(results);
                     int radius = searchRadius(sofar == null ? -1 : sofar.hit().distance(), e.template().size());
                     one = SwServices.worldgen().locate(level, e, from, radius, true, token);
@@ -259,7 +222,6 @@ public final class VanillaLocateBridge {
         return 1;
     }
 
-    /** 被整座顶替的结构 ID 对应哪个承载结构；没被顶替返回 null。 */
     @Nullable
     public static Map.Entry<ResourceLocation, SubRule> substituteFor(ResourceLocation original) {
         for (Map.Entry<ResourceLocation, SubRule> e : SwServices.overrides().snapshot().substitutes().entrySet()) {
@@ -270,10 +232,7 @@ public final class VanillaLocateBridge {
         return null;
     }
 
-    /**
-     * 原结构的群系已经置空，原版找它只会找不到；承载结构就在原来的集里、用的是原来的摆放，交给原版的定位照常能找。
-     * 和原版一样在主线程上同步找，回执里写原结构的 ID 和顶替者的名字。
-     */
+    // 原结构的群系已置空，原版找它找不到；承载结构在原来的集里、摆放也是原来的，交给原版定位照常能找。
     private static int locateSubstituted(CommandContext<CommandSourceStack> c, String printable,
                                          ResourceLocation carrierId, SubRule rule) throws CommandSyntaxException {
         CommandSourceStack src = c.getSource();
@@ -301,11 +260,6 @@ public final class VanillaLocateBridge {
                 (hit, took) -> show(src, from, hit.getFirst(), label));
     }
 
-    /**
-     * 普通结构和结构标签：原版的搜索不再在一个 tick 里搜到头，交给 {@link NativeLocate} 分到多个 tick 里搜，
-     * 超过 worldgen.locateTimeLimitSeconds 停下回超时。找到时的回复和原版一样（LocateCommand.showLocateResult）。
-     * 时限设成 0 时原样交还原版的执行体。
-     */
     private static int locateVanilla(CommandContext<CommandSourceStack> c, Command<CommandSourceStack> original)
             throws CommandSyntaxException {
         long limit = NativeLocate.limitNanos();
@@ -335,10 +289,7 @@ public final class VanillaLocateBridge {
         int show(Pair<BlockPos, Holder<Structure>> hit, Duration took);
     }
 
-    /**
-     * 当场搜完的照原版：找到返回距离，找不到抛「找不到」。转到之后几个 tick 里搜的先返回 1（execute store 拿不到距离），
-     * 结果到时再发。
-     */
+    // 转到后几个 tick 里搜的先返回 1，execute store 拿不到距离，结果到时再发。
     private static int timed(CommandSourceStack src, String printable, HolderSet<Structure> set, long limit, Show show)
             throws CommandSyntaxException {
         ServerLevel level = src.getLevel();
@@ -378,7 +329,6 @@ public final class VanillaLocateBridge {
         return ret[0];
     }
 
-    /** 这个生成时机下在用的结构（和自然生成用的是同一份快照）。 */
     static List<StructureEntry> entriesFor(Library lib, WorkshopStage stage) {
         List<StructureEntry> out = new ArrayList<>();
         for (StructureEntry e : lib.store().snapshot().usable()) {
@@ -389,7 +339,7 @@ public final class VanillaLocateBridge {
         return out;
     }
 
-    /** 照原版 LocateCommand.showLocateResult 的格式：坐标 Y 写 ~，距离按水平算；点一下填的传送命令见 Teleports。 */
+    // 照原版 showLocateResult：坐标 Y 写 ~，距离按水平算
     private static int show(CommandSourceStack src, BlockPos from, BlockPos pos, Object name) {
         int dx = pos.getX() - from.getX();
         int dz = pos.getZ() - from.getZ();

@@ -29,7 +29,6 @@ import pers.roinflam.structworkshop.client.ui.theme.BookSkin;
 import pers.roinflam.structworkshop.client.ui.theme.Tone;
 import pers.roinflam.structworkshop.client.ui.theme.Ui;
 
-/** 结构集「分布」页的各行，绑一个结构集的参数行。 */
 final class NativeSpreadRows {
     static final String FOLLOW = "follow", NONE = "none", CUSTOM = "custom";
     private static final double[] SPACING_SNAPS = {12, 20, 32, 48, 80, 128};
@@ -88,7 +87,6 @@ final class NativeSpreadRows {
         Runnable reroll = () -> rows.set("salt", new JsonPrimitive(ThreadLocalRandom.current().nextInt(0,
                 Integer.MAX_VALUE)));
         if (book()) {
-            // 图册：骰子是 7×7 的小图，跟在数字横线后面，和自存结构的分布页一样
             Paint dice = Paint.fixed(7f, (g, x, y, w, h, mx, my, hov) -> {
                 try (UiBatch b = UiBatch.begin(g)) {
                     int c = Ui.text(!rows.canEdit() ? Tone.DISABLED : hov ? Tone.LINK_HOVER : Tone.LINK);
@@ -125,7 +123,6 @@ final class NativeSpreadRows {
         p.add(r);
     }
 
-    /** 「统一倍率」三选一：跟随（不写）、不受影响（1）、单设（别的数，另起一行填）。 */
     void scale(SwPanel p) {
         float global = NativeClientState.get().global().scale();
         List<SwDropdown.Option<String>> opts = List.of(
@@ -169,7 +166,6 @@ final class NativeSpreadRows {
         return Math.abs(NativeDetail.floatOf(v, 1f) - 1f) < 1e-4f ? NONE : CUSTOM;
     }
 
-    /** 现在这个集实际乘的倍率：草稿里单设了用它，没动过用服务端算好的，改回跟随的按统一倍率估。 */
     double factor() {
         NativeDetail d = rows.detail();
         if (d == null) {
@@ -204,7 +200,6 @@ final class NativeSpreadRows {
         return String.format(Locale.ROOT, "%.2f", k);
     }
 
-    /** 摆放整段 JSON：解析失败时框下写原因，草稿不动。 */
     void placementJson(SwPanel p) {
         SwLabel err = new SwLabel(Component.empty()).role(TextRole.CAPTION).color(Tone.DANGER);
         err.visible = false;

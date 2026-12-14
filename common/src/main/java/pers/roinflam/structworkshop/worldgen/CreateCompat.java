@@ -28,15 +28,10 @@ import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import pers.roinflam.structworkshop.template.EntityCoords;
 
-/**
- * 机械动力（Create）的方块实体照它自己的蓝图炮放置的做法载入，全反射，没装时什么都不做。
- * <p>
- * 动力方块存着带方向的转速、动力源的绝对坐标和网络编号，换个位置或转个方向载入后，
- * 动力网络重算时会判成转速冲突把发电方块弹掉，或者因为动力源坐标指空而整条线停转。
- * 蓝图炮的做法是载入前调 {@code warnOfMovement()}，让它不读这些运行时数据，第一次 tick 时自己重新连网络；
- * 放置有旋转 / 镜像时再用 {@code StructureTransform.apply(BlockEntity)} 转动力臂点位这类相对坐标。
- * 发电方块另有记住「已经启动过」的数据，原样留着就不会再启动，载入前一并去掉。
- */
+// 机械动力（Create）的方块实体照它自己的蓝图炮放置的做法载入，全反射，没装时什么都不做。
+// 动力方块存着带方向的转速、动力源的绝对坐标和网络编号，换位置或转方向载入后会被判成转速冲突、或因动力源坐标指空而停转；
+// 所以载入前调 warnOfMovement() 让它不读这些运行时数据，第一次 tick 时自己重连网络，放置有旋转 / 镜像时再用 StructureTransform.apply(BlockEntity) 转相对坐标。
+// 发电方块记着「已经启动过」，原样留着就不会再启动，载入前一并去掉
 public final class CreateCompat {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String PKG = "com.simibubi.create.";
@@ -63,7 +58,7 @@ public final class CreateCompat {
     private CreateCompat() {
     }
 
-    /** {@code be.load(nbt)} 之前调；nbt 是要载入的那份拷贝，会被改。 */
+    // nbt 是要载入的那份拷贝，会被改
     public static void beforeLoad(BlockEntity be, CompoundTag nbt) {
         Hooks h = HOOKS.get(be.getClass());
         if (!h.create) {
@@ -86,7 +81,6 @@ public final class CreateCompat {
         }
     }
 
-    /** {@code be.load(nbt)} 之后调。 */
     public static void afterLoad(BlockEntity be, Rotation rot, Mirror mir) {
         Hooks h = HOOKS.get(be.getClass());
         if (!h.create) {
@@ -107,11 +101,8 @@ public final class CreateCompat {
         }
     }
 
-    /**
-     * 挂在轴承、活塞这类控制方块上的装置实体：读档时按 {@code ControllerRelative + 所在格} 找控制方块，找不到就整个删掉。
-     * 它的位置在格子的角上，按点旋转会落到隔壁一格，所以按格子换算，并把这个偏移和 Contraption.Anchor 一起转过去。
-     * 先用 {@link #isControlledContraption} 判断；nbt 会被改，传拷贝。
-     */
+    // 读档时按 ControllerRelative + 所在格 找控制方块，找不到就整个删掉。
+    // 位置在格子的角上，按点旋转会落到隔壁一格，所以按格子换算，并把这个偏移和 Contraption.Anchor 一起转过去；nbt 会被改，传拷贝
     public static boolean isControlledContraption(CompoundTag nbt) {
         return readPos(nbt, "ControllerRelative") != null;
     }
@@ -141,12 +132,8 @@ public final class CreateCompat {
         return new Vec3(cell[0], cell[1] + (localPos.y - localCell.getY()), cell[2]);
     }
 
-    /**
-     * 装置实体自己存着一份方块列表，坐标相对锚点、方向是组装时的方向，载入后不会再按世界里的方块重算，
-     * 所以结构旋转 / 镜像放置时要整份跟着转：方块位置和状态、方块实体数据、座位 / 存储 / 胶水范围等相对坐标，
-     * 以及轴承 Facing、活塞 Orientation、转轴 Axis 和角度、矿车装置的 InitialOrientation 和偏航。乘客里的装置一起转。
-     * nbt 会被改，传拷贝。
-     */
+    // 装置实体自己存着一份方块列表，坐标相对锚点、方向是组装时的方向，载入后不会按世界里的方块重算，所以旋转 / 镜像放置时要整份跟着转。
+    // nbt 会被改，传拷贝
     public static void turnContraptions(CompoundTag entity, Rotation rot, Mirror mir, HolderGetter<Block> blocks) {
         if (rot == Rotation.NONE && mir == Mirror.NONE) {
             return;
@@ -278,7 +265,6 @@ public final class CreateCompat {
         }
     }
 
-    /** 装置实体本身：转轴和角度（轴承类），起始朝向和偏航（矿车类）。 */
     private static void turnEntity(CompoundTag e, Turn t) {
         if (e.contains("Axis", Tag.TAG_STRING)) {
             Direction.Axis axis = Direction.Axis.byName(e.getString("Axis").toLowerCase(Locale.ROOT));
@@ -324,10 +310,8 @@ public final class CreateCompat {
         }
     }
 
-    /**
-     * 装置里的方块实体数据：机械动力拆装置时会先按新状态载入、再调 {@code StructureTransform.apply} 转动力臂点位、
-     * 仿制方块材质这类方向数据，所以只对它会转的那些方块实体照做一遍，别的原样留着。
-     */
+    // 机械动力拆装置时会先按新状态载入、再调 StructureTransform.apply 转动力臂点位、仿制方块材质这类方向数据，
+    // 所以只对它会转的那些方块实体照做一遍，别的原样留着
     private static void turnBlockData(CompoundTag entry, @Nullable BlockState state, BlockPos at, Turn t) {
         if (state == null || !entry.contains("Data", Tag.TAG_COMPOUND)) {
             return;
@@ -374,7 +358,7 @@ public final class CreateCompat {
         }
     }
 
-    /** 坐标可能是 {X,Y,Z}（1.20.1）或三个整数的数组（1.21.1），原样什么格式就写回什么格式。 */
+    // 坐标可能是 {X,Y,Z}（1.20.1 存档）或三个整数的数组（1.21.1），原样什么格式就写回什么格式
     private static Tag turnPos(Tag p, Turn t) {
         if (p instanceof IntArrayTag a && a.size() == 3) {
             int[] v = a.getAsIntArray();
@@ -415,7 +399,7 @@ public final class CreateCompat {
         }
     }
 
-    /** 绕原点那一格的旋转 / 镜像，先镜像后旋转，和结构其余部分一样。 */
+    // 先镜像后旋转，和结构其余部分一样
     private static final class Turn {
         final Rotation rot;
         final Mirror mir;
@@ -446,7 +430,7 @@ public final class CreateCompat {
             };
         }
 
-        /** 格子坐标的盒子：格 0 占 [0,1]，按格 0 的中心转，再取最小 / 最大。 */
+        // 格 0 占 [0,1]，按格 0 的中心转，再取最小 / 最大
         double[] box(double x0, double y0, double z0, double x1, double y1, double z1) {
             double[] a = vec(x0 - 0.5, z0 - 0.5);
             double[] b = vec(x1 - 0.5, z1 - 0.5);
@@ -461,7 +445,7 @@ public final class CreateCompat {
         @Nullable
         private Object create;
 
-        /** 机械动力的变换：它给轨道、底盘之类登记了自己的转法，没装时按原版转。 */
+        // 它给轨道、底盘之类登记了自己的转法，没装时按原版转
         @Nullable
         Object create(Transformer tf) throws ReflectiveOperationException {
             if (create == null) {
@@ -540,7 +524,6 @@ public final class CreateCompat {
                                 c.getConstructor(BlockPos.class, Direction.Axis.class, Rotation.class, Mirror.class),
                                 c.getMethod("apply", BlockEntity.class), applyState, transformable, registry, lookup);
                     } catch (ClassNotFoundException e) {
-                        // 没装机械动力
                     } catch (Throwable e) {
                         LOGGER.warn("Create is installed but its StructureTransform was not found; rotated Create machines keep their saved offsets", e);
                     }

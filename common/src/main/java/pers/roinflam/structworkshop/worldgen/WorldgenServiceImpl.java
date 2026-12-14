@@ -61,17 +61,13 @@ import pers.roinflam.structworkshop.service.WorldgenService;
 import pers.roinflam.structworkshop.template.SwTemplate;
 import pers.roinflam.structworkshop.worldgen.LevelRegistry.LevelInfo;
 
-/**
- * 世界生成服务的实现：起点判定、放置，以及试放、撤销、定位、估算、排查这些主线程入口。
- * <p>
- * 生成线程上的三个入口（isPlacementChunk / findGenerationPoint / postProcess）只读不可变快照和线程内缓存，
- * 不加锁；其余入口都在服务端主线程上调，返回的 future 也在主线程完成。
- */
+// 生成线程上的三个入口（isPlacementChunk / findGenerationPoint / postProcess）只读不可变快照和线程内缓存，不加锁；
+// 其余入口都在服务端主线程上调，返回的 future 也在主线程完成
 public final class WorldgenServiceImpl implements WorldgenService {
     public static final WorldgenServiceImpl INSTANCE = new WorldgenServiceImpl();
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final ThreadLocal<DecisionCache> DECISIONS = ThreadLocal.withInitial(DecisionCache::new);
-    /** 开服时 spacing.rings 开着就记下当时的全局倍率，本次运行环形只认这份；关着是 null。 */
+    // 本次运行环形只认这份；关着是 null
     @Nullable
     private static volatile OverridesSnapshot.Global ringsGlobal;
 
@@ -81,7 +77,7 @@ public final class WorldgenServiceImpl implements WorldgenService {
     private volatile FixedResolver fixed;
     @Nullable
     private volatile UndoStore undo;
-    /** 本模组的 AboutToStart 处理器跑过了没有；没跑之前库变更只记下快照，等它统一建。 */
+    // 没跑之前库变更只记下快照，等它统一建
     private volatile boolean started;
     @Nullable
     private volatile LibrarySnapshot latestLibrary;
@@ -99,7 +95,7 @@ public final class WorldgenServiceImpl implements WorldgenService {
         return ringsGlobal;
     }
 
-    /** 改动表换了快照（主线程）：全局倍率或 spacing.own 变了才重建，单个结构集的改动和这里无关。 */
+    // 全局倍率或 spacing.own 变了才重建，单个结构集的改动和这里无关
     public void onOverridesChanged(OverridesSnapshot snap) {
         if (!started) {
             return;
@@ -126,26 +122,21 @@ public final class WorldgenServiceImpl implements WorldgenService {
         return undo;
     }
 
-    /** 生成用的结构库快照：和建生成快照用的是同一份。 */
     LibrarySnapshot library() {
         LibrarySnapshot lib = latestLibrary;
         return lib != null ? lib : SwServices.library().snapshot();
     }
 
-    /** 放置时找不到模板的次数（排查用）。 */
     public long missingTemplates() {
         return missingTemplates.get();
     }
 
-    /** 快照没就绪时被问到的次数（测试看开服时机用）。 */
     public long notReadyAsks() {
         return notReadyAsks.get();
     }
 
-    /**
-     * 「重新选址」（RELOCATE_FIXED、/sw relocate）：清掉这个条目在本世界解出来的固定 / 环形点，下次问到时按当前参数重算。
-     * 已经生成过的那一个不会消失，可能多出一个（调用方先确认）。主线程调。
-     */
+    // 清掉这个条目在本世界解出来的固定 / 环形点，下次问到时按当前参数重算；已经生成过的那一个不会消失，可能多出一个（调用方先确认）。
+    // 主线程调
     @Override
     public void relocateFixed(String id) {
         FixedResolver f = fixed;
@@ -156,17 +147,13 @@ public final class WorldgenServiceImpl implements WorldgenService {
         }
     }
 
-    /** 这个条目有没有按旧参数（别的 revision）选好的固定点（列表挂黄点「固定点是按旧参数选的址」）。 */
     @Override
     public boolean fixedStale(String id, int revision) {
         FixedResolver f = fixed;
         return f != null && f.staleFor(id, revision);
     }
 
-    /**
-     * 这个世界可能出现的结构集换过了：按新列表重新登记。各处的线程内缓存都拿 LevelInfo 的身份当键，
-     * 换了对象旧候选就都作废了。
-     */
+    // 各处的线程内缓存都拿 LevelInfo 的身份当键，换了对象旧候选就都作废了
     @Override
     public void refreshLevel(ServerLevel level) {
         LevelRegistry.register(LevelInfo.of(level, fixed));
@@ -179,14 +166,8 @@ public final class WorldgenServiceImpl implements WorldgenService {
         }
     }
 
-    // ------------------------------------------------------------------
-    // 生命周期（都在主线程）
-    // ------------------------------------------------------------------
-
-    /**
-     * ServerAboutToStartEvent（NORMAL，晚于结构库的 HIGH）：读回 fixed.json，建第一份生成快照。
-     * 出生区域在 loadLevel 里就开始生成，所以必须在这里建好，等到 Starting / Started 就晚了。
-     */
+    // NORMAL，晚于结构库的 HIGH：读回 fixed.json，建第一份生成快照。
+    // 出生区域在 loadLevel 里就开始生成，所以必须在这里建好，等到 Starting / Started 就晚了
     public void onAboutToStart(MinecraftServer s) {
         this.server = s;
         Path root = s.getWorldPath(LevelResource.ROOT).resolve(SwIds.MODID);
@@ -207,7 +188,7 @@ public final class WorldgenServiceImpl implements WorldgenService {
         rebuild();
     }
 
-    /** 结构库变更（主线程）。开服那一次本模组的处理器还没跑，只记下快照。 */
+    // 开服那一次本模组的处理器还没跑，只记下快照
     public void onLibraryChanged(LibrarySnapshot snapshot) {
         this.latestLibrary = snapshot;
         if (started && server != null) {
@@ -215,7 +196,6 @@ public final class WorldgenServiceImpl implements WorldgenService {
         }
     }
 
-    /** 按当前库快照和注册表重建生成快照。 */
     public void rebuild() {
         MinecraftServer s = server;
         if (s == null) {
@@ -243,7 +223,7 @@ public final class WorldgenServiceImpl implements WorldgenService {
         LevelRegistry.unregister(level.getChunkSource().getGeneratorState(), level.getChunkSource().randomState());
     }
 
-    /** 数据包 /reload：标签可能变了，按服务端注册表重新展开群系条件。 */
+    // 标签可能变了，按服务端注册表重新展开群系条件
     public void onTagsUpdated() {
         if (started) {
             rebuild();
@@ -254,12 +234,11 @@ public final class WorldgenServiceImpl implements WorldgenService {
         PlaceJob.cancelAll();
     }
 
-    /** 清掉当前线程的判定缓存（见 {@link WgExecutors}）。 */
     static void dropThreadCache() {
         DECISIONS.remove();
     }
 
-    /** ServerStoppedEvent：清空。单人连开两个世界时，上一个世界的 Holder 留着就全部对不上。 */
+    // 单人连开两个世界时，上一个世界的 Holder 留着就全部对不上
     public void onStopped() {
         PlaceJob.cancelAll();
         FixedResolver f = fixed;
@@ -278,10 +257,6 @@ public final class WorldgenServiceImpl implements WorldgenService {
         latestLibrary = null;
         ringsGlobal = null;
     }
-
-    // ------------------------------------------------------------------
-    // 生成线程
-    // ------------------------------------------------------------------
 
     @Override
     public boolean isPlacementChunk(ChunkGeneratorStructureState state, int chunkX, int chunkZ) {
@@ -337,7 +312,7 @@ public final class WorldgenServiceImpl implements WorldgenService {
         }));
     }
 
-    /** 这个区块上要放的块：本区块自己的判定结果，加上路过这里的大结构的接力块。线程内缓存，两个承载结构各问一次。 */
+    // 本区块自己的判定结果，加上路过这里的大结构的接力块；线程内缓存，两个承载结构各问一次
     private List<RelayResolver.Slice> slices(LevelInfo li, GenSnapshot snap, int cx, int cz, ChunkGenerator gen,
                                              RandomState rs, LevelHeightAccessor heights) {
         SliceCache cache = SLICES.get();
@@ -378,9 +353,7 @@ public final class WorldgenServiceImpl implements WorldgenService {
         List<RelayResolver.Slice> value;
     }
 
-    /**
-     * 本区块最终放哪个：按排序逐个跑地形判定，第一个通过的就是。线程内缓存，两个承载结构紧挨着各问一次，只算一遍。
-     */
+    // 线程内缓存，两个承载结构紧挨着各问一次，只算一遍
     @Nullable
     public Decision decide(LevelInfo li, GenSnapshot snap, int cx, int cz, ChunkGenerator gen, RandomState rs,
                            LevelHeightAccessor heights) {
@@ -447,10 +420,6 @@ public final class WorldgenServiceImpl implements WorldgenService {
         MinecraftServer s = server;
         return s != null ? s : SwServer.get();
     }
-
-    // ------------------------------------------------------------------
-    // 试放 / 撤销（主线程）
-    // ------------------------------------------------------------------
 
     @Override
     public CompletableFuture<PlaceOutcome> place(ServerLevel level, @Nullable ServerPlayer actor, StructureEntry entry,
@@ -556,7 +525,6 @@ public final class WorldgenServiceImpl implements WorldgenService {
         return job.future();
     }
 
-    /** 原样摆出之后把选区设成这个盒子，改完直接「用当前选区更新模板」。 */
     private static void selectBox(ServerPlayer player, ServerLevel level, BoundingBox box) {
         Library lib = LibraryModule.current();
         if (lib == null || player.hasDisconnected()) {
@@ -567,10 +535,8 @@ public final class WorldgenServiceImpl implements WorldgenService {
         lib.selections().sync(player);
     }
 
-    /**
-     * 试放落在已有地形上，做不出 Beardifier 的融合：融合方式不是 none 又没开地基时，临时按地形材料补地基。
-     * 模板实际尺寸以读出来的为准（草稿可能还挂着旧的尺寸信息）。
-     */
+    // 试放落在已有地形上，做不出 Beardifier 的融合：融合方式不是 none 又没开地基时，临时按地形材料补地基。
+    // 模板实际尺寸以读出来的为准（草稿可能还挂着旧的尺寸信息）
     private static PieceData forLive(PieceData pd, SwTemplate t, List<CheckLine> lines) {
         StructureEntry.TerrainRules terrain = pd.terrain();
         if (terrain.adapt() != TerrainAdjustment.NONE && terrain.foundation().mode() == FoundationMode.NONE) {
@@ -642,10 +608,6 @@ public final class WorldgenServiceImpl implements WorldgenService {
         return out;
     }
 
-    // ------------------------------------------------------------------
-    // 定位 / 估算 / 排查
-    // ------------------------------------------------------------------
-
     @Override
     public CompletableFuture<List<LocateHit>> locate(ServerLevel level, StructureEntry entry, BlockPos from,
                                                      int radiusBlocks, boolean verify, CancelToken cancel) {
@@ -670,11 +632,7 @@ public final class WorldgenServiceImpl implements WorldgenService {
         return DebugGen.generate(level, entry, from, count);
     }
 
-    // ------------------------------------------------------------------
-    // 草稿上下文：定位、估算拿「已存条目 + 未应用补丁」算
-    // ------------------------------------------------------------------
-
-    /** 一次定位 / 估算用的上下文：快照里已经换进了这个条目（草稿替换同 ID 的已存条目）。 */
+    // 快照里已经换进了这个条目（草稿替换同 ID 的已存条目）
     record DraftContext(LevelInfo li, GenSnapshot snap, GenSnapshot.DimIndex dim, GenEntry entry) {
     }
 
@@ -718,8 +676,6 @@ public final class WorldgenServiceImpl implements WorldgenService {
         }
         return DimInfo.of(level.dimensionType(), level.getChunkSource().getGenerator().getSeaLevel());
     }
-
-    // ------------------------------------------------------------------
 
     static CheckLine templateMissing() {
         return new CheckLine(RejectReason.TEMPLATE_MISSING, false,

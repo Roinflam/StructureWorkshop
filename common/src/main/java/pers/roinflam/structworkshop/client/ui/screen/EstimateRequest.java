@@ -14,7 +14,6 @@ import pers.roinflam.structworkshop.net.c2s.C2SEstimate;
 import pers.roinflam.structworkshop.net.s2c.S2CEstimateResult;
 import pers.roinflam.structworkshop.net.s2c.S2CRequestFailed;
 
-/** 「在当前世界估算」的一次请求：以玩家为中心 {@link #WINDOW} 格，带上未应用的修改；卡片只管怎么画。 */
 final class EstimateRequest {
     static final int WINDOW = 2048;
 

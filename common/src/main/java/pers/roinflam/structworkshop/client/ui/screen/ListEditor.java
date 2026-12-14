@@ -20,13 +20,9 @@ import pers.roinflam.structworkshop.client.ui.kit.UiTheme;
 import pers.roinflam.structworkshop.client.ui.screen.widget.HRow;
 import pers.roinflam.structworkshop.data.EntryPaths;
 
-/**
- * 对象列表字段的编辑器（固定坐标、远离结构集、替换规则、单独指定的战利品表）：
- * 每项一行控件 + 末尾删除键，底部「添加」和可选的附加按钮。值整份按 JSON 数组写回草稿，
- * 条数变了整列重建，否则只把值推回各行（正在输入的框不动）。
- */
+// 值整份按 JSON 数组写回草稿；条数变了整列重建，否则只把值推回各行，正在输入的框不动
 final class ListEditor extends SwPanel {
-    /** 一行：往 row 里放控件，set(key, value) 改这一项的一个字段；返回把当前值推回控件的同步函数。 */
+    // 返回的 Runnable 负责把当前值推回控件
     interface RowBuilder {
         Runnable build(HRow row, int index, Supplier<JsonObject> item, ItemSetter set);
     }
@@ -60,7 +56,6 @@ final class ListEditor extends SwPanel {
         gap(book ? 0f : UiTheme.S2);
         empty = new SwLabel(this.emptyText).role(TextRole.CAPTION).color(Tone.HINT);
         if (book) {
-            // 图册（原型「列表型参数」）：参数名那一行写空时的提示字和「添加」等可点文字，下面一项一行、高 14、缩进 6
             add(new BookHead());
             rowsPanel = add(new SwPanel().gap(0f).padding(0f));
         } else {
@@ -83,7 +78,6 @@ final class ListEditor extends SwPanel {
                 instanceof pers.roinflam.structworkshop.client.ui.theme.BookSkin;
     }
 
-    /** 图册的头一行：空时褪色提示字，后面隔 6 是「添加」和附加按钮的可点文字（彼此隔 6）；字顶下 3，整行 14 高。 */
     private final class BookHead extends pers.roinflam.structworkshop.client.ui.screen.widget.Paint {
         BookHead() {
             super(w -> BookPaper.OPT_H, null);
@@ -153,7 +147,6 @@ final class ListEditor extends SwPanel {
         }
     }
 
-    /** 底部额外的按钮（「填入我的位置」之类）。 */
     ListEditor extra(SwButton b) {
         footer.add(b);
         return this;

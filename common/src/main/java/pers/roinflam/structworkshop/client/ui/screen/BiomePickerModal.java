@@ -54,22 +54,15 @@ import pers.roinflam.structworkshop.client.ui.theme.Ui;
 import pers.roinflam.structworkshop.data.SimpleMappings;
 import pers.roinflam.structworkshop.platform.Platform;
 
-/**
- * 群系选择器（设计 10.3）：数据全在客户端——连接的注册表里的群系和群系标签，打开时在后台线程建索引。
- * 左栏分组（常用 / 全部标签 / 按命名空间，窄屏变下拉），右边列表；搜索同时匹配译名、ID、标签 ID、模组名。
- * 顶部「包含 | 排除」决定这次点选进哪边（右键直接进另一边），标签行点左边的「›」就地展开成员（≤ 30 个）。
- * 底部是已选的 chip 和「已选 N 项，大约覆盖 M 个群系」。
- */
+// 数据全在客户端：连接的注册表里的群系和群系标签，打开时在后台线程建索引。
 final class BiomePickerModal extends SwModal {
     private static final int EXPAND_LIMIT = 30;
     private static final String G_COMMON = "<common>";
     private static final String G_TAGS = "<tags>";
 
-    /** 一行：单个群系或标签；depth = 1 是展开出来的标签成员。 */
     record Row(String ref, boolean tag, Component name, String search, int color, int count, int depth) {
     }
 
-    /** 建好的索引。 */
     record Index(List<Row> biomes, List<Row> tags, Map<String, Set<String>> tagMembers, Set<String> all,
                  Map<String, String> modNames, Map<String, Row> byRef) {
     }
@@ -107,8 +100,6 @@ final class BiomePickerModal extends SwModal {
                      BiConsumer<List<String>, List<String>> onDone) {
         open(parent, include, exclude, false, onDone);
     }
-
-    // ================================================================ 索引
 
     static Component biomeName(ResourceLocation id) {
         String key = Util.makeDescriptionId("biome", id);
@@ -164,7 +155,6 @@ final class BiomePickerModal extends SwModal {
             }
             Component name = tagName(t);
             String mod = modNames.computeIfAbsent(t.getNamespace(), BiomePickerModal::modName);
-            // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
             tags.add(new Row("#" + t, true, name, (name.getString() + " #" + t + " " + mod).toLowerCase(Locale.ROOT),
                     UiTheme.BLUEPRINT_INK, en.getValue().size(), 0));
         }
@@ -181,8 +171,6 @@ final class BiomePickerModal extends SwModal {
         }
         return Platform.get().modDisplayName(ns).orElse(ns);
     }
-
-    // ================================================================ 界面
 
     @Override
     protected void buildBody(SwPanel body) {
@@ -217,7 +205,6 @@ final class BiomePickerModal extends SwModal {
             public void render(GuiGraphics g, String item, float x, float y, float w, float h, SwList.RowState state,
                                float mx, float my) {
                 try (UiBatch b = UiBatch.begin(g)) {
-                    // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
                     b.textEllipsized(groupLabel(item), x + UiTheme.S3, UiText.centerY(y, h, TextRole.CAPTION),
                             w - UiTheme.S4, TextRole.CAPTION, state.selected() ? UiTheme.TEXT_PRIMARY
                                     : UiTheme.TEXT_SECONDARY);
@@ -423,7 +410,6 @@ final class BiomePickerModal extends SwModal {
         try (UiBatch b = UiBatch.begin(g)) {
             float cx = x + UiTheme.S2 + item.depth() * 14f;
             if (item.tag() && item.count() > 0 && item.count() <= EXPAND_LIMIT) {
-                // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
                 b.icon(expanded.contains(item.ref()) ? UiIcon.CHEVRON_DOWN : UiIcon.CHEVRON_RIGHT, cx,
                         y + (h - UiTheme.ICON_SMALL) / 2f, UiTheme.ICON_SMALL, UiTheme.TEXT_TERTIARY);
             }
@@ -440,7 +426,6 @@ final class BiomePickerModal extends SwModal {
             float right = x + w - UiTheme.S3;
             if (in || ex) {
                 UiIcon mark = in ? UiIcon.CHECK : UiIcon.CLOSE;
-                // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
                 b.icon(mark, right - UiTheme.ICON_SMALL, y + (h - UiTheme.ICON_SMALL) / 2f, UiTheme.ICON_SMALL,
                         in ? UiTheme.accent() : UiTheme.DANGER);
                 right -= UiTheme.ICON_SMALL + UiTheme.S2;
@@ -449,7 +434,6 @@ final class BiomePickerModal extends SwModal {
             Component sub = item.tag() ? Component.literal(idText + " · ").append(Names.t("biome.members", item.count()))
                     : Component.literal(idText);
             float subW = Math.min(UiText.width(sub, TextRole.CAPTION), (right - cx) * 0.5f);
-            // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
             b.textEllipsized(sub, right - subW, UiText.centerY(y, h, TextRole.CAPTION), subW, TextRole.CAPTION,
                     UiTheme.TEXT_TERTIARY);
             b.textEllipsized(item.name(), cx, UiText.centerY(y, h, TextRole.BODY), right - subW - cx - UiTheme.S2,
@@ -457,12 +441,6 @@ final class BiomePickerModal extends SwModal {
         }
     }
 
-    // ================================================================ 经典菜单
-
-    /**
-     * 经典菜单照原版创造搜索 + 选择资源包排：标题区里搜索框在左、「包含 / 排除」两个 40 宽的按钮在右；暗带里左栏 100 宽分组
-     * （窄窗口改下拉）、右边 24 高两行的群系行撑满；已选词条和汇总挪到底栏按钮排上方。
-     */
     private static final float CLASSIC_ROW = 24f, CLASSIC_GROUP_W = 100f, CLASSIC_GROUP_ROW = 16f, CLASSIC_GAP = 8f;
 
     private void buildClassic(SwPanel body) {
@@ -500,7 +478,6 @@ final class BiomePickerModal extends SwModal {
                 }
             }
         });
-        // 列表本身给滚动条让 6，再让 2，选中框 92 宽
         groups.rowInsets(0f, 0f, 2f);
         groups.onClick((g, mods) -> {
             group = g;
@@ -540,7 +517,6 @@ final class BiomePickerModal extends SwModal {
             }
         };
         if (narrow) {
-            // 下拉右边和滚动条之间只空 1
             HRow dd = body.add(new HRow().gap(0f));
             dd.add(groupDropdown, -1f);
             dd.add(new SwLabel(Component.empty()), 4f);
@@ -562,7 +538,6 @@ final class BiomePickerModal extends SwModal {
             refreshSelection();
         }).maxRows(1);
         summary = new SwLabel(Component.empty()).color(Tone.PRIMARY);
-        // 窄窗口放不下词条，原型只留汇总
         ClassicFoot foot = new ClassicFoot(narrow ? null : chips, summary);
         chromeRows(top, foot);
 
@@ -581,7 +556,6 @@ final class BiomePickerModal extends SwModal {
         refreshSelection();
     }
 
-    /** 列表撑满暗带：正文可见高度，窄窗口再减去分组下拉和间距。 */
     private float classicListHeight(boolean narrow) {
         SwWidget sv = body().parent();
         float view = sv == null ? 0f : sv.fh();
@@ -591,10 +565,6 @@ final class BiomePickerModal extends SwModal {
         return Math.max(3 * CLASSIC_ROW, (float) Math.floor(view));
     }
 
-    /**
-     * 24 高两行字：名字在行顶下 3，灰字 ID 或「#标签 · N 个群系」在下 14；行首 9 宽三角列（只有能展开的标签画），
-     * 16 见方色块带深一档的边，子群系缩进 12；选上的名字绿字、行尾绿勾，排除的红字带「−」、行尾红叉。
-     */
     private void paintClassicRow(GuiGraphics g, Row item, float x, float y, float w) {
         x = (float) Math.floor(x);
         y = (float) Math.floor(y);
@@ -633,7 +603,6 @@ final class BiomePickerModal extends SwModal {
         }
     }
 
-    /** 底栏按钮排上方那一行：已选词条在左，汇总靠右。 */
     private static final class ClassicFoot extends Box {
         @Nullable
         private final SwChipGroup<String> chips;
@@ -665,13 +634,6 @@ final class BiomePickerModal extends SwModal {
         }
     }
 
-    // ================================================================ 图册
-
-    /**
-     * 图册照原型排：搜索行（圈字 + 放大镜 + 横线，窄书里后面跟分组下拉），隔 2 是左栏分组（76 宽、行高 14，
-     * 选中红圈）+ 竖线（左右各空 4）+ 群系列表（行高 12），列表下 4 是已选的墨字标签，再下 2 一行汇总。
-     * 列表按行数收高，至少 72，书高到原型的上限 420 后列表自己滚。
-     */
     private static final float BOOK_ROW = 12f, BOOK_GROUP_W = 76f, BOOK_GROUP_ROW = 14f, BOOK_RULE_GAP = 4f,
             BOOK_EX_W = 7f, BOOK_SUB_INDENT = 14f, BOOK_BOX_W = 11f, BOOK_SWATCH = 7f, BOOK_LIST_MIN = 72f,
             BOOK_CHIPS_GAP = 4f, BOOK_SUM_GAP = 2f, BOOK_LINE = 10f, BOOK_DESIGN_MAX = 420f, BOOK_WIDE_MIN = 400f;
@@ -715,7 +677,6 @@ final class BiomePickerModal extends SwModal {
                 try (UiBatch b = UiBatch.begin(g)) {
                     Ui.paint(b, Part.CATEGORY_ROW, PartState.of(state.hovered(), false, state.hovered() ? 1f : 0f, 0f,
                             false, false, state.selected()), x, y, w, h);
-                    // 原型 .gcol .cat：左 4、右 2，字在行顶下 3
                     b.textEllipsized(groupLabel(item), (float) Math.floor(x) + 4f, (float) Math.floor(y) + 3f,
                             w - 6f, TextRole.BODY, Ui.text(Tone.PRIMARY));
                 }
@@ -789,7 +750,6 @@ final class BiomePickerModal extends SwModal {
                 BiomeCoverage.count(include, exclude, index.all(), index.tagMembers()));
     }
 
-    /** 标签行的色块：常用里的取简易页群系卡的颜色，别的取第一个成员群系的颜色。 */
     private int tagColor(Row item) {
         return tagColors.computeIfAbsent(item.ref(), ref -> {
             for (SimpleMappings.BiomeCard c : SimpleMappings.BIOME_CARDS) {
@@ -809,10 +769,6 @@ final class BiomePickerModal extends SwModal {
         });
     }
 
-    /**
-     * 一行（原型 .brow）：展开三角占 7（成员行改成缩进 14），方框 11 在行顶下 1，隔 2 是 7×7 色块（褐框，行顶下 2），
-     * 再隔 3 写名字；右边对齐写 ID（标签再加成员数），放不下时标签只写成员数、群系不写。排除的名字褪色墨加一道红线。
-     */
     private void paintBookRow(GuiGraphics g, Row item, float x, float y, float w, boolean hov, float mx) {
         try (UiBatch b = UiBatch.begin(g)) {
             float x0 = (float) Math.floor(x);
@@ -870,7 +826,6 @@ final class BiomePickerModal extends SwModal {
         }
     }
 
-    /** 图册正文：位置全按原型算，列表和搜索行往右伸到整页宽（正文比书页窄出滚动条那 6）。 */
     private final class BookBody extends Box {
         private final boolean wide;
         private final BookPicker.SearchRow head;
@@ -896,7 +851,7 @@ final class BiomePickerModal extends SwModal {
         }
 
         private float listHeight(float pageW) {
-            // 原型的滚动区内容比行高之和多 2
+            // 滚动区内容比行高之和多 2
             float rows = list.items().size() * BOOK_ROW + 2f;
             float cap = BookPicker.maxBodyH(BiomePickerModal.this.screen(), BOOK_DESIGN_MAX) - fixedH(pageW);
             return (float) Math.floor(Math.max(0f, Math.min(Math.max(BOOK_LIST_MIN, rows), cap)));
@@ -964,10 +919,7 @@ final class BiomePickerModal extends SwModal {
         return contextLine(screen(), Names.t(excludeMode ? "biome.context.exclude" : "biome.context.include"));
     }
 
-    /**
-     * 选择窗口标题下的上下文行：「当前结构名 · 用途」；从结构库以外的界面打开（保存框）时只写用途。
-     * 选维度、选表、选结构集也用它。
-     */
+    // 从结构库以外的界面打开（保存框）时只写用途；选维度、选表、选结构集也用它。
     static Component contextLine(SwScreen parent, @Nullable Component what) {
         String name = parent instanceof StructureLibraryScreen lib ? lib.selectedName() : null;
         if (name == null || name.isEmpty()) {

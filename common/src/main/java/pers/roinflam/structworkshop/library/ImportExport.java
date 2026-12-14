@@ -40,13 +40,10 @@ import pers.roinflam.structworkshop.template.PaletteRemap;
 import pers.roinflam.structworkshop.template.SwTemplate;
 import pers.roinflam.structworkshop.template.SwTemplateIO;
 
-/**
- * 导入导出的流程（设计 4.4 最后一行、6.6、15.4）：导入只在有人点了 / 敲了命令时才转，转完生成一对文件（停用），
- * 原文件移进 import/imported/；创世神文件夹里的只读、不挪。导出写到 export/，发起人不是本机房主时再把文件传给他。
- */
+// 导入的原文件移进 import/imported/，创世神文件夹里的只读、不挪。
+// 导出写到 export/，发起人不是本机房主时再把文件传给他。
 public final class ImportExport {
     private static final Logger LOGGER = LogUtils.getLogger();
-    /** 导入框里创世神文件夹的文件带这个前缀，和 import/ 里的区分开。 */
     public static final String WORLDEDIT_PREFIX = "worldedit/";
 
     private final Library lib;
@@ -59,7 +56,6 @@ public final class ImportExport {
         return lib.layout;
     }
 
-    /** 导入框列出的文件：import/ 下的 .nbt / .schem，加上 config/worldedit/schematics 下的 .schem（只读）。 */
     public List<LookupEntry> listFiles() {
         List<LookupEntry> out = new ArrayList<>();
         list(layout().importDir(), "", "import", out);
@@ -87,13 +83,12 @@ public final class ImportExport {
         }
     }
 
-    /** "nbt" / "schem"；别的扩展名返回 null。 */
     static @Nullable String kind(String fileName) {
         String n = fileName.toLowerCase(Locale.ROOT);
         return n.endsWith(".nbt") ? "nbt" : n.endsWith(".schem") ? "schem" : null;
     }
 
-    /** 把导入框传来的名字解析成文件；不许带路径分隔符，免得跳出这两个文件夹。 */
+    // 不许带路径分隔符，免得跳出这两个文件夹
     @Nullable Path resolve(String arg) {
         boolean we = arg.startsWith(WORLDEDIT_PREFIX);
         String name = we ? arg.substring(WORLDEDIT_PREFIX.length()) : arg;
@@ -110,13 +105,9 @@ public final class ImportExport {
         return p.startsWith(base) ? p : null;
     }
 
-    /**
-     * 导入一个文件；wantedId 为空时由文件名清洗出来，重了自动加后缀。rules 是缺失方块的处理规则（设计 15.4），
-     * 导入器读出模板后先按它处理再写文件；空表就是全部保留。规则里有目标不合规的，整个请求不做，回
-     * {@code msg.remap_bad_target}（参数：缺失方块 ID、目标 ID、原因的语言键）。这里不把规则记进记忆表。
-     *
-     * <p>成功时 args 依次是：去掉的命令方块数、换成了几种、清空了几种、还剩几种缺失方块。
-     */
+    // wantedId 为空时由文件名清洗出来，重了自动加后缀。rules 是缺失方块的处理规则，导入器读出模板后先按它处理再写文件；空表就是全部保留。
+    // 规则里有目标不合规的，整个请求不做，回 msg.remap_bad_target（参数：缺失方块 ID、目标 ID、原因的语言键）；这里不把规则记进记忆表。
+    // 成功时 args 依次是：去掉的命令方块数、换成了几种、清空了几种、还剩几种缺失方块。
     public CompletableFuture<EntryOps.Result> importFile(String arg, @Nullable String wantedId,
                                                          Map<String, RemapRule> rules, String by) {
         return importFile(arg, wantedId, rules, by, null);
@@ -220,26 +211,17 @@ public final class ImportExport {
         return EntryOps.Result.fail(name, "msg.remap_bad_target", bad.name(), bad.target(), bad.key());
     }
 
-    /** 测试用：处理库里的结构时，在 IO 线程上算好新模板、写文件之前调一次（模拟这期间模板被别人换掉）。 */
+    // 测试用：模拟处理期间模板被别人换掉，在 IO 线程上算好新模板、写文件之前调一次
     private volatile @Nullable Runnable beforeRemapWrite;
 
     public void setBeforeRemapWriteForTest(@Nullable Runnable r) {
         beforeRemapWrite = r;
     }
 
-    /**
-     * 按规则处理库里一个结构的缺失方块（设计 15.4「在哪做、怎么做」第 2 条）。和「更新模板」一样先占位：
-     * 只读的回 {@code msg.read_only}，正被占着的回 {@code msg.remap_busy}；记下这时的模板哈希，占位后排到 IO 线程上处理。
-     * IO 线程上写文件之前再读一次磁盘上的模板哈希，和记下的不一样（处理期间有人换了模板文件）就丢掉这次结果、
-     * 不写文件，回 {@code msg.remap_busy} 并按文件重读这个结构；回主线程提交前再核一次内存里的哈希。
-     *
-     * <p>有变化时照「更新模板」的路子写回：旧模板进 {@code history/<id>/}，template 段按新模板重算（空气方式、
-     * 嵌入层数沿用原来的，它们是抓取时定的），坐标已经不是容器的单设去掉，经 {@link EditService#commit} 记修改
-     * （revision + 1，路径按前后差异算）。一条规则都没生效时什么都不写，结果照样是成功、各计数为 0。
-     *
-     * <p>成功时 args 依次是：换成了几种、清空了几种、还剩几种缺失方块、去掉了几条容器单设；entry 是提交后的参数
-     * （没有变化时为 null）。这里不把规则记进记忆表。
-     */
+    // 先占位（只读的回 msg.read_only，正被占着的回 msg.remap_busy），记下这时的模板哈希；IO 线程上写文件之前再读一次磁盘上的哈希，
+    // 和记下的不一样（处理期间有人换了模板文件）就丢掉结果、不写、回 msg.remap_busy 并按文件重读；回主线程提交前再核一次内存里的哈希。
+    // 有变化时照「更新模板」的路子写回：旧模板进 history/<id>/，template 段重算（空气方式、嵌入层数沿用，它们是抓取时定的），坐标已不是容器的单设去掉。
+    // 一条规则都没生效时什么都不写，结果照样成功、各计数为 0；这里不把规则记进记忆表。
     public CompletableFuture<EntryOps.Result> remapEntry(String id, Map<String, RemapRule> rules, String by) {
         return remapEntry(id, rules, by, null);
     }
@@ -343,30 +325,24 @@ public final class ImportExport {
         return out;
     }
 
-    // ---- 一批的探测和应用（设计 15.4「网络流程」） ----
-
-    /** 测试用：探测时在 IO 线程上、应用时在主线程上，每轮到一项先调一次（模拟这时又来了请求或取消）。 */
+    // 测试用：探测时在 IO 线程上、应用时在主线程上，每轮到一项先调一次，模拟这时又来了请求或取消
     private volatile @Nullable Consumer<String> beforeBatchItem;
 
     public void setBeforeBatchItemForTest(@Nullable Consumer<String> c) {
         beforeBatchItem = c;
     }
 
-    /** 每轮到一项时报一次：第几项（从 0 起）和名字。探测时在 IO 线程上调，应用时在主线程上调。 */
+    // 探测时在 IO 线程上调，应用时在主线程上调
     @FunctionalInterface
     public interface BatchProgress {
         void at(int index, String name);
     }
 
-    /** 探测结果：items 和 names 一一对应；kinds 按格数从多到少，最多 {@code S2CRemapProbe.MAX_KINDS} 种。 */
     public record Probed(List<ProbeItem> items, List<MissingKind> kinds, int moreKinds) {
     }
 
-    /**
-     * 探测一批文件或结构里的缺失方块：逐个只读调色板和方块数据数格数（{@link MissingProbe}，不建模板、不进模板缓存），
-     * 一个读不出只是它那条带错误键。合并表里每种都填上记住的规则（目标现在不能用的当没有）。names 由调用方去重。
-     * token 取消后剩下的不再读，结果照样完成（调用方自己决定发不发）。
-     */
+    // 逐个只读调色板和方块数据数格数（MissingProbe），不建模板、不进模板缓存，一个读不出只是它那条带错误键。
+    // token 取消后剩下的不再读，结果照样完成，发不发由调用方定。
     public CompletableFuture<Probed> probe(RemapSource source, List<String> names, CancelToken token,
                                            BatchProgress progress) {
         boolean strip = SwConfig.CAPTURE_STRIP_COMMAND_BLOCKS.get();
@@ -466,18 +442,12 @@ public final class ImportExport {
         return out;
     }
 
-    /**
-     * 应用结果：items 和 names 一一对应；replaced / voided 是成功的那几项里实际换掉、清空的缺失方块原名（合起来去重）；
-     * attempted 是真正开始做的项数（取消后剩下的不算）。
-     */
+    // replaced / voided 合起来去重；attempted 不含取消后没轮到的
     public record Applied(List<RemapItem> items, Set<String> replaced, Set<String> voided, int attempted) {
     }
 
-    /**
-     * 按同一张规则表逐个导入（{@link #importFile}）或处理（{@link #remapEntry}），一个做完再做下一个，一个失败不影响别的。
-     * token 取消后还没轮到的不做，记成 {@code msg.cancelled}。规则由调用方先校验过；这里不记进记忆表、不发包。
-     * 只能在主线程上调。
-     */
+    // 一个做完再做下一个，一个失败不影响别的；token 取消后还没轮到的记成 msg.cancelled。
+    // 规则由调用方先校验过，这里不记进记忆表、不发包。只能在主线程上调。
     public CompletableFuture<Applied> applyBatch(RemapSource source, List<String> names, Map<String, RemapRule> rules,
                                                  String by, CancelToken token, BatchProgress progress) {
         CompletableFuture<Applied> out = new CompletableFuture<>();
@@ -550,14 +520,10 @@ public final class ImportExport {
         return p;
     }
 
-    /** 导出结果：写到哪个文件、文件名。 */
     public record Exported(boolean ok, @Nullable Path file, @Nullable String error) {
     }
 
-    /**
-     * 导出到 export/&lt;id&gt;.nbt 或 .schem。requester 非空且不是本机房主（专用服、局域网里的其他人）时，
-     * 写完再按 EXPORT_FILE 把文件传给他。
-     */
+    // requester 非空且不是本机房主（专用服、局域网里的其他人）时，写完再把文件传给他
     public CompletableFuture<Exported> export(String id, boolean schem, @Nullable ServerPlayer requester, int reqId) {
         LibraryStore.StoredItem it = lib.store.get(id);
         if (it == null || it.fileHash().isEmpty()) {

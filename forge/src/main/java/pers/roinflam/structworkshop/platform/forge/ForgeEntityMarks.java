@@ -9,7 +9,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobSpawnType;
 import pers.roinflam.structworkshop.core.SwIds;
 
-/** 存在实体的 ForgeData 里，键名和旧版一样，已存盘的怪照样认。 */
+// 键名不能改，已存盘的怪靠它认
 final class ForgeEntityMarks {
     private ForgeEntityMarks() {
     }

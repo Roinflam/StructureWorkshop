@@ -4,10 +4,7 @@ import java.util.List;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 
-/**
- * 列表里一个游戏内结构。weight / weightTotal 按 sets 里第一个集算（一个结构在几个集里的很少）；
- * replacedBy 是顶替它的库条目 ID，空 = 没被顶替。
- */
+// weight / weightTotal 按 sets 里第一个集算（一个结构在几个集里的很少）；replacedBy 是顶替它的库条目 ID，空 = 没被顶替。
 public record NativeStructureSummary(ResourceLocation id, ResourceLocation type, ContentClass klass,
                                      List<ResourceLocation> sets, int weight, int weightTotal, boolean enabled,
                                      String replacedBy, int templatesReplaced, FitChoice fit, boolean fitDefaultOn,

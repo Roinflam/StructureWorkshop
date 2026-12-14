@@ -22,10 +22,6 @@ import pers.roinflam.structworkshop.client.ui.theme.Tone;
 import pers.roinflam.structworkshop.client.ui.theme.Ui;
 import pers.roinflam.structworkshop.client.ui.theme.Variant;
 
-/**
- * 卡片网格：维度卡片、群系卡片（左键选中、右键排除）、「放在」六选一的大卡片。
- * 宽度不够时自动减列；卡片图标是等轴小方块（给颜色）或图集图标。
- */
 public class CardGrid<T> extends SwWidget {
     public enum State { NORMAL, SELECTED, EXCLUDED, DISABLED }
 
@@ -83,7 +79,6 @@ public class CardGrid<T> extends SwWidget {
         return this;
     }
 
-    /** 图标在上、文字在下的大卡片（「放在」）。 */
     public CardGrid<T> tall(boolean v) {
         this.tall = v;
         return this;
@@ -97,7 +92,6 @@ public class CardGrid<T> extends SwWidget {
         return items;
     }
 
-    /** 一排原版复选框加字（维度），虚线项画成靠右的按钮；只在 plainControls 的主题下生效。 */
     public CardGrid<T> checkboxRow(boolean v) {
         this.checkboxRow = v;
         return this;
@@ -113,7 +107,6 @@ public class CardGrid<T> extends SwWidget {
         return plain() ? plainGap : UiTheme.S3;
     }
 
-    /** 原版风按钮之间的空隙（群系 4，「放在」照几选一的 2）；别的主题不看它。 */
     public CardGrid<T> plainGap(float g) {
         this.plainGap = g;
         return this;
@@ -126,7 +119,6 @@ public class CardGrid<T> extends SwWidget {
     private int columns(float w) {
         float gap = gap();
         int cols = Math.max(1, (int) ((w + gap) / (minCardW + gap)));
-        // 原版风一排最多三个按钮（群系、「放在」都照原型排三列）
         return plain() ? Math.min(PLAIN_COLS, cols) : cols;
     }
 
@@ -148,7 +140,7 @@ public class CardGrid<T> extends SwWidget {
         int cols = columns(fw());
         float gap = gap();
         if (plain()) {
-            // 照页签：等宽取整，余数给最后一列
+            // 等宽取整，余数给最后一列，和页签一致
             float x0 = (float) Math.floor(fx());
             float y0 = (float) Math.floor(fy());
             float cw = (float) Math.floor((Math.floor(fw()) - gap * (cols - 1)) / cols);
@@ -163,7 +155,6 @@ public class CardGrid<T> extends SwWidget {
         return new float[] {fx() + c * (cw + gap), fy() + r * (cardH + gap), cw, cardH};
     }
 
-    /** 复选框一排：框 20 + 4 + 字，项间空 BOX_SPACING，放不下换行；虚线项是按钮，靠最后一行右端。 */
     private float[][] flow(float x0, float y0, float w) {
         float[][] out = new float[items.size()][];
         float cx = x0;
@@ -256,7 +247,6 @@ public class CardGrid<T> extends SwWidget {
         }
     }
 
-    /** 原版风：复选框一排画框加字，其余画原版按钮，选上的前面绿勾、排除的红叉，名字和数量同色居中。 */
     private void drawPlain(UiBatch b, Item<T> it, float x, float y, float w, float h, boolean hovered) {
         boolean disabled = it.state() == State.DISABLED;
         boolean selected = it.state() == State.SELECTED;
@@ -269,7 +259,6 @@ public class CardGrid<T> extends SwWidget {
                     TextRole.BODY, Ui.text(disabled ? Tone.DISABLED : Tone.PRIMARY));
             return;
         }
-        // 能排除的（左键选、右键排除）用绿勾红叉标；只能多选的照几选一，选上的淡黄字加底边线
         boolean marks = onRight != null;
         boolean underline = selected && !marks;
         PartState ps = new PartState(hovered, false, disabled && !it.dashed(), false, underline, false, false, false,
@@ -297,8 +286,6 @@ public class CardGrid<T> extends SwWidget {
         boolean selected = it.state() == State.SELECTED;
         boolean excluded = it.state() == State.EXCLUDED;
         int textColor = Ui.text(disabled ? Tone.DISABLED : Tone.PRIMARY);
-        // 选中卡的图标、名字和勾用强调色的悬停档（工坊里比 SELECTED 字色更亮的那个铜色）
-        // 整张卡是一个三态勾选框（选中 / 排除 / 没选），虚线卡是「添加」
         PartState ps = new PartState(hovered, false, disabled, false, selected, false, false, excluded, false, false,
                 0f, 0f);
         if (plain()) {

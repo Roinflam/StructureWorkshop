@@ -18,7 +18,7 @@ import pers.roinflam.structworkshop.core.SwIds;
 import pers.roinflam.structworkshop.platform.PlatformRegistry;
 import pers.roinflam.structworkshop.platform.Registered;
 
-/** 每种注册表一个 DeferredRegister；入口拿到模组总线后调 {@link #attach}，之后新建的也当场挂上。 */
+// 入口拿到模组总线后要先调 attach，之后新建的注册表也当场挂上
 public final class ForgePlatformRegistry implements PlatformRegistry {
     private static final Map<ResourceKey<?>, DeferredRegister<?>> REGISTERS = new LinkedHashMap<>();
     @Nullable
@@ -49,11 +49,8 @@ public final class ForgePlatformRegistry implements PlatformRegistry {
         return new Entry<>(reg.register(name, factory));
     }
 
-    /**
-     * 服务器列表里的兼容标记。服务端不注册物品时报 IGNORESERVERONLY，没装的客户端就不会把它算成「服务端多出来的模组」；
-     * 开关为 true 时没装的客户端本来就进不去，照旧报版本号。客户端这边除了版本相同，也认 IGNORESERVERONLY。
-     * 要在模组构造时调（取当前模组容器）。
-     */
+    // 服务端不注册物品时报 IGNORESERVERONLY，没装的客户端就不会把它算成「服务端多出来的模组」；
+    // 开关为 true 时没装的客户端本来就进不去，照旧报版本号。要在模组构造时调（取当前模组容器）
     public static void registerDisplayTest() {
         String version = ModLoadingContext.get().getActiveContainer().getModInfo().getVersion().toString();
         String supplied = StartupConfig.registerWandItem() ? version : IExtensionPoint.DisplayTest.IGNORESERVERONLY;

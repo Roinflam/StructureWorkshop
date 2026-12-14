@@ -18,13 +18,8 @@ import pers.roinflam.structworkshop.client.ui.theme.Variant;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * 图册的筛选纸条整张：每类一行，左边一列节名（宽 34），右边方框选项排成等宽的格子（分类两列，选项多于 4 个的四列，
- * 少的一项一列，格距 8、行距 2）；「状态」是几个圈字；分隔线下面一行左边「只看有问题的」方框、右边「清除筛选」可点文字。
- * 区域就是纸条本身（弹层正文不留内边距），坐标都相对纸条左上角。
- */
+// 区域就是纸条本身（弹层正文不留内边距），坐标都相对纸条左上角。
 final class BookFilterSheet extends SwWidget {
-    /** 纸条宽 280：框 1 + 行左右各 5 + 节名列 34，剩下给格子。 */
     static final int WIDTH = 280, BORDER = 1, PAD_X = 5, LABEL_W = 34, PAD_Y = 3;
     static final int CELL_H = 10, BOX_W = 11, BOX_TEXT = 2, COL_GAP = 8, ROW_GAP = 2, GRID_PAD = 2;
     static final int SEG_H = 14, SEG_PAD = 4, LAST_H = 14, RULE_GAP = 2, RULE_INSET = 3;
@@ -88,7 +83,6 @@ final class BookFilterSheet extends SwWidget {
         return contentH();
     }
 
-    /** 一个能点的东西：{x, y, w, h}，相对屏幕；顺序是各节各项，再是「只看有问题的」「清除筛选」。 */
     private List<int[]> hits() {
         List<int[]> out = new ArrayList<>();
         int x0 = (int) Math.floor(fx()), y = (int) Math.floor(fy()) + PAD_Y;

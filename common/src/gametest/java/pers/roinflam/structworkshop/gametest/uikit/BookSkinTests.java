@@ -15,10 +15,6 @@ import pers.roinflam.structworkshop.client.ui.theme.Tone;
 import pers.roinflam.structworkshop.client.ui.theme.masks.BookMasks;
 import pers.roinflam.structworkshop.client.ui.theme.masks.BookMasks.Mask;
 
-/**
- * 图册的取值和拼图算术：纸上的字不带阴影、书下按钮的字带；火漆印五个色和原型 seal0～seal4 逐格相同；
- * 像素表合并成段后能原样拼回；书页纸面交替翻转（不露 92 像素一道的竖缝）、各块不出书页、左页是右页的镜像。
- */
 public final class BookSkinTests {
     private static final String EMPTY = "empty";
 
@@ -65,7 +61,7 @@ public final class BookSkinTests {
 
     @GameTest(template = EMPTY)
     public static void bookSealsAndMasks(GameTestHelper helper) {
-        // 原型 sprites/seal0..4 里五种格子的颜色：轮廓、亮面、主色、印纹、暗面
+        // 火漆印 0..4 各一行，五种格子的颜色依次是轮廓、亮面、主色、印纹、暗面
         int[][] proto = {
                 {0x4e4e4c, 0xc9c9c6, 0x9d9d97, 0x565653, 0x767671},
                 {0x2f3e0b, 0xa6b77f, 0x5e7c16, 0x34440c, 0x465d10},
@@ -126,7 +122,6 @@ public final class BookSkinTests {
             check(a.flipU() != b.flipU(), "相邻的纸面块交替翻转（不露竖缝）");
         }
         check(paper.get(0).x() < x + BookPage.LEFT_GUTTER + 0.001f, "纸面多铺一圈垫到左边条下面");
-        // 左页 = 右页那套整页镜像
         List<Piece> left = BookPage.pieces(Kind.SPREAD_LEFT, 50, y, w, h);
         check(left.size() == right.size(), "两页块数相同");
         for (int i = 0; i < left.size(); i++) {
@@ -135,7 +130,6 @@ public final class BookSkinTests {
             check(Math.abs((b.x() - 50) - (x + w - a.right())) < 0.001f && b.flipU() != a.flipU()
                     && b.u() == a.u() && b.v() == a.v(), "左页第 " + i + " 块是右页的镜像");
         }
-        // 小册子：最矮 90，四个角都在
         List<Piece> booklet = BookPage.pieces(Kind.SINGLE, 370, 212, 220, 90);
         check(booklet.stream().anyMatch(p -> p.u() == 20 && p.v() == 1 && p.x() == 370 && p.y() == 212), "左上角");
         check(booklet.stream().anyMatch(p -> p.u() == 136 && p.v() == 147 && p.x() == 560 && p.y() == 268), "右下角");

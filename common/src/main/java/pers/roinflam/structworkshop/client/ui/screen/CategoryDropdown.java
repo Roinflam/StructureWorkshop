@@ -15,11 +15,7 @@ import pers.roinflam.structworkshop.client.ui.theme.Tone;
 import pers.roinflam.structworkshop.client.ui.theme.Ui;
 import pers.roinflam.structworkshop.client.ui.theme.Variant;
 
-/**
- * 窄窗口下列表顶上的分类下拉（规格 7.1）：画法同普通下拉框，左边文件夹记号，字是当前筛的分类和个数
- * （「全部结构 · 10」，选了几项时「已选 N 个分类」），点开是 {@link CategoryPopover}。
- * 选项列表不归它管，它只是个开关：分类有分组标题、个数、多选和右键菜单，普通下拉框放不下。
- */
+// 选项列表不归它管，它只是个开关：分类有分组标题、个数、多选和右键菜单，普通下拉框放不下。
 final class CategoryDropdown extends SwWidget {
     private final Runnable open;
     private final BooleanSupplier isOpen;
@@ -54,7 +50,6 @@ final class CategoryDropdown extends SwWidget {
         float w = fw();
         float h = fh();
         if (Ui.skin().linkButton(Variant.DEFAULT, h)) {
-            // 纸上的下拉（图册）：分类名写成可点文字 + 小三角，不画框和文件夹记号
             Tone tone = hoverAmount() > 0.5f || pressAmount() > 0.5f || opened ? Tone.LINK_HOVER : Tone.LINK;
             try (UiBatch b = UiBatch.begin(g)) {
                 Ui.paint(b, Part.DROPDOWN, partState(hoverAmount(), pressAmount()).withOpen(opened), x, y, w, h);

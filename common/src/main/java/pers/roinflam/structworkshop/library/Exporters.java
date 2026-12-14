@@ -17,10 +17,8 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import pers.roinflam.structworkshop.template.SwTemplate;
 
-/**
- * 导出（设计 6.6）：原版结构 .nbt（含空气，空位不写；给结构方块和数据包用）和 Sponge .schem v2（给创世神用）。
- * 输出都是 gzip 压缩的 NBT 字节，由调用方在 IO 线程上写盘。
- */
+// 原版 .nbt 含空气、空位不写（给结构方块和数据包用）；Sponge .schem v2 给创世神用。
+// 输出都是 gzip 压缩的 NBT 字节，由调用方在 IO 线程上写盘。
 public final class Exporters {
     private Exporters() {
     }
@@ -47,10 +45,7 @@ public final class Exporters {
         return l;
     }
 
-    /**
-     * 调色板项：认得的写方块状态，认不得的写原始条目（Name + Properties，设计 15.4「导出」），
-     * 对方装了那个模组就是完整的方块，没装就在他那边导入时再处理。
-     */
+    // 认不得的方块写原始条目（Name + Properties）：对方装了那个模组就是完整的方块，没装就在他那边导入时再处理
     private static CompoundTag paletteEntry(SwTemplate t, int i) {
         CompoundTag raw = t.missingEntry(i);
         if (raw != null) {
@@ -59,7 +54,6 @@ public final class Exporters {
         return NbtUtils.writeBlockState(t.state(i));
     }
 
-    /** 缺失方块在 .schem 调色板里的键：名字[属性=值,…]，属性按键名排序；没有属性就是名字本身。 */
     static String schemKey(SwTemplate t, int i) {
         CompoundTag raw = t.missingEntry(i);
         String name = t.rawName(i);
@@ -82,7 +76,6 @@ public final class Exporters {
         return sb.append(']').toString();
     }
 
-    /** 原版结构格式。空位不写；调色板 0 号（空位）不进调色板。 */
     public static CompoundTag toNbt(SwTemplate t) {
         CompoundTag root = new CompoundTag();
         int n = t.paletteSize();
@@ -127,7 +120,7 @@ public final class Exporters {
         return NbtUtils.addCurrentDataVersion(root);
     }
 
-    /** Sponge .schem v2。空位写成空气（.schem 没有「空位」这个概念）。 */
+    // .schem 没有「空位」这个概念，空位写成空气
     public static CompoundTag toSchem(SwTemplate t) {
         int sx = t.sizeX(), sy = t.sizeY(), sz = t.sizeZ();
         Map<String, Integer> pal = new LinkedHashMap<>();
@@ -195,7 +188,6 @@ public final class Exporters {
         return root;
     }
 
-    /** 空位以外的格子是不是和另一个模板逐格相同（导出再导入的测试用）。 */
     public static boolean sameBlocks(SwTemplate a, SwTemplate b) {
         if (!a.size().equals(b.size())) {
             return false;

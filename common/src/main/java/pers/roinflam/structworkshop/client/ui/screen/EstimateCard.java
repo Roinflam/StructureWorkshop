@@ -23,10 +23,6 @@ import pers.roinflam.structworkshop.data.EstimateResult;
 import pers.roinflam.structworkshop.data.RejectReason;
 import pers.roinflam.structworkshop.data.StructureEntry;
 
-/**
- * 分布页底部的「在当前世界估算」：以玩家为中心 2048×2048 格跑一遍真实的放置判断（带未应用的修改），
- * 结果卡片列通过率、各失败原因的条形、每 1000×1000 格约几个、离出生点最近的距离，右边画预测点小地图。
- */
 final class EstimateCard extends Card {
     static final int WINDOW = EstimateRequest.WINDOW;
     private static final float MAP = 96f;
@@ -41,7 +37,6 @@ final class EstimateCard extends Card {
         this.est = new EstimateRequest(host, this::refresh);
         content().add(Paint.fixed(UiText.lineHeight(TextRole.BODY), (g, x, y, w, h, mx, my, hov) -> {
             try (UiBatch b = UiBatch.begin(g)) {
-                // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
                 b.icon(UiIcon.GLOBE, x, y + 1f, UiTheme.ICON, UiTheme.accent());
                 b.text(Names.t("pro.estimate.title"), x + UiTheme.ICON + UiTheme.S2, y, TextRole.BODY,
                         UiTheme.TEXT_PRIMARY);
@@ -66,8 +61,6 @@ final class EstimateCard extends Card {
     void close() {
         est.stop();
     }
-
-    // ================================================================ 文字
 
     private List<Component> lines() {
         List<Component> out = new ArrayList<>();
@@ -95,14 +88,13 @@ final class EstimateCard extends Card {
             float cy = y;
             for (Component c : lines()) {
                 var l = UiText.wrap(c, w, TextRole.CAPTION);
-                // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
                 b.lines(l, x, cy, TextRole.CAPTION, UiTheme.TEXT_SECONDARY);
                 cy += l.size() * UiText.lineHeight(TextRole.CAPTION);
             }
             EstimateResult result = est.result();
             if (est.running() && result != null) {
                 float py = y + h - 2f;
-                b.quad(x, py, x + w, py + 2f, UiTheme.SURFACE_3);
+                b.quad(x, py, x + w, py + 2f, UiTheme.surface3());
                 b.quad(x, py, x + w * Math.max(0f, Math.min(1f, result.progress())), py + 2f, UiTheme.accent());
             }
         }
@@ -112,7 +104,6 @@ final class EstimateCard extends Card {
         return topRejects(est.result());
     }
 
-    /** 失败原因按次数从多到少，最多 6 条（图册的估算也用）。 */
     static List<Map.Entry<RejectReason, Integer>> topRejects(@Nullable EstimateResult result) {
         if (result == null) {
             return List.of();
@@ -144,7 +135,6 @@ final class EstimateCard extends Card {
         try (UiBatch b = UiBatch.begin(g)) {
             float cy = y + UiTheme.S1;
             int pct = r.candidates() <= 0 ? 0 : Math.round(r.passed() * 100f / r.candidates());
-            // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
             b.textEllipsized(Names.t("pro.estimate.pass", r.passed(), r.candidates(), pct), x, cy, tw,
                     TextRole.CAPTION, UiTheme.TEXT_PRIMARY);
             cy += lh;
@@ -159,7 +149,6 @@ final class EstimateCard extends Card {
                 b.textEllipsized(Names.t("pro.estimate.draft"), x, cy, tw, TextRole.CAPTION, UiTheme.AMBER);
                 cy += lh;
             }
-            // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
             for (Component hint : r.hints()) {
                 b.textEllipsized(hint, x, cy, tw, TextRole.CAPTION, UiTheme.AMBER);
                 cy += lh;
@@ -172,11 +161,10 @@ final class EstimateCard extends Card {
                 float frac = total <= 0 ? 0f : en.getValue() / (float) total;
                 Component label = Component.translatable(en.getKey().langKey());
                 float labelW = Math.min(tw * 0.5f, 110f);
-                // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
                 b.textEllipsized(label, x, cy, labelW, TextRole.CAPTION, UiTheme.TEXT_SECONDARY);
                 float bx = x + labelW + UiTheme.S2;
                 float bw = tw - labelW - UiTheme.S2 - 28f;
-                UiDraw.roundRect(b, bx, cy + 2f, bw, lh - 5f, 1.5f, UiTheme.SURFACE_3);
+                UiDraw.roundRect(b, bx, cy + 2f, bw, lh - 5f, 1.5f, UiTheme.surface3());
                 UiDraw.roundRect(b, bx, cy + 2f, Math.max(2f, bw * frac), lh - 5f, 1.5f,
                         UiTheme.withAlpha(UiTheme.DANGER, 0.8f));
                 b.text(Component.literal(Math.round(frac * 100) + "%"), bx + bw + 3f, cy, TextRole.CAPTION,
@@ -190,7 +178,6 @@ final class EstimateCard extends Card {
     }
 
     private void paintMap(UiBatch b, EstimateResult r, float x, float y) {
-        // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
         UiDraw.roundRect(b, x, y, MAP, MAP, UiTheme.R_SM, UiTheme.BLUEPRINT);
         UiDraw.roundRectStroke(b, x, y, MAP, MAP, UiTheme.R_SM, 1f, UiTheme.BLUEPRINT_BORDER);
         int half = WINDOW / 32;
@@ -204,7 +191,6 @@ final class EstimateCard extends Card {
             }
             float px = x + fx * MAP;
             float pz = y + fz * MAP;
-            // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
             b.quad(px - 1.2f, pz - 1.2f, px + 1.2f, pz + 1.2f, UiTheme.AMBER);
         }
         float cx = x + MAP / 2f;

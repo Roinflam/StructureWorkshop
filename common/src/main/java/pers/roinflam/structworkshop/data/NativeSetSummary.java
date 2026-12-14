@@ -3,10 +3,7 @@ package pers.roinflam.structworkshop.data;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 
-/**
- * 列表里一个结构集。spacing / separation 是基准值，eff 开头的是现在实际生效的；
- * 不是随机分布时四个都是 0。
- */
+// spacing / separation 是基准值，eff 开头的是现在实际生效的；不是随机分布时四个都是 0。
 public record NativeSetSummary(ResourceLocation id, PlacementKind placement, ResourceLocation placementType,
                                int spacing, int separation, int effSpacing, int effSeparation, float frequency,
                                int members, int flags) {

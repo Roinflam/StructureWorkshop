@@ -74,11 +74,7 @@ import pers.roinflam.structworkshop.worldgen.UndoStore;
 import pers.roinflam.structworkshop.worldgen.WorkshopPiece;
 import pers.roinflam.structworkshop.worldgen.WorldgenServiceImpl;
 
-/**
- * 放置相关的测试（设计 12.3 WG）：四个旋转 × 三个镜像逐格和原版变换比对、完整度确定性、战利品表、含水、
- * 跨区块分两次放、地基只补贴地的列、piece 存读与坏数据、撤销按区块分片还原、试放取地面跳过树。
- * 都在 empty_xl（48×24×48）里摆，测试之间互不重叠。
- */
+// 都在 empty_xl（48×24×48）里摆，测试之间互不重叠
 public final class TestPlacement {
     private static final String XL = "empty_xl";
     private static final StructureEntry.TerrainRules BARE = new StructureEntry.TerrainRules(TerrainAdjustment.NONE,
@@ -95,7 +91,6 @@ public final class TestPlacement {
         TestWorldgen.check(ok, msg);
     }
 
-    /** 5×4×7 的不对称模板：几块不同的角块、朝北的楼梯、朝东的箱子（带物品）、含水台阶、一排木板、一个盔甲架。 */
     static SwTemplate asymmetric() {
         SwTemplate.Builder b = SwTemplate.builder(new Vec3i(5, 4, 7));
         b.set(0, 0, 0, Blocks.DIAMOND_BLOCK.defaultBlockState());
@@ -141,7 +136,6 @@ public final class TestPlacement {
                 blocks, new StructureEntry.EntityRules(EntityMode.KEEP, true), loot);
     }
 
-    /** 原版 StructureTemplate.transform（pivot = 0）变换后再平移到盒子最小角：期望的世界坐标。 */
     static BlockPos vanilla(BlockPos local, Vec3i size, Rotation rot, Mirror mir, BlockPos origin) {
         BlockPos min = vanillaMin(size, rot, mir);
         BlockPos q = StructureTemplate.transform(local, mir, rot, BlockPos.ZERO);
@@ -160,8 +154,6 @@ public final class TestPlacement {
         }
         return new BlockPos(minX, 0, minZ);
     }
-
-    // ------------------------------------------------------------------
 
     @GameTest(template = XL)
     public static void placementMatchesVanillaTransform(GameTestHelper helper) {
@@ -216,7 +208,6 @@ public final class TestPlacement {
     public static void placementRules(GameTestHelper helper) {
         TestWorldgen.run(helper, () -> {
             ServerLevel level = helper.getLevel();
-            // 完整度：同一个种子放两遍，留下哪些方块完全一样
             SwTemplate.Builder sb = SwTemplate.builder(new Vec3i(6, 3, 6));
             for (int x = 0; x < 6; x++) {
                 for (int y = 0; y < 3; y++) {
@@ -247,7 +238,6 @@ public final class TestPlacement {
             }
             check(kept > 108 * 0.25 && kept < 108 * 0.75, "完整度 0.5 留下的方块数不对：" + kept);
 
-            // 战利品：table 模式写进 LootTable、去掉原来的物品；keep 模式保留原表
             SwTemplate.Builder cb = SwTemplate.builder(new Vec3i(1, 1, 1));
             cb.set(0, 0, 0, Blocks.CHEST.defaultBlockState());
             cb.blockEntity(0, 0, 0, chestNbt());
@@ -267,7 +257,7 @@ public final class TestPlacement {
             CompoundTag n2 = level.getBlockEntity(c2).saveWithoutMetadata();
             check(!n2.contains("LootTable") && n2.getList("Items", 10).isEmpty(), "empty 模式应该清空：" + n2);
 
-            // 含水 auto：原地是水源就含水（水装在玻璃池子里，不让它流出测试区）
+            // 水装在玻璃池子里，不让它流出测试区
             for (int x = 29; x <= 33; x++) {
                 for (int y = 1; y <= 4; y++) {
                     for (int z = 0; z <= 4; z++) {
@@ -287,7 +277,6 @@ public final class TestPlacement {
                     StructureEntry.LootRules.DEFAULT), level, new BoundingBox(w), Placer.FLAGS_LIVE, null);
             check(level.getBlockState(w).getValue(BlockStateProperties.WATERLOGGED), "水里的台阶应该含水");
 
-            // 跨区块：分两次（两块区域）放和一次放完结果一样
             SwTemplate.Builder mb = SwTemplate.builder(new Vec3i(12, 3, 5));
             BlockState[] mats = {Blocks.STONE_BRICKS.defaultBlockState(), Blocks.COBBLESTONE.defaultBlockState(),
                     Blocks.DIRT.defaultBlockState(), Blocks.OAK_PLANKS.defaultBlockState(),
@@ -411,7 +400,6 @@ public final class TestPlacement {
         TestWorldgen.run(helper, () -> {
             ServerLevel level = helper.getLevel();
             SwTemplate t = asymmetric();
-            // 原有的东西：一层泥土、一个装了东西的箱子
             for (int x = 4; x <= 16; x++) {
                 for (int z = 4; z <= 16; z++) {
                     helper.setBlock(new BlockPos(x, 2, z), Blocks.DIRT.defaultBlockState());
@@ -449,7 +437,6 @@ public final class TestPlacement {
                         origin).inflate(10), e -> e.getType() == net.minecraft.world.entity.EntityType.ARMOR_STAND);
                 check(stands.size() == 1, "应该放了一个盔甲架：" + stands.size());
 
-                // 放下的刷怪笼后来刷出来的怪（记着刷怪笼坐标）撤销时一起收走，别处刷怪笼的不动
                 Entity minion = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, new BlockPos(9, 3, 9));
                 Platform.get().markSpawnerMob(minion, pd.box().getCenter());
                 Entity stranger = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, new BlockPos(10, 3, 10));
@@ -481,7 +468,6 @@ public final class TestPlacement {
         });
     }
 
-    /** 放到一半被取消（关服、某片出错）：撤销快照照样留下，撤销能把放了一半的地方和箱子里的东西还原。 */
     @GameTest(template = XL, timeoutTicks = 200)
     public static void cancelledPlacementKeepsUndo(GameTestHelper helper) {
         TestWorldgen.run(helper, () -> {
@@ -492,7 +478,6 @@ public final class TestPlacement {
             for (BlockPos p : BlockPos.betweenClosed(origin.offset(-2, 0, -2), origin.offset(8, 0, 10))) {
                 level.setBlock(p, Blocks.DIRT.defaultBlockState(), 3);
             }
-            // 第一片里模板会把这一格换成钻石块
             BlockPos chestRel = helper.relativePos(origin);
             helper.setBlock(chestRel, Blocks.CHEST.defaultBlockState());
             helper.getBlockEntity(chestRel).load(chestNbt());
@@ -510,7 +495,6 @@ public final class TestPlacement {
             UUID owner = UUID.randomUUID();
             try {
                 PlaceJob job = PlaceJob.place(level, owner, t, pd, region, store, List.of());
-                // 放一片就取消
                 PlaceJob.runSlices(job, 1);
                 check(job.slicesRun() == 1 && !job.future().isDone(), "应该停在放了一片的时候：" + job.slicesRun());
                 PlaceJob.cancel(job);
@@ -527,7 +511,6 @@ public final class TestPlacement {
                 BlockEntity be = helper.getBlockEntity(chestRel);
                 check(be != null && be.saveWithoutMetadata().getList("Items", 10).size() == 1, "箱子里的东西应该还原");
 
-                // 还没开始放就取消：什么都没动，不留快照
                 PlaceJob early = PlaceJob.place(level, owner, t, pd, region, store, List.of());
                 PlaceJob.runSlices(early, 0);
                 PlaceJob.cancel(early);
@@ -562,7 +545,6 @@ public final class TestPlacement {
         return items.isEmpty() ? 0 : items.getCompound(0).getByte("Count");
     }
 
-    /** 撤销只还原放置改过、之后也没人动过的格：外扩一圈里的箱子、放置后被换掉的方块、被存取过的箱子都不碰。 */
     @GameTest(template = XL, timeoutTicks = 200)
     public static void undoLeavesLaterChanges(GameTestHelper helper) {
         TestWorldgen.run(helper, () -> {
@@ -595,7 +577,6 @@ public final class TestPlacement {
                 check(level.getBlockState(gold).is(Blocks.GOLD_BLOCK) && diamondsIn(level, chest) == 3,
                         "结构应该放下了");
 
-                // 放置之后别人的改动：外圈箱子多放了两个、一个角块被换掉、放下的箱子被拿空
                 level.getBlockEntity(ring).load(diamonds(5));
                 level.setBlock(diamond, Blocks.EMERALD_BLOCK.defaultBlockState(), 3);
                 level.getBlockEntity(chest).load(new CompoundTag());
@@ -615,7 +596,6 @@ public final class TestPlacement {
         });
     }
 
-    /** 同一份撤销快照只能领走一次：并发领取只有一个拿到；一格没写就失败的放回去，写过的作废。 */
     @GameTest(template = XL, timeoutTicks = 200)
     public static void undoSnapshotUsedOnce(GameTestHelper helper) {
         TestWorldgen.run(helper, () -> {
@@ -653,7 +633,6 @@ public final class TestPlacement {
                 PlaceJob r2 = PlaceJob.restore(level, owner, again, store);
                 PlaceJob.runSlices(r2, 2);
                 PlaceJob.cancel(r2);
-                // 写过的区块不再重放；还没轮到的区块（如果有）另存一份
                 UndoStore.Loaded rest = store.claimLatest(owner).get(20, TimeUnit.SECONDS);
                 if (rest != null) {
                     BoundingBox rr = rest.record().region();
@@ -677,7 +656,6 @@ public final class TestPlacement {
         });
     }
 
-    /** 同一 tick 里两次撤销：第二次直接回忙，只还原一次，之后没有可撤的了。 */
     @GameTest(template = XL, timeoutTicks = 400)
     public static void concurrentUndoAppliesOnce(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -746,7 +724,6 @@ public final class TestPlacement {
                     center.getX() >> 4, center.getZ() >> 4, center, Rotation.NONE, Mirror.NONE, true);
             check(r.baseY == ground, "森林里试放的基准高度应该是地面而不是树冠：" + r.baseY + " / " + ground);
 
-            // 服务入口：只检查不动世界，带回逐项结果
             PlaceOutcome out = WorldgenServiceImpl.INSTANCE.place(level, null, e, center, null, null, PlaceMode.CHECK,
                     false).getNow(null);
             check(out != null && (out.status() == PlaceStatus.CHECK_PASSED || out.status() == PlaceStatus.CHECK_FAILED)
@@ -754,8 +731,6 @@ public final class TestPlacement {
             check(helper.getBlockState(new BlockPos(37, 2, 37)).is(Blocks.OAK_LOG), "只检查不该动方块");
         });
     }
-
-    // ---------------------------------------------------------------- 容器逐个设置（设计 15.3）
 
     static final ResourceLocation T1 = new ResourceLocation("minecraft", "chests/simple_dungeon");
     static final ResourceLocation T2 = new ResourceLocation("minecraft", "chests/shipwreck_treasure");
@@ -765,7 +740,6 @@ public final class TestPlacement {
         return new StructureEntry.LootOverride(new BlockPos(x, y, z), mode, table);
     }
 
-    /** 放下的容器现在是什么：有表写「table:表」，有物品写「items」，都没有写「empty」。 */
     static String contentAt(ServerLevel level, BlockPos p) {
         BlockEntity be = level.getBlockEntity(p);
         if (be == null) {
@@ -785,7 +759,6 @@ public final class TestPlacement {
         Placer.place(t, d, helper.getLevel(), d.box(), Placer.FLAGS_LIVE, null);
     }
 
-    /** 五个带物品的箱子：不单设、keep、empty、table 带表、table 不带表；整体分别 keep / table / empty，15 种组合。 */
     @GameTest(template = XL)
     public static void containerOverrideModes(GameTestHelper helper) {
         TestWorldgen.run(helper, () -> {
@@ -813,7 +786,6 @@ public final class TestPlacement {
         });
     }
 
-    /** 不对称模板里两个箱子各设一种，12 种旋转 × 镜像下单设都落在同一个模板坐标的箱子上。 */
     @GameTest(template = XL)
     public static void containerOverridesFollowTransform(GameTestHelper helper) {
         TestWorldgen.run(helper, () -> {
@@ -842,7 +814,6 @@ public final class TestPlacement {
         });
     }
 
-    /** 带 Items 的熔炉：只有单设 empty 会清空，整体 empty、table（单设或整体）、keep 都原样。 */
     @GameTest(template = XL)
     public static void containerItemOnly(GameTestHelper helper) {
         TestWorldgen.run(helper, () -> {
@@ -878,7 +849,6 @@ public final class TestPlacement {
         });
     }
 
-    /** 同一个坐标两条单设：后面的生效。 */
     @GameTest(template = XL)
     public static void containerDuplicateOverride(GameTestHelper helper) {
         TestWorldgen.run(helper, () -> {
@@ -898,10 +868,6 @@ public final class TestPlacement {
         });
     }
 
-    /**
-     * 剥离开着时：替换成命令方块的规则校验报错、放置时当没有；换了方块且方块实体类型变了不载入原数据，
-     * 类型没变（橡木告示牌换白桦告示牌）照留。
-     */
     @GameTest(template = XL)
     public static void replaceRulesBlockCommandBlocks(GameTestHelper helper) {
         TestWorldgen.run(helper, () -> {
@@ -966,7 +932,6 @@ public final class TestPlacement {
         });
     }
 
-    /** 把盒子沿长的那条边切成两块：第一格那一片和剩下的，模拟两个区块各放一趟。 */
     private static BoundingBox[] split(BoundingBox b, boolean firstHalf) {
         if (b.getXSpan() >= b.getZSpan()) {
             int cut = b.minX();

@@ -29,7 +29,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
-/** 只在 Forge 上能导出的几份基准：配置规格、启动开关的读法、事件监听清单、客户端命令树。 */
 final class ForgeBaselines {
     private static final String OWN = "pers.roinflam.structworkshop.";
     private static final Pattern LAMBDA = Pattern.compile("\\$\\$Lambda(\\$\\d+)?/0x[0-9a-f]+");
@@ -91,8 +90,7 @@ final class ForgeBaselines {
         return s == null ? "null" : s.replace("\\", "\\\\").replace("\n", "\\n");
     }
 
-    // 照 StartupConfig.load 的读法逐个喂文本：解析失败整份按默认值，键缺失或值不对按默认值。
-    // 读不懂那行照旧写 ParsingException（当初 night-config 抛的），和基准逐字节比得上。
+    // 读不懂那行照旧写 ParsingException（当初 night-config 抛的），和基准逐字节比得上
     private static List<String> startup() {
         List<String> out = new ArrayList<>();
         String defaultText;
@@ -131,10 +129,7 @@ final class ForgeBaselines {
         return out;
     }
 
-    /**
-     * 游戏总线和本模组总线上属于本模组的监听，按事件类分组，组内照总线实际的调用先后（含优先级分段）。
-     * 测试服是专用服，只登记了服务端这一侧，客户端的监听不在这里面。
-     */
+    // 测试服是专用服，只登记了服务端这一侧，客户端的监听不在这里面
     @SuppressWarnings("unchecked")
     private static List<String> listeners() {
         List<String> out = new ArrayList<>();
@@ -210,7 +205,7 @@ final class ForgeBaselines {
         return HASH.matcher(LAMBDA.matcher(s).replaceAll("\\$\\$Lambda")).replaceAll("");
     }
 
-    // /swclient 只在客户端登记；这里把两处登记方法对着一个空的命令树各调一次再导出。
+    // /swclient 只在客户端登记，测试服上没有，所以对着空命令树手动调
     private static List<String> clientCommands(MinecraftServer server) {
         CommandDispatcher<CommandSourceStack> d = new CommandDispatcher<>();
         List<String> notes = new ArrayList<>();

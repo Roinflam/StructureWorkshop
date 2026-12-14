@@ -30,7 +30,6 @@ import pers.roinflam.structworkshop.data.StructureEntry;
 import pers.roinflam.structworkshop.data.WorkshopStage;
 import pers.roinflam.structworkshop.worldgen.WorkshopPiece;
 
-/** 世界生成、试放、撤销、定位、估算提供给别的模块的接口。实现是 worldgen 模块。 */
 public interface WorldgenService {
     /** 世界生成线程调用：这个区块是不是某个结构的网格点。 */
     boolean isPlacementChunk(ChunkGeneratorStructureState state, int chunkX, int chunkZ);
@@ -62,13 +61,9 @@ public interface WorldgenService {
 
     CompletableFuture<List<Component>> debugGenerate(ServerLevel level, StructureEntry entry, BlockPos from, int count);
 
-    /**
-     * 「重新选址」：清掉这个条目在本世界记下的固定坐标 / 环形落点，之后按当前参数重新找。
-     * 已经生成过的那一个不会消失，调用方先向玩家确认。主线程调用。
-     */
+    // 清掉这个条目在本世界记下的固定坐标 / 环形落点，之后按当前参数重新找；已经生成过的那一个不会消失，调用方先向玩家确认。主线程调用。
     void relocateFixed(String id);
 
-    /** 这个条目有没有按旧参数（不是这个 revision）选好的固定 / 环形落点；列表据此挂提示。 */
     boolean fixedStale(String id, int revision);
 
     /** 通用配置热改后调用（主线程）：总开关、维度黑名单进的是生成快照，库没变也得重建。 */

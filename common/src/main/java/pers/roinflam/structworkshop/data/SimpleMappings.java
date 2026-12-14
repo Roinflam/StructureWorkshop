@@ -19,23 +19,20 @@ import pers.roinflam.structworkshop.data.StructureEntry.PlacementRules;
 import pers.roinflam.structworkshop.data.StructureEntry.PositionRules;
 import pers.roinflam.structworkshop.data.StructureEntry.TerrainRules;
 
-/**
- * 简易页控件和真实参数之间的映射（设计 3.2）。客户端简易页和服务端保存都用这一份，
- * 保证「简易页显示的档位」和「文件里的值」一致。每个 of 都是对应 with 的逆：with 之后 of 一定能读回来，
- * 手动改成别的值之后 of 返回 empty（界面显示「自定义」）。
- */
+// 客户端简易页和服务端保存共用这一份，档位才和文件里的值一致。
+// with 之后 of 必须读得回来；手动改成别的值则返回 empty，界面显示「自定义」。
 public final class SimpleMappings {
     private SimpleMappings() {
     }
 
     public record BiomeCard(String key, String tag) {
-        /** 写进条目、和条目比对时用这个：tag 是 Forge 的写法，别的加载器上通用标签不在 forge: 下。 */
+        // tag 是 Forge 的写法，别的加载器上通用标签不在 forge: 下，所以写进条目和比对都走这里
         public String ref() {
             return PlatformBiomeTags.get().cardTag(key).orElse(tag);
         }
     }
 
-    /** 群系卡片：左键加进 where.biomes，右键加进 where.excludeBiomes。key 对应语言键 biome.card.&lt;key&gt;。 */
+    // key 对应语言键 biome.card.<key>
     public static final List<BiomeCard> BIOME_CARDS = List.of(
             new BiomeCard("plains", "#forge:is_plains"),
             new BiomeCard("forest", "#minecraft:is_forest"),
@@ -57,8 +54,6 @@ public final class SimpleMappings {
             new BiomeCard("end", "#minecraft:is_end"),
             new BiomeCard("mountain", "#minecraft:is_mountain"));
 
-    // ---- 稀有度：只看分布方式是 grid 且 spacing / separation，不看 chance ----
-
     public static Optional<Rarity> rarityOf(StructureEntry e) {
         PlacementRules p = e.placement();
         if (p.mode() != PlacementMode.GRID) {
@@ -78,8 +73,6 @@ public final class SimpleMappings {
                 p.chance(), p.salt(), p.priority(), p.weight(), p.minSpawnDistance(), p.maxSpawnDistance(), p.avoid(),
                 p.avoidAll(), p.avoidOwn(), p.fixed(), p.rings(), p.scale()));
     }
-
-    // ---- 放在：只认 heightMode + water + blocks.air ----
 
     public static Optional<SimplePlace> placeOf(StructureEntry e) {
         PositionRules p = e.position();
@@ -106,10 +99,7 @@ public final class SimpleMappings {
         }
     }
 
-    /**
-     * 改写「放在」表里那一行的字段，其它不动，和维度无关。
-     * 地表 / 水底之间互相切换时保留当前的贴合地形设置；从别的放法切进来则取这一档的默认（地表自动垫平，水底原样）。
-     */
+    // 地表 / 水底互相切换时保留当前的贴合地形；从别的放法切进来用这一档的默认
     public static StructureEntry withPlace(StructureEntry e, SimplePlace place) {
         Optional<SimplePlace> was = placeOf(e);
         boolean fitMeaningful = was.isPresent() && (was.get() == SimplePlace.SURFACE || was.get() == SimplePlace.SEABED);
@@ -157,9 +147,6 @@ public final class SimpleMappings {
         return e.withPosition(p).withBlocks(b).withTerrain(t);
     }
 
-    // ---- 放在多选（设计 3.3a）：每种放法各按单选的规则对应一个 SimplePlace ----
-
-    /** 各放法对应的简易选项（按放法顺序）；有一种对不上（专业页里改过）就返回空。 */
     public static Optional<List<SimplePlace>> placesOf(StructureEntry e) {
         List<SimplePlace> out = new ArrayList<>();
         for (int k = 0; k < e.placeCount(); k++) {
@@ -172,10 +159,7 @@ public final class SimpleMappings {
         return Optional.of(out);
     }
 
-    /**
-     * 简易页点一张「放在」卡片：没选的加上（按主放法套这一档的默认），选了的去掉（只剩一种时不动）。
-     * 现有放法里有简易页表示不了的，点哪张就整个换成只放那一种（和单选时一样）。
-     */
+    // 现有放法里有简易页表示不了的，点哪张就整个换成只放那一种，和单选一致
     public static StructureEntry togglePlace(StructureEntry e, SimplePlace place) {
         Optional<List<SimplePlace>> cur = placesOf(e);
         if (cur.isEmpty()) {
@@ -197,7 +181,7 @@ public final class SimpleMappings {
         return e.withPlaces(all);
     }
 
-    /** 对每种对应 which 里简易选项的放法单独套一次 fn（fn 只该改跟放法走的字段），其余放法和共用字段不动。 */
+    // fn 只能改跟放法走的字段，共用字段不要碰
     public static StructureEntry mapPlaces(StructureEntry e, Predicate<SimplePlace> which,
                                            UnaryOperator<StructureEntry> fn) {
         List<PlaceOption> all = new ArrayList<>(e.places());
@@ -211,7 +195,6 @@ public final class SimpleMappings {
         return e.withPlaces(all);
     }
 
-    /** 放法里有没有某种简易选项。 */
     public static Optional<StructureEntry> firstPlace(StructureEntry e, Predicate<SimplePlace> which) {
         for (int k = 0; k < e.placeCount(); k++) {
             StructureEntry view = e.onlyPlace(k);
@@ -227,7 +210,6 @@ public final class SimpleMappings {
         return p == SimplePlace.SURFACE || p == SimplePlace.SEABED;
     }
 
-    /** 贴合地形（多选）：地表 / 水底那几种放法设得都一样才认得出来。 */
     public static Optional<SimpleFit> fitOfPlaces(StructureEntry e) {
         Optional<SimpleFit> out = Optional.empty();
         for (int k = 0; k < e.placeCount(); k++) {
@@ -249,7 +231,6 @@ public final class SimpleMappings {
         return mapPlaces(e, SimpleMappings::fitApplies, v -> withFit(v, fit));
     }
 
-    /** 地面要求（多选）：每种放法的 maxSlope 都一样才认得出来。 */
     public static Optional<GroundReq> groundOfPlaces(StructureEntry e) {
         Optional<GroundReq> out = Optional.empty();
         for (int k = 0; k < e.placeCount(); k++) {
@@ -281,8 +262,6 @@ public final class SimpleMappings {
         return new BlockRules(air, b.overwrite(), b.integrity(), b.integrityOnly(), b.protectBlockEntities(),
                 b.aging(), b.waterlog(), b.ignore(), b.replace());
     }
-
-    // ---- 贴合地形：adapt + foundation.mode 的组合 ----
 
     public static Optional<SimpleFit> fitOf(StructureEntry e) {
         TerrainAdjustment a = e.terrain().adapt();
@@ -321,8 +300,6 @@ public final class SimpleMappings {
                 new Foundation(mode, t.foundation().block(), t.foundation().maxDepth()), t.clear(), t.fit()));
     }
 
-    // ---- 地面要求：maxSlope 3 / 8 / -1 ----
-
     public static Optional<GroundReq> groundOf(StructureEntry e) {
         return switch (e.position().maxSlope()) {
             case 3 -> Optional.of(GroundReq.FLAT);
@@ -343,8 +320,6 @@ public final class SimpleMappings {
                 p.relativeToSeaLevel(), p.sink(), p.yOffset(), p.water(), p.minWaterDepth(), p.maxWaterDepth(), slope,
                 p.minCover(), p.solidRatio(), p.needHeadroom()));
     }
-
-    // ---- 完整度：integrity + aging 的组合 ----
 
     private static float[] tier(IntegrityTier t) {
         return switch (t) {
@@ -373,8 +348,6 @@ public final class SimpleMappings {
                 b.protectBlockEntities(), v[1], b.waterlog(), b.ignore(), b.replace()));
     }
 
-    // ---- 随机朝向：开 = 四个朝向，关 = [none] ----
-
     public static boolean randomRotation(StructureEntry e) {
         return new HashSet<>(e.transform().rotations()).containsAll(StructureEntry.Transform.ALL_ROTATIONS);
     }
@@ -385,13 +358,7 @@ public final class SimpleMappings {
         return e.withTransform(new StructureEntry.Transform(rotations, mirrors));
     }
 
-    // ---- 保存表单 ----
-
-    /**
-     * 把保存对话框里和生成有关的选项套到默认条目上：名称 / 描述 / 分类 / 标签、是否启用、稀有度、放在、
-     * 嵌入深度、维度、群系。ID 以 defaults 里的为准（调用方用 form.id 建的）；抓取相关的选项
-     * （空气、实体、忽略方块等）不在条目里，由抓取流程自己读表单。
-     */
+    // 抓取相关的选项（空气、实体、忽略方块等）不在条目里，由抓取流程自己读表单
     public static StructureEntry applySaveForm(StructureEntry defaults, SaveForm form) {
         StructureEntry e = defaults;
         StructureEntry.Meta m = e.meta();

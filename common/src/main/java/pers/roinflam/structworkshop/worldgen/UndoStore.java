@@ -33,14 +33,9 @@ import org.slf4j.Logger;
 import pers.roinflam.structworkshop.template.SwTemplate;
 import pers.roinflam.structworkshop.template.SwTemplateIO;
 
-/**
- * 撤销快照：{@code <world>/structworkshop/undo/<玩家UUID>/<n>.swt + <n>.after.swt + <n>.json}，n 递增，重启后还能撤。
- * 撤销进行中的那份挪在 claimed/ 下，旁边的 {@code <n>.progress} 记着已经开始写到第几个区块。
- * <p>
- * 所有读写都在单线程 IO 执行器上（先写 .tmp 再原子移动，一对文件先 .swt 后 .json），编号也在那条线程上分配，
- * 存、读、删天然按提交顺序串行。每人只留 placement.undoPerPlayer 份，多出来的删最旧的。
- * 主线程只负责记下方块（PlaceJob 的切片），序列化和落盘都不在主线程。
- */
+// <world>/structworkshop/undo/<玩家UUID>/<n>.swt + <n>.after.swt + <n>.json，n 递增，撤销进行中的那份挪在 claimed/ 下，旁边的 <n>.progress 记着已经开始写到第几个区块。
+// 所有读写都在单线程 IO 执行器上（先写 .tmp 再原子移动，一对文件先 .swt 后 .json），编号也在那条线程上分配，存、读、删天然按提交顺序串行；主线程只记下方块，序列化和落盘都不在主线程。
+// 每人只留 placement.undoPerPlayer 份，多出来的删最旧的
 public final class UndoStore {
     private static final Logger LOGGER = LogUtils.getLogger();
 
@@ -50,13 +45,8 @@ public final class UndoStore {
         this.root = root;
     }
 
-    /**
-     * 一份快照的说明：region 是记下来的范围（快照的原点和尺寸），placed 是当时放下的结构包围盒，
-     * entities 是当时生成的实体（含乘客），撤销时移除。
-     * residual 表示这是上一次撤销跳过的那些格：after 记的是跳过时的样子，再撤销时先把现有方块打掉（东西掉在原地）再还原。
-     * fingerprints 是放下时每个实体的物品、乘客等（SNBT，见 {@link UndoEntities}），撤销时对不上的不收；
-     * 旧记录没有这一项，为 null。
-     */
+    // residual 表示这是上一次撤销跳过的那些格：after 记的是跳过时的样子，再撤销时先把现有方块打掉（东西掉在原地）再还原。
+    // fingerprints 是放下时每个实体的物品、乘客等（SNBT，见 UndoEntities），撤销时对不上的不收；旧记录没有这一项，为 null
     public record Record(int n, ResourceKey<Level> dim, BoundingBox region, BoundingBox placed, List<UUID> entities,
                          boolean residual, @Nullable Map<UUID, String> fingerprints, int format) {
         public Record(int n, ResourceKey<Level> dim, BoundingBox region, BoundingBox placed, List<UUID> entities) {
@@ -74,16 +64,11 @@ public final class UndoStore {
         }
     }
 
-    /**
-     * 记录格式。2 起每格「只被边缘形状更新改过」的标记在放置时当场记下（kept）。
-     * 更早的记录（json 里没有 format，或者没有 .after.swt）分不清哪些格的原物一直在原地，照着写回会刷物品，一律不撤。
-     */
+    // 2 起每格「只被边缘形状更新改过」的标记在放置时当场记下（kept）。
+    // 更早的记录（json 里没有 format，或者没有 .after.swt）分不清哪些格的原物一直在原地，照着写回会刷物品，一律不撤
     public static final int FORMAT = 2;
 
-    /**
-     * snapshot 是放置前的样子（只有放置改过的格，别的是空位）；after 是放置刚做完时这些格的样子，
-     * 撤销时现状和它对不上的格就不动。kept 是只被边缘形状更新改过样子的格（按 region 的线性下标），撤销只改回状态。
-     */
+    // after 是放置刚做完时这些格的样子，撤销时现状和它对不上的格就不动；kept 是只被边缘形状更新改过样子的格（按 region 的线性下标），撤销只改回状态
     public record Loaded(Record record, SwTemplate snapshot, @Nullable SwTemplate after, BitSet kept,
                          boolean otherGameVersion) {
         public Loaded(Record record, SwTemplate snapshot, @Nullable SwTemplate after, BitSet kept) {
@@ -94,13 +79,12 @@ public final class UndoStore {
             this(record, snapshot, after, new BitSet());
         }
 
-        /** 旧版本写的记录、别的游戏版本写的记录：不能撤（DataFixer 升级过的方块数据和世界里的对不上，比对会大面积误判）。 */
+        // 旧版本、别的游戏版本写的记录不能撤：DataFixer 升级过的方块数据和世界里的对不上，比对会大面积误判
         public boolean legacy() {
             return record.format() < FORMAT || after == null || otherGameVersion;
         }
     }
 
-    /** 撤销停在半路时还没开始写的那部分。 */
     record Rest(SwTemplate.Builder snapshot, SwTemplate.Builder after, BitSet kept) {
     }
 
@@ -113,7 +97,6 @@ public final class UndoStore {
         return d.resolve("claimed");
     }
 
-    /** 存一份（异步）：快照在 IO 线程上拼好、序列化、落盘，再按上限删旧的。 */
     public void save(UUID player, SwTemplate.Builder snapshot, SwTemplate.Builder after, BitSet kept, Record rec) {
         WgExecutors.io().execute(() -> {
             try {
@@ -135,10 +118,7 @@ public final class UndoStore {
         prune(d, Math.max(0, WgSettings.undoPerPlayer()));
     }
 
-    /**
-     * 撤销写到一半停了（出错、关服）：从 chunks 的第 from 个区块起还没动过，这部分另存成一份新的，下次接着撤。
-     * 已经开始写的区块不能再放进去：那里的格已经还原过，再撤一遍会被当成「放置后有人动过」，进剩余快照后打掉重写，又能刷。
-     */
+    // 已经开始写的区块不能再放进去：那里的格已经还原过，再撤一遍会被当成「放置后有人动过」，进剩余快照后打掉重写，又能刷
     public void keepRest(UUID player, Loaded l, int from) {
         WgExecutors.io().execute(() -> {
             try {
@@ -159,7 +139,6 @@ public final class UndoStore {
                 List.of(), r.residual(), Map.of(), FORMAT));
     }
 
-    /** chunks 里第 from 个起的区块里的格（快照、放置后的样子、kept 一起），一格都没有返回 null。 */
     @Nullable
     static Rest rest(Loaded l, int from) {
         BoundingBox r = l.record().region();
@@ -212,10 +191,7 @@ public final class UndoStore {
         return true;
     }
 
-    /**
-     * 撤销开始写第 started 个区块之前调（主线程、同步落盘）：崩服后开服时凭它知道从哪个区块起还没动过。
-     * 写不下来就抛出，让这次撤销停下，免得崩服后把已经写过的区块当成没写过、再撤一遍。
-     */
+    // 崩服后开服时凭它知道从哪个区块起还没动过；写不下来就抛出，让这次撤销停下，免得崩服后把已经写过的区块当成没写过、再撤一遍
     public void markStarted(UUID player, int n, int started) {
         Path cd = claimedDir(dir(player));
         try {
@@ -225,10 +201,7 @@ public final class UndoStore {
         }
     }
 
-    /**
-     * 领走最新的一份：读出来的同时挪进 claimed/，之后用完删掉（{@link #dropClaim}），
-     * 一下都没用上就放回去（{@link #unclaim}）。没有返回 null。future 在 IO 线程完成。
-     */
+    // 读出来的同时挪进 claimed/，之后用完删掉（dropClaim），一下都没用上就放回去（unclaim）
     public CompletableFuture<Loaded> claimLatest(UUID player) {
         return CompletableFuture.supplyAsync(() -> {
             Path d = dir(player);
@@ -282,10 +255,8 @@ public final class UndoStore {
                 Files.isRegularFile(aft) ? SwTemplateIO.read(aft) : null, keptOf(o), written != gameData());
     }
 
-    /**
-     * 开服时收拾上次没收尾的撤销（崩服）：一个区块都还没开始写的放回去；写过的按进度记录把还没开始写的区块另存一份，
-     * 已经写过的不再撤。没有进度记录、读不出来的（旧版本留下的）宁可不再撤。
-     */
+    // 一个区块都还没开始写的放回去；写过的按进度记录把还没开始写的区块另存一份，已经写过的不再撤。
+    // 没有进度记录、读不出来的（旧版本留下的）宁可不再撤
     public void dropStaleClaims() {
         WgExecutors.io().execute(() -> {
             if (!Files.isDirectory(root)) {
@@ -330,7 +301,7 @@ public final class UndoStore {
         }
     }
 
-    /** 领走的那份一下都没用上（区块没加载、还没开始写就失败了）：放回去，仍是最新的一份。 */
+    // 区块没加载、还没开始写就失败了：放回去，仍是最新的一份
     public void unclaim(UUID player, int n) {
         WgExecutors.io().execute(() -> {
             Path d = dir(player);
@@ -351,7 +322,6 @@ public final class UndoStore {
         });
     }
 
-    /** 领走的那份用过了（做完，或者写到一半失败）：删掉，不再重放。 */
     public void dropClaim(UUID player, int n) {
         WgExecutors.io().execute(() -> {
             Path cd = claimedDir(dir(player));
@@ -366,12 +336,9 @@ public final class UndoStore {
         });
     }
 
-    /** 这个玩家现在有几份（在 IO 线程上数，测试用）。 */
     public CompletableFuture<Integer> count(UUID player) {
         return CompletableFuture.supplyAsync(() -> indices(dir(player)).size(), WgExecutors.io());
     }
-
-    // ------------------------------------------------------------------
 
     private static void write(Path file, byte[] bytes) throws IOException {
         Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
@@ -412,7 +379,6 @@ public final class UndoStore {
         return ns.isEmpty() ? 0 : ns.get(ns.size() - 1);
     }
 
-    /** 目录里有 .json 的编号，从小到大。 */
     private static List<Integer> indices(Path d) {
         List<Integer> out = new ArrayList<>();
         if (!Files.isDirectory(d)) {
@@ -425,7 +391,6 @@ public final class UndoStore {
                     try {
                         out.add(Integer.parseInt(name.substring(0, name.length() - 5)));
                     } catch (NumberFormatException ignored) {
-                        // 不是我们写的文件
                     }
                 }
             });

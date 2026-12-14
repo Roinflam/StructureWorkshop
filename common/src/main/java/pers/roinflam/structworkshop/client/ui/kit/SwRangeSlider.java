@@ -13,11 +13,6 @@ import pers.roinflam.structworkshop.client.ui.theme.Tone;
 import pers.roinflam.structworkshop.client.ui.theme.Ui;
 import pers.roinflam.structworkshop.client.ui.theme.Variant;
 
-/**
- * 双端滑条（设计 10.5，规则同 SwSlider）：两个滑块，按下时抓离得近的那个，两端不交叉；中间那段是铜色渐变。
- * 右侧写「下限 – 上限」，拖动时滑块上方浮数值气泡；松手才 onCommit。键盘：←→ 动当前那一端（最近拖过的那端，
- * 默认下限），[ / ] 在下限、上限之间切换。
- */
 public class SwRangeSlider extends SwWidget {
     private static final float TRACK_H = 4f;
     private static final float LABEL_W = 64f;
@@ -30,9 +25,7 @@ public class SwRangeSlider extends SwWidget {
     private double lo;
     private double hi;
 
-    /** 正在拖哪一端：−1 下限、1 上限、0 没拖。 */
     private int dragging;
-    /** 键盘操作的是哪一端。 */
     private int keyEnd = -1;
     private double startLo;
     private double startHi;
@@ -56,7 +49,6 @@ public class SwRangeSlider extends SwWidget {
         return hi;
     }
 
-    /** 两端夹进 [min, max]，并保证 lo ≤ hi。 */
     public void setRange(double lo, double hi, boolean notify) {
         double a = Math.max(min, Math.min(max, lo));
         double b = Math.max(min, Math.min(max, hi));
@@ -70,8 +62,6 @@ public class SwRangeSlider extends SwWidget {
     public Component format(double v) {
         return formatter.apply(v);
     }
-
-    // ================================================================ 几何
 
     private float trackX() {
         return fx() + 6f;
@@ -105,8 +95,6 @@ public class SwRangeSlider extends SwWidget {
     protected Cursor hoverCursor(float mx, float my) {
         return interactive() ? Cursor.HAND : null;
     }
-
-    // ================================================================ 事件
 
     @Override
     protected boolean onMouseDown(double mx, double my, int button) {
@@ -224,8 +212,6 @@ public class SwRangeSlider extends SwWidget {
         }
         return true;
     }
-
-    // ================================================================ 绘制
 
     @Override
     protected void draw(GuiGraphics g, float mx, float my, float pt) {

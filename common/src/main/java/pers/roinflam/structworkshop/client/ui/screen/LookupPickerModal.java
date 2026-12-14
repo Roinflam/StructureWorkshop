@@ -30,10 +30,6 @@ import pers.roinflam.structworkshop.client.ui.theme.Ui;
 import pers.roinflam.structworkshop.data.LookupEntry;
 import pers.roinflam.structworkshop.data.LookupKind;
 
-/**
- * 从服务端列表里挑一个 ID 的对话框（战利品表、结构集）：上面搜索，中间列表（服务端已按常用程度排好），
- * 搜索框里是合法 ID 但列表里没有时，第一行给「使用 xxx」（别的整合包里的表也能填，校验只警告）。
- */
 class LookupPickerModal extends SwModal {
     private static final String CUSTOM_PREFIX = "<custom>";
 
@@ -90,12 +86,10 @@ class LookupPickerModal extends SwModal {
                     if (!custom && item.count() > 0) {
                         Component c = Component.literal(Names.shortCount(item.count())).append(" ").append(countUnit);
                         cw = UiText.width(c, TextRole.CAPTION) + UiTheme.S3;
-                        // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
                         b.text(c, x + w - cw, UiText.centerY(y, h, TextRole.CAPTION), TextRole.CAPTION,
                                 UiTheme.TEXT_TERTIARY);
                     }
                     boolean twoLines = !custom && !item.label().isEmpty();
-                    // 没有第二行（战利品表只有 ID）时单行居中，不按两行的位置贴顶
                     float my0 = twoLines ? y + 3f : UiText.centerY(y, h, TextRole.BODY);
                     b.textEllipsized(main, x + UiTheme.S3, my0, w - cw - UiTheme.S4, TextRole.BODY,
                             custom ? UiTheme.accentHover() : UiTheme.TEXT_PRIMARY);
@@ -142,7 +136,7 @@ class LookupPickerModal extends SwModal {
                 }
             });
         } else {
-            // 工坊：同进度，矮屏上列表收进弹窗正文能显示的高度（外框的算法见 WorkshopDialog）
+            // 矮屏上列表收进弹窗正文能显示的高度，外框的算法见 WorkshopDialog
             body.add(new Fixed(list, 260f) {
                 @Override
                 public float preferredHeight(float width) {
@@ -165,24 +159,20 @@ class LookupPickerModal extends SwModal {
         refresh();
     }
 
-    /** 子类在列表下面另加的东西要占多高；矮屏上列表让出这么多，不把它挤出弹窗。 */
     protected float belowList(float width) {
         return 0f;
     }
 
-    /** 列表从哪来：默认问服务端要 kind 的清单；子类可以换成本地的。 */
     protected void load(Consumer<List<LookupEntry>> done) {
         if (kind != null) {
             LibraryClientState.get().lookup(kind, false, done);
         }
     }
 
-    /** 搜索框里填的合法 ID 不在列表里时，要不要给「使用 xxx」那一行。 */
     protected boolean allowCustom() {
         return true;
     }
 
-    /** 选定后交出去；默认按资源 ID 解析，解析不了不关弹窗。 */
     protected boolean picked(String id) {
         ResourceLocation rl = ResourceLocation.tryParse(id);
         if (rl == null) {
@@ -193,16 +183,10 @@ class LookupPickerModal extends SwModal {
         return true;
     }
 
-    /** 进度弹窗正文以外占的高：上下各让 4、标题 18、凹槽内边距 7 × 2、按钮排 30（AdvancementDialog）。 */
+    // 上下各让 4、标题 18、凹槽内边距 7 × 2、按钮排 30，数取自 AdvancementDialog
     private static final float ADV_DIALOG_CHROME = 8f + AdvancementDialog.TITLE_TOP + 2 * AdvancementDialog.WELL_PAD
             + AdvancementDialog.FOOTER;
 
-    // ================================================================ 图册
-
-    /**
-     * 图册照原型（drawPick）：放大镜 + 搜索横线一行 16，隔 2 是一行一个 ID（高 14，字左 4、行顶下 3），选中红圈，
-     * 双击直接确定。列表按行数收高，至少 112，书高到原型的上限 400 后自己滚。用到的次数照旧写在行尾。
-     */
     private static final float BOOK_ROW = 14f, BOOK_LIST_MIN = 112f, BOOK_DESIGN_MAX = 400f;
 
     private void buildBook(SwPanel body) {
@@ -285,7 +269,6 @@ class LookupPickerModal extends SwModal {
             if (!custom && item.count() > 0) {
                 Component c = Component.literal(Names.shortCount(item.count())).append(" ").append(countUnit);
                 float cw = (float) Math.ceil(UiText.width(c, TextRole.BODY));
-                // 放不下 ID 时先让出计数
                 if (x0 + mainW + 6f + cw <= right) {
                     b.text(c, right - cw, ty, TextRole.BODY, Ui.text(Tone.SECONDARY));
                     end = right - cw - 6f;
@@ -338,7 +321,6 @@ class LookupPickerModal extends SwModal {
         return List.of(new SwButton(Names.t("confirm.cancel"), SwButton.Style.SECONDARY, this::close), ok);
     }
 
-    /** 上下文行里结构名后面那一段（「箱子 (3, 1, 4)」「远离规则第 2 条」）。 */
     LookupPickerModal purpose(@Nullable Component what) {
         this.purpose = what;
         return this;

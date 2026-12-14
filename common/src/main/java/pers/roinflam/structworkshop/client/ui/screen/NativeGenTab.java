@@ -32,13 +32,8 @@ import pers.roinflam.structworkshop.client.ui.theme.Ui;
 import pers.roinflam.structworkshop.data.NativeKind;
 import pers.roinflam.structworkshop.data.NativeStructureSummary;
 
-/**
- * 结构详情的「生成」页：权重（写在第一个结构集的记录上）、群系、排除的世界、地形贴合，最后几行只读信息。
- * 生成开关在详情头上，这里不再放一份。
- */
 final class NativeGenTab {
     private static final String W = "weights.";
-    /** 展开的默认群系清单最多列这么多个，再多的写「等 N 个」。 */
     private static final int BIOME_LIST_MAX = 60;
     private static boolean biomesOpen;
 
@@ -69,8 +64,6 @@ final class NativeGenTab {
     private NativeDetail detail() {
         return rows.detail();
     }
-
-    // 权重
 
     private void weightRows(SwPanel p) {
         ResourceLocation set = s.sets().get(0);
@@ -126,8 +119,6 @@ final class NativeGenTab {
         return Names.t("native.gen.weight_share", d.members().size(),
                 ParamRows.fmtPct(Math.round(mine * 1000.0 / total) / 10.0));
     }
-
-    // 群系
 
     private void biomeRows(SwPanel p) {
         SwLabel def = p.add(new SwLabel(Component.empty()).role(TextRole.CAPTION).color(Tone.SECONDARY));
@@ -195,8 +186,6 @@ final class NativeGenTab {
                 });
     }
 
-    // 世界
-
     private void dimRows(SwPanel p) {
         FieldRow[] holder = new FieldRow[1];
         holder[0] = p.add(rows.stringChips("dimensions.exclude", () -> pickLevel(holder[0]),
@@ -242,8 +231,6 @@ final class NativeGenTab {
         }
         panel.libScreen().showPopover(new MenuPopover(anchor.control(), 220f, items));
     }
-
-    // 地形贴合、只读信息
 
     private void fitRows(SwPanel p) {
         // 值域还是 default / on / off，界面只给一个开关显示「现在补不补」；拨到和默认一样时写 default，不留单设

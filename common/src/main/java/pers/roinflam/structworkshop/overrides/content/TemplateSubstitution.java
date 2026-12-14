@@ -54,13 +54,8 @@ import pers.roinflam.structworkshop.service.OverridesApi;
 import pers.roinflam.structworkshop.template.SwTemplate;
 import pers.roinflam.structworkshop.template.SwTemplateIO;
 
-/**
- * 按模板顶替：库里的一份转成原版 .nbt，存一份字节到 config 下（跟整合包走），再写进存档 generated/，
- * 然后让模板管理器丢掉缓存。generated/ 是管理器的第一个来源，压过数据包和模组 jar。
- * <p>
- * 存档里另记一份清单（generated-owned.json）：generated/ 里哪些文件是这里写的。不在清单里的同名文件是玩家自己用
- * 结构方块存的，不覆盖也不删。
- */
+// 库里的一份转成原版 .nbt，存一份字节到 config 下，再写进存档 generated/（管理器的第一个来源，压过数据包和模组 jar），然后让管理器丢掉缓存。
+// 存档里另记一份清单（generated-owned.json）：generated/ 里哪些文件是这里写的；不在清单里的同名文件是玩家自己用结构方块存的，不覆盖也不删。
 public final class TemplateSubstitution {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
@@ -76,8 +71,6 @@ public final class TemplateSubstitution {
 
     private TemplateSubstitution() {
     }
-
-    // ---- 比对 ----
 
     public enum JigsawIssue { MISSING, CHANGED, EXTRA }
 
@@ -96,10 +89,8 @@ public final class TemplateSubstitution {
         }
     }
 
-    /**
-     * 两份都要是当前版本的 NBT。fixed 是 candidate 的拷贝：被打开过的战利品箱换回原来的方块实体，
-     * 实体的 Brain 清掉（村民的记忆是绝对坐标，会指向拿来改的那个地方）。
-     */
+    // fixed 是 candidate 的拷贝：被打开过的战利品箱换回原来的方块实体，实体的 Brain 清掉
+    // （村民的记忆是绝对坐标，会指向拿来改的那个地方）。
     public static Diff compare(CompoundTag original, CompoundTag candidate) {
         CompoundTag fixed = candidate.copy();
         TemplateReader.Summary a = TemplateReader.summarize(original);
@@ -150,7 +141,6 @@ public final class TemplateSubstitution {
         return m;
     }
 
-    /** 原模板这格的容器带战利品表、现在同一种方块却没有了（拿来改时被打开过），换回原来的方块实体。 */
     static int restoreLoot(CompoundTag original, CompoundTag fixed) {
         Map<BlockPos, TemplateReader.Cell> was = TemplateReader.cells(original);
         ListTag palette = TemplateReader.palette(fixed);
@@ -224,8 +214,6 @@ public final class TemplateSubstitution {
         return p.getX() + ", " + p.getY() + ", " + p.getZ();
     }
 
-    // ---- 清单文件 ----
-
     public static Map<ResourceLocation, String> readManifest(@Nullable Path p) {
         Map<ResourceLocation, String> out = new LinkedHashMap<>();
         if (p == null || !Files.isRegularFile(p)) {
@@ -261,16 +249,12 @@ public final class TemplateSubstitution {
         IoExecutor.writeAtomic(p, (GSON.toJson(root) + "\n").getBytes(StandardCharsets.UTF_8));
     }
 
-    // ---- 同步 ----
-
     public record SyncReport(Map<ResourceLocation, String> owned, Map<ResourceLocation, TemplateState> states,
                              Set<ResourceLocation> changed, int pruned) {
     }
 
-    /**
-     * 让存档 generated/ 和顶替表一致，同步写完再返回。只认 config 下存的那份字节，不拿库里当前的内容顶上，
-     * 所以几个存档拿到的内容一样。pruneBytes 时顺手删掉表里已经没人指向的字节文件。
-     */
+    // 只认 config 下存的那份字节，不拿库里当前的内容顶上，所以几个存档拿到的内容一样。
+    // pruneBytes 时顺手删掉表里已经没人指向的字节文件。
     public static SyncReport syncFiles(Path generatedDir, FileLayout layout, Path manifest,
                                        Map<ResourceLocation, TemplateRecord> table, boolean pruneBytes) {
         Map<ResourceLocation, String> own = readManifest(manifest);
@@ -395,7 +379,6 @@ public final class TemplateSubstitution {
         }
     }
 
-    /** 改动表换了快照（/sw reload、手改文件）：表里的顶替和存档里的对不上就重新同步。 */
     public static void onOverridesChanged(OverridesSnapshot snap) {
         if (selfSubmit) {
             return;
@@ -436,9 +419,6 @@ public final class TemplateSubstitution {
         }
     }
 
-    // ---- 顶替 / 撤销 ----
-
-    /** 在 IO 线程上看一眼要写进去的那份：不合格就给出拒绝的结果，合格就给出修过的 NBT 和提示。 */
     @FunctionalInterface
     public interface Checker {
         Checked check(CompoundTag candidate) throws IOException;
@@ -450,7 +430,6 @@ public final class TemplateSubstitution {
         }
     }
 
-    /** 顶替原版或别的模组的一个模板；比对见 {@link #compare}。 */
     public static CompletableFuture<ContentResult> apply(Library lib, MinecraftServer server, ResourceLocation id,
                                                          String entryId, boolean confirm) {
         return install(lib, server, id, entryId, cand -> {
@@ -481,10 +460,8 @@ public final class TemplateSubstitution {
         });
     }
 
-    /**
-     * 写进存档并记进顶替表。顺序：先存 config 下的字节、写 generated/（都是临时文件再改名，写到一半被生成线程
-     * 读到会退回原模板并一直缓存着），回主线程再让管理器丢缓存、记表。
-     */
+    // 顺序：先存 config 下的字节、写 generated/（都是临时文件再改名，写到一半被生成线程读到会退回原模板并一直缓存着），
+    // 回主线程再让管理器丢缓存、记表。
     public static CompletableFuture<ContentResult> install(Library lib, MinecraftServer server, ResourceLocation id,
                                                            String entryId, Checker checker) {
         LibraryStore.StoredItem it = lib.store().get(entryId);
@@ -634,7 +611,7 @@ public final class TemplateSubstitution {
         return out;
     }
 
-    /** 顶替表的记录只经 submitInternal 写：GLOBAL 那条记录上的扁平路径 templates.&lt;模板ID&gt;，值 null = 删掉。 */
+    // 顶替表的记录只经 submitInternal 写：GLOBAL 那条记录上的扁平路径 templates.*，值 null = 删掉。
     static EditResult submitTemplate(OverridesApi api, ResourceLocation id, @Nullable JsonObject rec) {
         JsonObject changes = new JsonObject();
         changes.add("templates." + id, rec == null ? com.google.gson.JsonNull.INSTANCE : rec);
@@ -660,7 +637,6 @@ public final class TemplateSubstitution {
         return CompletableFuture.completedFuture(r);
     }
 
-    /** 测试用：当前存档里记着的顶替（模板 ID → 哈希）。 */
     public static Map<ResourceLocation, String> ownedForTest() {
         return Map.copyOf(owned);
     }

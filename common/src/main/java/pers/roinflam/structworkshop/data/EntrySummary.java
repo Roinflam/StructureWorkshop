@@ -6,11 +6,8 @@ import net.minecraft.core.Vec3i;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 
-/**
- * 列表里一行要的摘要（不含全部参数），flags 是下面这些位的或。
- * FIXED_STALE：固定坐标 / 环形的落点是按旧参数选的（参数改过，记下的落点没跟着变），可以「重新选址」。
- * scale 为 -1 是跟随统一倍率；origin 是 template:<模板ID> / structure:<结构ID>，空串是普通结构。
- */
+// FIXED_STALE：固定坐标 / 环形的落点是按旧参数选的（参数改过，记下的落点没跟着变），可以「重新选址」。
+// scale 为 -1 是跟随统一倍率；origin 是 template:<模板ID> / structure:<结构ID>，空串是普通结构。
 public record EntrySummary(String id, String name, String category, List<String> tags, String author, boolean enabled,
                            Vec3i size, int blocks, int blockEntities, int entities, String hash, PlacementMode mode,
                            int spacing, int separation, float chance, List<ResourceLocation> dims, int flags,
@@ -21,7 +18,7 @@ public record EntrySummary(String id, String name, String category, List<String>
 
     public static final int MAX_TAGS = 8, MAX_DIMS = 32, MAX_ORIGIN = 300;
 
-    /** 从条目生成摘要；文本和列表按网络上限截断，免得手写的超长文件把编码弄炸。 */
+    // 按网络上限截断文本和列表，免得手写的超长文件把编码弄炸
     public static EntrySummary of(StructureEntry e, int flags) {
         List<String> tags = new ArrayList<>();
         for (String t : e.meta().tags()) {

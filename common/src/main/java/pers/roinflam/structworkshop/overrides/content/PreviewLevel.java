@@ -49,11 +49,8 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.ticks.BlackholeTickAccess;
 import net.minecraft.world.ticks.LevelTickAccess;
 
-/**
- * 只活在内存里的世界：结构的各块往里放方块，这里只记下来，不碰真世界的区块。
- * 没记过的格子，ground 以下当石头、以上当空气，等于把结构摆在一块平地上。
- * 读写真世界的东西（实体、光照、方块实体）一律给空的或直接丢掉。
- */
+// 没记过的格子，ground 以下当石头、以上当空气，等于把结构摆在一块平地上；
+// 读写真世界的东西（实体、光照、方块实体）一律给空的或直接丢掉。
 final class PreviewLevel implements WorldGenLevel {
     static final class Abort extends RuntimeException {
         final boolean timeout;
@@ -100,8 +97,6 @@ final class PreviewLevel implements WorldGenLevel {
             throw new Abort(true);
         }
     }
-
-    // ---- 方块 ----
 
     @Override
     public BlockState getBlockState(BlockPos pos) {
@@ -199,8 +194,6 @@ final class PreviewLevel implements WorldGenLevel {
         return new BlockGetterView(this);
     }
 
-    // ---- 实体：都不要 ----
-
     @Override
     public boolean addFreshEntity(Entity entity) {
         return true;
@@ -221,8 +214,6 @@ final class PreviewLevel implements WorldGenLevel {
     public List<? extends Player> players() {
         return List.of();
     }
-
-    // ---- 其余：借真世界的只读信息，或者什么也不做 ----
 
     @Override
     public long getSeed() {
@@ -363,7 +354,6 @@ final class PreviewLevel implements WorldGenLevel {
         return real.getMinBuildHeight();
     }
 
-    /** 碰撞查询用的只读视图。 */
     static final class BlockGetterView implements net.minecraft.world.level.BlockGetter {
         private final PreviewLevel level;
 

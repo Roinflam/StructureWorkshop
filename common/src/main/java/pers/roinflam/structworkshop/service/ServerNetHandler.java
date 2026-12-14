@@ -31,10 +31,7 @@ import pers.roinflam.structworkshop.net.c2s.C2SUndo;
 import pers.roinflam.structworkshop.net.c2s.C2SUploadBegin;
 import pers.roinflam.structworkshop.net.c2s.C2SUploadPart;
 
-/**
- * 服务端收到客户端包之后的处理，每个 C2S 包一个重载，sender 一定非空。实现是 library 模块。
- * 包类的 handle 只负责取出发送者再转到这里。
- */
+// sender 一定非空；包类的 handle 只负责取出发送者再转到这里。
 public interface ServerNetHandler {
     void handle(ServerPlayer sender, C2SSetPoint msg);
 

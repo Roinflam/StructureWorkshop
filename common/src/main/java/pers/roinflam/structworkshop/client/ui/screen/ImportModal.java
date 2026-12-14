@@ -50,16 +50,6 @@ import pers.roinflam.structworkshop.data.ToastKind;
 import pers.roinflam.structworkshop.net.s2c.S2CProgress;
 import pers.roinflam.structworkshop.net.s2c.S2CRemapProbe;
 
-/**
- * 导入框（设计 10.3、15.4，规格 7.3），也是库里结构的「处理缺失方块」框。
- *
- * <p>导入：列出服务端 import/ 里的 .nbt / .schem 和只读的 WorldEdit schematics，勾选后点「导入」先探测缺失方块；
- * 都没有就直接导，有就换成逐种处理的一屏（每种保留 / 换成 / 清空，默认取服务端记住的规则），点「导入」应用。
- * 处理库里的结构：打开就探测，接着同一屏，主按钮是「应用」。
- *
- * <p>探测和应用期间显示服务端发来的进度，「取消」让服务端跳过还没轮到的项（已经做完的不撤回）；关框也会取消。
- * 选择全存在 {@link RemapDraft} 里，界面不另存状态。
- */
 final class ImportModal extends SwModal {
     private enum Phase { FILES, PROBING, REMAP, RESULT }
 
@@ -67,7 +57,6 @@ final class ImportModal extends SwModal {
     private final RemapSource source;
     @Nullable
     private final String preselect;
-    /** 处理库里的结构时：结构 ID 和名称。 */
     @Nullable
     private final String entryId;
     private final String entryName;
@@ -78,7 +67,6 @@ final class ImportModal extends SwModal {
     private SwButton primary;
     private SwLabel notice;
 
-    /** 这一批的名字（文件名或结构 ID）、探测结果和草稿。 */
     private List<String> names = List.of();
     @Nullable
     private S2CRemapProbe probe;
@@ -88,7 +76,7 @@ final class ImportModal extends SwModal {
     private Component resultSummary = Component.empty();
     private List<Component> resultLines = List.of();
 
-    /** 正在跑的探测 / 应用；token 每次发起或取消都加一，迟到的回调对不上就丢掉。 */
+    // token 每次发起或取消都加一，迟到的回调对不上就丢掉
     private int req;
     private int token;
     private boolean running;
@@ -124,20 +112,17 @@ final class ImportModal extends SwModal {
         parent.pushModal(new ImportModal(parent, preselect));
     }
 
-    /** 详情「…」→「处理缺失方块…」。 */
     static void openEntry(StructureLibraryScreen parent, String id, String name) {
         ImportModal m = new ImportModal(parent, id, name);
         parent.pushModal(m);
         m.startProbe();
     }
 
-    /** 列表里显示的文件名（去掉 worldedit/ 前缀）。 */
     static String displayName(String id) {
         int i = id.lastIndexOf('/');
         return i < 0 ? id : id.substring(i + 1);
     }
 
-    /** 1536 KB → 1.5 MB。 */
     static String size(int kb) {
         if (kb < 1024) {
             return kb + " KB";
@@ -152,8 +137,6 @@ final class ImportModal extends SwModal {
     private String shown(String name) {
         return importing() ? displayName(name) : name.equals(entryId) ? entryName : name;
     }
-
-    // ================================================================ 正文
 
     @Override
     protected void buildBody(SwPanel body) {
@@ -176,7 +159,6 @@ final class ImportModal extends SwModal {
         boolean local = Minecraft.getInstance().hasSingleplayerServer();
         Component hint = local ? Names.t("import.local_hint") : Names.t("import.dedicated_hint");
         if (book()) {
-            // 说明一段（行高 10、字在行顶下 1），隔 4 是文件列表
             body.gap(0f);
             body.add(new pers.roinflam.structworkshop.client.ui.screen.widget.Paint(
                     w -> UiText.wrap(hint, w, TextRole.BODY).size() * 10f + 4f, (g, x, y, w, h, mx, my, hov) -> {
@@ -222,8 +204,7 @@ final class ImportModal extends SwModal {
                     boolean on = picked.contains(item);
                     float bx = x + UiTheme.S3;
                     float by = y + (h - 10f) / 2f;
-                    // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
-                    UiDraw.roundRect(b, bx, by, 10f, 10f, 2f, on ? UiTheme.accent() : UiTheme.SURFACE_WELL);
+                    UiDraw.roundRect(b, bx, by, 10f, 10f, 2f, on ? UiTheme.accent() : UiTheme.surfaceWell());
                     UiDraw.roundRectStroke(b, bx, by, 10f, 10f, 2f, 1f, on ? UiTheme.ACCENT_BORDER
                             : UiTheme.BORDER_STRONG);
                     if (on) {
@@ -335,7 +316,6 @@ final class ImportModal extends SwModal {
         }
     }
 
-    /** 图册的文件行：高 14，上下留 2；方框，隔 3 文件名，行尾褪色墨写大小和来源。不画圈，勾上的打勾。 */
     private static final float BOOK_FILE_ROW = 14f;
 
     private static boolean book() {
@@ -348,7 +328,6 @@ final class ImportModal extends SwModal {
         return Ui.skin().sectionBars();
     }
 
-    /** 进度主题的文件行：暗条（勾上的蓝条），左 4 一个 12 的复选，名称白字离左 22，大小和来源灰字靠右 6。 */
     private static void renderAdvFile(GuiGraphics g, LookupEntry item, boolean on, boolean hovered, float x, float y,
                                       float w, float h) {
         try (UiBatch b = UiBatch.begin(g)) {
@@ -385,7 +364,6 @@ final class ImportModal extends SwModal {
         return (float) Math.ceil(UiText.lineHeight(TextRole.BODY) + UiTheme.S1 + UiText.lineHeight(TextRole.CAPTION));
     }
 
-    /** 头部两行：文件名（或「N 个文件」、结构名）；尺寸 · 方块数 · 来源（或结构 ID）。 */
     private void paintHeader(GuiGraphics g, float x, float y, float w, float h) {
         S2CRemapProbe p = probe;
         if (p == null) {
@@ -433,7 +411,6 @@ final class ImportModal extends SwModal {
         return "";
     }
 
-    /** 进度：一行服务端给的字 + 一条 2 高的进度条；不在跑时不占位置。 */
     private SwWidget progressLine() {
         float lh = UiText.lineHeight(TextRole.CAPTION);
         Paint p = new Paint(w -> running ? lh + UiTheme.S2 + 2f : 0f, (g, x, y, w, h, mx, my, hov) -> {
@@ -452,17 +429,13 @@ final class ImportModal extends SwModal {
         return p;
     }
 
-    // ================================================================ 按钮
-
     @Override
     protected boolean centeredShell() {
-        // 进度主题选文件那屏照原型：说明框离凹槽 7，字和列表在框里再空 6（同确认框）
         return adv() && phase == Phase.FILES;
     }
 
     @Override
     protected int leftButtons() {
-        // 进度主题照原型：选文件那一屏「刷新 / 打开文件夹」靠左
         if (!adv() || phase != Phase.FILES) {
             return 0;
         }
@@ -474,8 +447,7 @@ final class ImportModal extends SwModal {
         List<SwButton> out = new ArrayList<>();
         switch (phase) {
             case FILES -> {
-                // 图册书下面是原版按钮，不带图标；小册子没有关闭钮，「取消」放在「导入」左边
-                // 进度主题照原型也只写字，有「取消」
+                // 图册、进度主题的按钮只写字不带图标；小册子没有关闭钮，「取消」放在「导入」左边
                 boolean bk = book() || adv();
                 out.add(new SwButton(Names.t("import.refresh"), SwButton.Style.GHOST, this::reload)
                         .icon(bk ? null : UiIcon.REFRESH));
@@ -527,8 +499,6 @@ final class ImportModal extends SwModal {
         setTitle(importing() ? Names.t("import.title") : Names.t("remap.title_entry", entryName));
         rebuild();
     }
-
-    // ================================================================ 流程
 
     private void reload() {
         picked.clear();
@@ -693,7 +663,6 @@ final class ImportModal extends SwModal {
         return Component.translatable("structworkshop." + it.error(), a.toArray());
     }
 
-    /** 做完（或结果页点完成）：导入回到选文件、刷新列表；处理结构直接关。 */
     private void finish() {
         if (importing()) {
             probe = null;
@@ -704,7 +673,6 @@ final class ImportModal extends SwModal {
         }
     }
 
-    /** 「取消」：在跑就让服务端停下，回到选文件（处理结构时关框）；没在跑时同样退回。 */
     private void cancel() {
         boolean wasRunning = running && phase == Phase.REMAP;
         stopRequest();
@@ -763,8 +731,6 @@ final class ImportModal extends SwModal {
             r.sync();
         }
     }
-
-    // ================================================================ 一种缺失方块一张卡
 
     private final class RowWidget extends Box {
         private final int index;
@@ -881,7 +847,6 @@ final class ImportModal extends SwModal {
         }
     }
 
-    /** 「换成」时跟着的目标方块：图标 + 名字 + 下拉箭头，点一下打开选方块弹窗。 */
     private final class Target extends SwWidget {
         private final RowWidget row;
 
@@ -935,8 +900,6 @@ final class ImportModal extends SwModal {
             return row.targetId();
         }
     }
-
-    // ================================================================ 批量行
 
     private final class BulkRow extends Box {
         private final SwButton[] buttons;

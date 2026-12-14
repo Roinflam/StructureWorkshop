@@ -3,10 +3,8 @@ package pers.roinflam.structworkshop.data;
 import java.util.List;
 import net.minecraft.network.FriendlyByteBuf;
 
-/**
- * 间距统一倍率的全局设置。own：自己存的结构也乘；rings：环形也乘（重启后生效，ringsPending 是改了还没重启）；
- * approximate：不认识间距字段的摆放用概率近似；sameKindMods 是装着的同类模组，倍率卡片上提示两边会叠加。
- */
+// rings：环形也乘（重启后生效，ringsPending 是改了还没重启）；
+// approximate：不认识间距字段的摆放用概率近似；sameKindMods 是装着的同类模组，倍率卡片上提示两边会叠加。
 public record NativeGlobal(float scale, boolean own, boolean rings, boolean approximate, boolean ringsPending,
                            List<String> sameKindMods) {
     public static final int MAX_MODS = 8, MAX_MOD_CHARS = 64;

@@ -47,7 +47,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
 import pers.roinflam.structworkshop.platform.ClientPlatform;
 
-/** Fabric 上登记都能在客户端初始化时直接交给 Fabric API，不用像 Forge 那样攒到注册事件里。 */
 public final class FabricClientPlatform implements ClientPlatform {
     private static final TextureAtlasSprite[] NO_SPRITES = new TextureAtlasSprite[0];
     private static volatile boolean spriteHandleChecked;

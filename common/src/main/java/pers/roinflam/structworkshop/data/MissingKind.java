@@ -4,10 +4,7 @@ import javax.annotation.Nullable;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 
-/**
- * 探测合并后的一种缺失方块（设计 15.5）：原名、一共几格、出现在几个文件 / 结构里、记住的处理。
- * action 是 REPLACE 时 to 非空，其余为空。
- */
+// action 是 REPLACE 时 to 非空，其余为空。
 public record MissingKind(String name, int blocks, int sources, RemapAction action, @Nullable ResourceLocation to) {
     public static final int MAX_NAME = RemapRule.MAX_NAME, MAX_ID = 256;
 

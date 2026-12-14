@@ -19,10 +19,8 @@ import pers.roinflam.structworkshop.core.SwIds;
 import pers.roinflam.structworkshop.platform.PacketDef;
 import pers.roinflam.structworkshop.platform.SwNet;
 
-/**
- * 频道 structworkshop:main 上的原始缓冲，帧是「序号字节 + 包体」，和 Forge 的 SimpleChannel 逐字节相同。
- * Fabric 没有握手期的版本检查，协议号由客户端收到 S2CHello 时比对（{@link FabricSwNetClient}）。
- */
+// 帧是「序号字节 + 包体」，和 Forge 的 SimpleChannel 逐字节相同。
+// Fabric 没有握手期的版本检查，协议号在收到 S2CHello 时由 FabricSwNetClient 比对
 public final class FabricSwNet implements SwNet {
     public static final ResourceLocation CHANNEL = SwIds.id("main");
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -144,7 +142,6 @@ public final class FabricSwNet implements SwNet {
         return FabricEnvironment.isClient() && FabricSwNetClient.serverPresent();
     }
 
-    /** 频道登记包里有没有我们的频道。 */
     public static boolean announces(List<ResourceLocation> channels) {
         return channels.contains(CHANNEL);
     }

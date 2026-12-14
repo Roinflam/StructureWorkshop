@@ -22,10 +22,7 @@ import pers.roinflam.structworkshop.platform.Platform;
 import pers.roinflam.structworkshop.template.SwTemplate;
 import pers.roinflam.structworkshop.template.SwTemplateIO;
 
-/**
- * 开发和验收用的预览屏：客户端命令 /swclient preview &lt;文件&gt; 直接打开 config/structworkshop/structures/ 里的某个 .swt，
- * 不经服务端，也不依赖结构库界面。左边是专业模式的预览，右边列出尺寸、计数、详细程度和四边形数，方便对着验收清单看。
- */
+// 命令 /swclient preview <文件> 直接打开 structures/ 里的 .swt，不经服务端，也不依赖结构库界面
 public final class PreviewDevScreen extends SwScreen {
     private static final Logger LOGGER = LogUtils.getLogger();
 
@@ -43,12 +40,10 @@ public final class PreviewDevScreen extends SwScreen {
         preview.onBlockPicked(pos -> LOGGER.info("picked container at {} in {}", pos, fileName));
     }
 
-    /** 模板目录：config/structworkshop/structures。 */
     static Path structuresDir() {
         return Platform.get().configDir().resolve("structworkshop").resolve("structures");
     }
 
-    /** 列出可以打开的 .swt（给命令补全用）。 */
     static List<String> listFiles() {
         List<String> out = new ArrayList<>();
         Path dir = structuresDir();
@@ -66,7 +61,7 @@ public final class PreviewDevScreen extends SwScreen {
         return out;
     }
 
-    /** 命令里调：读文件（后台）再打开屏幕。名字可以不带 .swt；不许带路径。 */
+    // 名字可以不带 .swt；不许带路径
     static void open(String name) {
         String trimmed = name.trim();
         String n = trimmed.endsWith(".swt") ? trimmed : trimmed + ".swt";

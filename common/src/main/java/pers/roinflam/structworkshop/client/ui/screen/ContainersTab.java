@@ -48,12 +48,8 @@ import pers.roinflam.structworkshop.data.StructureEntry;
 import pers.roinflam.structworkshop.data.StructureEntry.LootRules;
 import pers.roinflam.structworkshop.net.s2c.S2CContainers;
 
-/**
- * 详情「容器」页（规格 7.2，设计 15.3）：整体设置、默认战利品表，下面每个容器一张卡（四选一、选表、在预览里定位），
- * 页底统计。清单由服务端给，状态全在草稿的 loot.* 和 {@link ContainerModel} 里，这一页不另存。
- */
 final class ContainersTab extends DetailTab {
-    /** 清单要不到的结构（id|hash → 原因）：不放在页里，页重建时才不会反复发包；点「重试」或模板换了再问。 */
+    // 不放在页里，页重建时才不会反复发包；点「重试」或模板换了再问。
     private static final Map<String, ReqError> FAILED = new HashMap<>();
 
     private final DetailPanel panel;
@@ -99,13 +95,11 @@ final class ContainersTab extends DetailTab {
         }
         boolean adv = Ui.skin().sectionBars();
         if (adv) {
-            // 原型第一段也有标题条「容器内容」，说明字是白字
             page.add(section(Names.t("container.content")));
         }
         SwLabel intro = new SwLabel(Names.t("detail.containers.intro")).color(adv ? Tone.PRIMARY : Tone.SECONDARY)
                 .maxLines(3);
         if (!adv && Ui.skin().plainControls()) {
-            // 原型说明到「整体设置」比块距多 1
             SwPanel introBox = page.add(new SwPanel().gap(0f).padding(0f));
             introBox.add(intro);
             introBox.add(Paint.fixed(1f, (g, x, y, w, h, mx, my, hov) -> {
@@ -134,7 +128,6 @@ final class ContainersTab extends DetailTab {
             list = st.containers(e.id(), hash);
         }
         builtState = state(e);
-        // 经典菜单原型里容器一个挨一个排在默认表下面，没有段头
         boolean classic = !adv && Ui.skin().plainControls();
         SectionHeader head = classic ? null : page.add(section(Names.t("container.section")));
         if (list != null) {
@@ -173,8 +166,6 @@ final class ContainersTab extends DetailTab {
         rows.onSync(this::syncAll);
     }
 
-    // ================================================================ 整体设置、默认战利品表
-
     private SwSegmented<LootMode> overall;
     private FieldRow defaultRow;
     private TableField defaultField;
@@ -205,10 +196,8 @@ final class ContainersTab extends DetailTab {
         };
         HRow row = new HRow().gap(UiTheme.S2);
         defaultField = row.add(new TableField(pick), -1f);
-        // 经典菜单原型的「选表…」是 60 宽的定宽按钮
         defaultPick = row.add(pickButton(pick), !adv && Ui.skin().plainControls() ? 60f : pickWidth());
         if (adv) {
-            // 原型这一行只有标签和表名框；出错、警告另起一行写在控件列下面
             page.add(new AdvancementField(Names.param("loot.table"), row));
             page.add(new Paint(w -> advTableNote == null ? 0f : 10f, (g, x, y, w, h, mx, my, hov) -> {
                 if (advTableNote != null) {
@@ -227,7 +216,6 @@ final class ContainersTab extends DetailTab {
     private Component advTableNote;
     private int advTableNoteColor;
 
-    /** 原型 .hr：上下各空 5、2 高凹线（上黑下 #3a3a3a）。 */
     private static void paintRule(net.minecraft.client.gui.GuiGraphics g, float x, float y, float w, float h, float mx,
                                   float my, boolean hov) {
         try (pers.roinflam.structworkshop.client.ui.kit.UiBatch b = pers.roinflam.structworkshop.client.ui.kit.UiBatch.begin(g)) {
@@ -241,12 +229,9 @@ final class ContainersTab extends DetailTab {
         return new SwButton(Names.t("container.pick"), SwButton.Style.GHOST, r);
     }
 
-    /** 「选表…」只按字宽，不套按钮的最小宽。 */
     private static float pickWidth() {
         return UiText.width(Names.t("container.pick"), TextRole.BODY) + 2f * UiTheme.S4;
     }
-
-    // ================================================================ 同步
 
     private void syncAll() {
         StructureEntry w = host.working();
@@ -271,7 +256,7 @@ final class ContainersTab extends DetailTab {
                 advTableNoteColor = err != null ? 0xFFFF5555 : 0xFFFFFF55;
             } else {
                 defaultRow.error(err);
-                // 经典菜单原型这里没有说明行，用不上时输入框灰掉已经看得出
+                // 用不上时输入框灰掉已经看得出，不另写说明行
                 Component note = rules.mode() == LootMode.TABLE || Ui.skin().plainControls() ? null
                         : Names.t(used ? "container.default_used" : "container.default_note");
                 defaultRow.footnote(warn != null ? warn : note);
@@ -355,8 +340,6 @@ final class ContainersTab extends DetailTab {
         }
     }
 
-    // ================================================================ 一个容器
-
     private final class CardUi {
         final ContainerInfo info;
         final Card card;
@@ -374,8 +357,6 @@ final class ContainersTab extends DetailTab {
             card = group.add(new Card().bare(adv));
             SwPanel body = card.content();
             if (adv) {
-                // 原型 .ci：一行 20 高（进度框里的方块、白字名称、灰字坐标和「现在」、指南针方钮），
-                // 下面的控件缩进 26、各隔 2
                 body.gap(2f);
                 HRow head = body.add(new HRow().gap(4f));
                 head.add(Paint.fixed(20f, this::paintHeadAdv), -1f);
@@ -539,14 +520,6 @@ final class ContainersTab extends DetailTab {
         }
     }
 
-    // ================================================================ 经典菜单的一个容器
-
-    /**
-     * 照原版列表行排，一个 60 高：左边 32 的物品图标从 (3, 3) 起，右边三行字从 x = 38 起、y = 4 / 15 / 26
-     * （名字白字紧跟灰字坐标；灰字「现在装着什么」；选了战利品表的写表 ID + 隔 4 的黄字「[选表…]」，不支持的写原因），
-     * 右上角「在预览中定位」小按钮（y = 3、离右边 2），下面 y = 37 一排四个按钮从 x = 38 到离右边 2。
-     * 正在定位的那个画成选中行（黑底白边），小按钮同时按选中画。
-     */
     private final class ClassicCit extends Box {
         private static final float H = 60f, TEXT_X = 38f, PAD = 2f, LINE1 = 4f, LINE2 = 15f, LINE3 = 26f, OPTS_Y = 37f;
 
@@ -662,7 +635,7 @@ final class ContainersTab extends DetailTab {
                     Ui.paint(b, Part.LIST_ROW, PartState.NORMAL.withSelected(true).withFocused(true), x, y, w, H);
                 }
                 if (!stack.isEmpty()) {
-                    // 物品图标是 16 格，放大一倍画成 32；矩阵在登记时取，所以放大只管这一个
+                    // 物品图标 16 格，放大一倍画成 32
                     g.pose().pushPose();
                     g.pose().translate(x + 3f, y + 3f, 0f);
                     g.pose().scale(2f, 2f, 1f);
@@ -732,9 +705,6 @@ final class ContainersTab extends DetailTab {
         }
     }
 
-    // ================================================================ 只读的表 ID 框
-
-    /** 只读的表 ID：输入框的底和边，前面箱子图标，放不下截短、悬停给全名；默认表在右端标「默认」。点一下同「选表…」。 */
     private final class TableField extends SwWidget {
         private final Runnable onPress;
         String text = "";
@@ -784,7 +754,6 @@ final class ContainersTab extends DetailTab {
             Component value = Component.literal(text);
             Component tag = isDefault ? Names.t("container.default_tag") : null;
             float tagW = tag == null ? 0f : UiText.width(tag, TextRole.CAPTION) + UiTheme.S3;
-            // 经典菜单照原版输入框：不画箱子图标，字离左边 4
             boolean plain = Ui.skin().plainControls();
             float tx = plain ? x + 4f : x + UiTheme.S3 + UiTheme.ICON + UiTheme.S2;
             float max = Math.max(0f, x + w - UiTheme.S3 - tagW - tx);
@@ -809,7 +778,6 @@ final class ContainersTab extends DetailTab {
             }
         }
     }
-    // ================================================================ 图册
 
     private static boolean book() {
         return Ui.skin() instanceof BookSkin;
@@ -819,11 +787,6 @@ final class ContainersTab extends DetailTab {
     @Nullable
     private SwSegmented<LootMode> bkOverallSeg;
 
-    /**
-     * 图册「容器」页照原型 pageContainers 排：说明一段；「整体设置」圈字；「默认表」一行（用不上时整行铅笔灰）；
-     * 每个容器一块（上面一条淡线，左边物品图标，右边名字、坐标、现在装着什么、行尾「在预览中定位」，下面四个圈字，
-     * 不支持战利品表的写一行原因，选了战利品表的再一行表 ID +「选表…」）；页底一行统计。
-     */
     private void buildBook(SwPanel page, StructureEntry e) {
         SwPanel p = page.add(new SwPanel().gap(0f).padding(0f));
         p.add(BookPaper.para(() -> Names.t("detail.containers.intro"), Tone.SECONDARY, 0f));
@@ -931,10 +894,6 @@ final class ContainersTab extends DetailTab {
         }
     }
 
-    /**
-     * 一行表 ID +「选表…」：label 不为空时前面是 42 宽的标签；ID 放不下截短补「…」，「选表…」跟在 ID 后面隔 6；
-     * on 为假时整行铅笔灰、点不了。
-     */
     private Paint tableLine(@Nullable Component label, java.util.function.Supplier<String> table, Runnable pick,
             java.util.function.BooleanSupplier on) {
         Component pk = Names.t("container.pick");
@@ -989,7 +948,6 @@ final class ContainersTab extends DetailTab {
         };
     }
 
-    /** 一个容器：上面一条淡线，上空 4、下空 3；左边 16 的物品图标（顶下 2、右隔 4），右边一栏。 */
     private final class BookCit extends Box {
         final ContainerInfo info;
         @Nullable
@@ -1064,7 +1022,7 @@ final class ContainersTab extends DetailTab {
             float y = (float) Math.floor(fy()) + 4f;
             head.bounds(x, y, w, BookPaper.LINE_H);
             y += BookPaper.LINE_H;
-            // 原型 .citt .opts 往左挪 4：圈字的字和上面的名字对齐
+            // 往左挪 4，圈字的字才和上面的名字对齐
             opts.bounds(x - 4f, y, w + 4f, BookPaper.OPT_H);
             y += BookPaper.OPT_H;
             float rh = reason.preferredHeight(w);

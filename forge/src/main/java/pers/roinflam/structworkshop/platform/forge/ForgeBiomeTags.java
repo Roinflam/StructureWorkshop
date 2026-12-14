@@ -13,7 +13,7 @@ public final class ForgeBiomeTags implements PlatformBiomeTags {
                 .findFirst();
     }
 
-    // 已存盘的本来就是 forge: 的写法
+    // 已发布的版本存的本来就是 forge: 的写法
     @Override
     public String upgradeTag(String stored) {
         return stored;

@@ -27,10 +27,6 @@ import pers.roinflam.structworkshop.library.NbtImporter;
 import pers.roinflam.structworkshop.library.SchemImporter;
 import pers.roinflam.structworkshop.template.SwTemplate;
 
-/**
- * 导入导出（设计 6.6）：EC5 风格的空 .nbt、代码生成的多调色板 .nbt、.schem v2 / v3 样本导入；
- * 导出 .nbt 再导入逐格相等；数据版本比当前新的拒绝。样本都在这里现生成，写进测试用的临时目录。
- */
 public final class LibraryImportTests {
     private static final String EMPTY = "empty";
 
@@ -41,7 +37,6 @@ public final class LibraryImportTests {
         return NbtImporter.currentDataVersion();
     }
 
-    /** 3×2×3：底层石头，(1,1,1) 一个带东西的箱子，(0,1,0) 朝东的橡木楼梯，(2,1,2) 一个命令方块。 */
     private static CompoundTag nbtSample(boolean multiPalette, int dataVersion) {
         CompoundTag root = new CompoundTag();
         root.put("size", LbKit.ints(3, 2, 3));
@@ -95,7 +90,6 @@ public final class LibraryImportTests {
         return b;
     }
 
-    /** 检查导入出来的模板和 nbtSample 的内容一致（命令方块已换成空气）。 */
     private static void checkSample(SwTemplate t, String what) {
         check(t.size().getX() == 3 && t.size().getY() == 2 && t.size().getZ() == 3, what + "：尺寸不对");
         check(t.stateAt(0, 0, 0).is(Blocks.STONE) && t.stateAt(2, 0, 2).is(Blocks.STONE), what + "：底层应是石头");
@@ -119,7 +113,6 @@ public final class LibraryImportTests {
             try {
                 Path imp = env.root().resolve("import");
                 Files.createDirectories(imp);
-                // EC5 风格的空模板：就用 jar 里那份 empty.nbt
                 try (InputStream in = LibraryImportTests.class.getResourceAsStream(
                         "/data/structworkshop/structures/empty.nbt")) {
                     check(in != null, "jar 里找不到 empty.nbt");
@@ -154,7 +147,6 @@ public final class LibraryImportTests {
         });
     }
 
-    /** 按 Sponge 规范拼 .schem；v3 时包一层 Schematic、方块放进 Blocks。 */
     private static CompoundTag schemSample(int version, int dataVersion) {
         String[] palette = {"minecraft:air", "minecraft:stone",
                 "minecraft:chest[facing=south,type=single,waterlogged=false]",
@@ -237,7 +229,6 @@ public final class LibraryImportTests {
         return e;
     }
 
-    /** 剥离开着时：命令方块矿车（连骑着它的）不收，告示牌文字上的点击事件去掉、文字留着；关着时原样。 */
     @GameTest(template = EMPTY)
     public static void importStripsCommandEntitiesAndSignClicks(GameTestHelper helper) {
         LbKit.run(helper, () -> {
@@ -302,7 +293,6 @@ public final class LibraryImportTests {
         });
     }
 
-    /** 命令方块矿车的 id 大小写、省略命名空间、旧叫法都认；别的矿车不误伤。 */
     @GameTest(template = EMPTY)
     public static void stripNormalizesCommandMinecartIds(GameTestHelper helper) {
         LbKit.run(helper, () -> {
@@ -353,7 +343,6 @@ public final class LibraryImportTests {
         return sign;
     }
 
-    /** 告示牌：载入时会解析的 nbt / selector / score 整行换成纯文字，转义写法的点击事件也去掉；普通文字和样式原样。 */
     @GameTest(template = EMPTY)
     public static void stripSignResolvableText(GameTestHelper helper) {
         LbKit.run(helper, () -> {
@@ -411,7 +400,6 @@ public final class LibraryImportTests {
         return e;
     }
 
-    /** 刷怪笼、刷怪笼矿车、falling_block、文字展示实体、讲台成书：要丢的丢、要清的清，普通内容不动。 */
     @GameTest(template = EMPTY)
     public static void stripSpawnersFallingBlocksAndBooks(GameTestHelper helper) {
         LbKit.run(helper, () -> {
@@ -531,7 +519,6 @@ public final class LibraryImportTests {
                 check(t.missing(t.indexAt(0, 1, 2)), what + "：不认识的方块应记为缺失");
                 check(t.stateAt(2, 1, 0).isAir(), what + "：空气位置不对");
             }
-            // 走一遍文件：写进导入文件夹再导入
             LbKit.Env env = LbKit.start(helper);
             try {
                 Path imp = env.root().resolve("import");
@@ -599,7 +586,6 @@ public final class LibraryImportTests {
             } catch (NbtImporter.ImportException e) {
                 check(e.key.equals("msg.import_newer"), "拒绝原因不对：" + e.key);
             }
-            // 旧版本的照常升级读进来
             NbtImporter.Imported old = NbtImporter.parse(nbtSample(false, 3337), true, "T");
             check(old.template().stateAt(0, 0, 0).is(Blocks.STONE), "旧版本 .nbt 升级后应能读");
             check(NbtUtils.getDataVersion(Exporters.toNbt(old.template()), 0) == dv(), "导出应写当前数据版本");

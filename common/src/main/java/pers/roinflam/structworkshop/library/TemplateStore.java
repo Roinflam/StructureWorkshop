@@ -26,22 +26,15 @@ import org.slf4j.Logger;
 import pers.roinflam.structworkshop.template.SwTemplate;
 import pers.roinflam.structworkshop.template.SwTemplateIO;
 
-/**
- * 模板查找（设计 4.3、5.6、5.7、5.8）：内存里按字节计的 LRU、这个世界的模板缓存
- * （&lt;存档&gt;/structworkshop/templates/&lt;hash&gt;.swt + index.json）、config 里按哈希找文件的索引，以及 pin / revoke。
- *
- * <p>任何线程都可能调进来（世界生成线程取模板、主线程发预览），所以全用并发容器；同一个哈希同时只读一次盘。
- * 查找顺序：内存 → 世界缓存 → structures/ 当前 → history/ → 回收站。读出来的模板一律核对哈希，对不上的文件跳过，
- * 这样整合包作者手动换了文件也不会拿错版本。
- */
+// 任何线程都可能调进来（世界生成线程取模板、主线程发预览），所以全用并发容器；同一个哈希同时只读一次盘。
+// 查找顺序：内存、世界缓存、structures/ 当前、history/、回收站。读出来的模板一律核对哈希，对不上的文件跳过，这样手动换了文件也不会拿错版本。
 public final class TemplateStore {
     private static final Logger LOGGER = LogUtils.getLogger();
 
-    /** config 里一个能按哈希找到的模板文件。order：0 当前、1 history、2 回收站，越小越先试。 */
+    // order：0 当前、1 history、2 回收站，越小越先试
     public record Ref(Path path, String sid, int order) {
     }
 
-    /** index.json 里的一条：哪个结构的、第一次和最近一次用到的时间、是否撤销。 */
     public static final class WorldRec {
         volatile String sid;
         volatile long firstUsed;
@@ -72,8 +65,6 @@ public final class TemplateStore {
         this.io = io;
         this.maxBytes = maxBytes;
     }
-
-    // ---- 内存缓存 ----
 
     public synchronized @Nullable SwTemplate cached(String hash) {
         return lru.get(hash);
@@ -108,9 +99,6 @@ public final class TemplateStore {
         lruBytes = 0;
     }
 
-    // ---- config 侧的哈希索引 ----
-
-    /** 重新扫描库之后整体换上（主线程或 IO 线程都行）。 */
     public void setRefs(Map<String, List<Ref>> byHash) {
         Map<String, List<Ref>> copy = new ConcurrentHashMap<>();
         byHash.forEach((h, list) -> {
@@ -121,7 +109,6 @@ public final class TemplateStore {
         refs = copy;
     }
 
-    /** 新写出一个文件后补一条（保存、导入、恢复）；同一路径的旧记录换掉。 */
     public synchronized void addRef(String hash, Ref ref) {
         Map<String, List<Ref>> next = new ConcurrentHashMap<>(refs);
         List<Ref> list = new ArrayList<>(next.getOrDefault(hash, List.of()));
@@ -132,7 +119,6 @@ public final class TemplateStore {
         refs = next;
     }
 
-    /** 文件挪走或删掉之后去掉指向它的记录。 */
     public synchronized void removeRefsTo(Path path) {
         Map<String, List<Ref>> next = new ConcurrentHashMap<>();
         refs.forEach((h, list) -> {
@@ -153,12 +139,7 @@ public final class TemplateStore {
         return refs.getOrDefault(hash, List.of());
     }
 
-    // ---- 查找 ----
-
-    /**
-     * 按哈希取模板；任何线程可调，缺时同步读盘。useWorld 为假时跳过世界缓存（没有世界、或只想看 config 里的）。
-     * 找不到返回 null。
-     */
+    // 任何线程可调，缺时同步读盘；useWorld 为假时跳过世界缓存（没有世界、或只想看 config 里的）
     public @Nullable SwTemplate resolve(String hash, @Nullable String sid, boolean useWorld) {
         if (hash == null || !Ids.HASH.matcher(hash).matches()) {
             return null;
@@ -210,7 +191,7 @@ public final class TemplateStore {
         return null;
     }
 
-    /** 读模板文件的原始字节（gzip），核对过哈希；给传输和导出用。在 IO 线程上调。 */
+    // 核对过哈希；给传输和导出用，在 IO 线程上调
     public @Nullable byte[] readBytes(String hash, @Nullable String sid, boolean useWorld) {
         if (hash == null || !Ids.HASH.matcher(hash).matches()) {
             return null;
@@ -263,9 +244,6 @@ public final class TemplateStore {
         return wt != null && p.startsWith(wt);
     }
 
-    // ---- 世界缓存 ----
-
-    /** 开服时读 index.json（主线程，文件很小）。 */
     public void loadIndex() {
         index.clear();
         pinned.clear();
@@ -303,7 +281,7 @@ public final class TemplateStore {
         }
     }
 
-    /** 有改动才写；在主线程调用，真正的写排到 IO 线程上。 */
+    // 在主线程调用，真正的写排到 IO 线程上
     public void flushIndex() {
         Path file = layout.worldIndex();
         if (!indexDirty || file == null) {
@@ -341,10 +319,8 @@ public final class TemplateStore {
         }
     }
 
-    /**
-     * 起点刚定下时由世界生成线程调用：把这个哈希的模板字节原样复制进世界缓存，每个世界每个哈希只复制一次。
-     * 复制在 IO 线程上做，不阻塞生成。
-     */
+    // 起点刚定下时由世界生成线程调用：模板字节原样复制进世界缓存，每个世界每个哈希只复制一次；
+    // 复制在 IO 线程上做，不阻塞生成。
     public void pin(String hash) {
         Path wt = layout.worldTemplates();
         if (wt == null || hash == null || !Ids.HASH.matcher(hash).matches()) {
@@ -402,7 +378,6 @@ public final class TemplateStore {
         return r != null && r.revoked;
     }
 
-    /** 删除结构时选了「撤销本世界中还没放完的」：标 revoked，生成侧跳过对应 piece。 */
     public void revoke(String hash, String sid) {
         if (layout.worldTemplates() == null) {
             return;
@@ -416,7 +391,6 @@ public final class TemplateStore {
         indexDirty = true;
     }
 
-    /** /sw cache prune &lt;天&gt;：删掉世界缓存里这么多天没用过的模板，返回删了几个。在 IO 线程上调。 */
     public int prune(int days) {
         Path wt = layout.worldTemplates();
         if (wt == null) {

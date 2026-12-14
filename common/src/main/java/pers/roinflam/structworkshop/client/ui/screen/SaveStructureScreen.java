@@ -91,22 +91,15 @@ import pers.roinflam.structworkshop.net.s2c.S2CProgress;
 import pers.roinflam.structworkshop.net.s2c.S2CRequestFailed;
 import pers.roinflam.structworkshop.net.s2c.S2CSaveResult;
 
-/**
- * 保存对话框（设计 10.3、6.3）：浮在世界上的模态框，宽 min(460, W − 16)，窄于 400 时预览挪到表单上面。
- * 左边是客户端世界里的选区预览，右边名称（重名时二选一「另存为新的 / 更新它的模板」）、分类、ID（自动，✎ 可改）、
- * 尺寸和方块数（逐 tick 数完）、立即生成、稀有度、放在、维度、群系，下面一行行警告，技术选项收在「更多选项」里。
- * 更新模式（「用当前选区更新模板」）锁定名称和 ID，只露出抓取相关的选项，发 conflict = OVERWRITE。
- */
 public final class SaveStructureScreen extends SwScreen {
     private static final float MAX_W = 460f;
     private static final int SCAN_PER_TICK = 65536;
 
-    /** 上次保存时用的分类、更多选项是否展开，整个游戏进程内记住。 */
     private static String lastCategory = "";
     private static boolean moreOpen;
 
     static {
-        // 上次用的分类跟着分类表走：改名换成新键，失效了回到未分类（设计 15.2「客户端」）
+        // 上次用的分类跟着分类表走：改名换成新键，失效了回到未分类
         LibraryClientState.get().addKeyFixer(f -> lastCategory = f.applyOne(lastCategory));
     }
 
@@ -118,7 +111,6 @@ public final class SaveStructureScreen extends SwScreen {
     @Nullable
     private SelectionBox box;
 
-    // 表单状态（重建界面时保留）
     private String name = "";
     private String id = "";
     private boolean idManual;
@@ -141,7 +133,6 @@ public final class SaveStructureScreen extends SwScreen {
     private int sink = -1;
     private boolean stripStructureBlocks = true;
 
-    // 数方块
     @Nullable
     private BoundingBox scanBox;
     private long scanIndex;
@@ -153,11 +144,9 @@ public final class SaveStructureScreen extends SwScreen {
     private int structureBlocks;
     private boolean unloaded;
     private boolean scanDone;
-    /** 选区里除玩家、掉落物、经验球外的实体数（客户端看得到的）；-1 = 统计不到。 */
     private int entityCount = -1;
     private int entityCountAge;
 
-    // 提交
     private int req;
     @Nullable
     private Component progress;
@@ -165,7 +154,6 @@ public final class SaveStructureScreen extends SwScreen {
     private Component error;
     private final List<Component> serverErrors = new ArrayList<>();
 
-    // 控件
     private Box root;
     private SwScrollView scroll;
     private SwButton saveButton;
@@ -180,9 +168,7 @@ public final class SaveStructureScreen extends SwScreen {
     private Paint hintSpawner;
     private HRow hintAskRow;
     private HRow hintDoneRow;
-    /** 点过提示里的「一起保存」：之后提示框留着显示确认，而不是直接消失。 */
     private boolean hintAccepted;
-    /** 点了「更多选项」：重建界面后滚到实体那一项。 */
     private boolean revealEntities;
     private boolean revealStatus;
     private SwWidget statusPaint;
@@ -218,12 +204,10 @@ public final class SaveStructureScreen extends SwScreen {
         startScan();
     }
 
-    /** 新建：从结构库或选区杖打开。 */
     public static SaveStructureScreen forNew(@Nullable Screen parent) {
         return new SaveStructureScreen(parent, null, "");
     }
 
-    /** 用当前选区更新某个结构的模板。 */
     public static SaveStructureScreen forUpdate(StructureLibraryScreen parent, String id, String name) {
         return new SaveStructureScreen(parent, id, name);
     }
@@ -232,12 +216,9 @@ public final class SaveStructureScreen extends SwScreen {
         return updateId != null;
     }
 
-    /** 连接状态变了（权限、断线）：重排按钮状态。 */
     public void onSessionChanged() {
         refresh();
     }
-
-    // ================================================================ 数方块
 
     private void startScan() {
         scanBox = box != null && box.complete() ? box.box() : null;
@@ -294,8 +275,6 @@ public final class SaveStructureScreen extends SwScreen {
         scanDone = end >= total;
     }
 
-    // ================================================================ 校验 / 警告
-
     private Set<String> takenIds() {
         Set<String> out = new HashSet<>();
         for (EntrySummary s : LibraryClientState.get().summaries()) {
@@ -312,16 +291,13 @@ public final class SaveStructureScreen extends SwScreen {
         return SaveIds.sameName(name, LibraryClientState.get().summaries());
     }
 
-    /** 手里的列表能不能拿来推 ID：结构库开着（一直在收推送），或者打开以后收到过一份新的。 */
     private boolean listFresh() {
         LibraryClientState st = LibraryClientState.get();
         return st.loaded() && (st.subscribed() || st.listGen() > listGenAtOpen);
     }
 
-    /**
-     * 保存时发的 ID。列表还没到时不自己编号（会和已有的 structure_001 撞上），发空串交给服务端分配；
-     * 名称能推出 slug 的照样先给出来，撞了服务端会换。
-     */
+    // 列表还没到时不自己编号，会和已有的 structure_001 撞上，发空串交给服务端分配
+    // 名称能推出 slug 的照样先给出来，撞了服务端会换
     private String effectiveId() {
         if (idManual) {
             return id;
@@ -332,7 +308,6 @@ public final class SaveStructureScreen extends SwScreen {
         return SaveIds.suggest(name, takenIds());
     }
 
-    /** 挡住保存的问题；null = 可以保存。 */
     @Nullable
     private Component blocker() {
         Minecraft mc = Minecraft.getInstance();
@@ -392,9 +367,7 @@ public final class SaveStructureScreen extends SwScreen {
         return out;
     }
 
-    // ================================================================ 界面
-
-    /** 保存框整张是表单：配置热改的主题等关了框再换（规格 6.4 第 7 条）。 */
+    // 保存框整张是表单：配置热改的主题等关了框再换
     @Override
     protected boolean defersThemeSwitch() {
         return true;
@@ -484,9 +457,6 @@ public final class SaveStructureScreen extends SwScreen {
         buildRest(p);
     }
 
-    // ================================================================ 经典菜单窄窗口
-
-    /** 经典菜单窄窗口照原型排成一栏：宽同按钮排（两个 150 隔 8），居中；预览 72 高，下面一行灰字尺寸，再往下是表单。 */
     private static final float CL_COL_W = 308f, CL_PREVIEW_H = 72f, CL_TOP = 6f;
 
     private static boolean classicNarrow(float w) {
@@ -545,7 +515,7 @@ public final class SaveStructureScreen extends SwScreen {
         SwPanel top = col.add(new SwPanel().gap(3f).padding(0f));
         top.add(previewBox);
         top.add(Paint.fixed(UiText.lineHeight(TextRole.BODY), (g, x, y, w, h, mx, my, hov) -> {
-            // 字形高 8，行高 9：往下 1 让字和预览框隔 4（原型）
+            // 字形高 8，行高 9：往下 1 让字和预览框隔 4
             paintCentered(g, classicSizeText(), x, (float) Math.floor(y) + 1f, w);
         }));
         buildHead(col);
@@ -562,12 +532,7 @@ public final class SaveStructureScreen extends SwScreen {
         }
     }
 
-    // ================================================================ 经典菜单宽窗口
-
-    /**
-     * 原型：预览见方（最大 200，比正文区矮 12 时跟着收）在左，隔 16 是 308 宽的表单和 6 宽滚动条，整组在屏上居中；
-     * 只有表单滚动，预览不动。预览不进滚动区，由 layoutClassicWide 直接摆。
-     */
+    // 预览不进滚动区，由 layoutClassicWide 直接摆，只有表单滚动
     private static final float CL_PREVIEW_MAX = 200f, CL_PREVIEW_GAP = 16f, CL_BAR = 6f;
 
     private boolean classicWide;
@@ -599,14 +564,11 @@ public final class SaveStructureScreen extends SwScreen {
         SwModal.set(saveButton, bx.buttons().get(1));
     }
 
-    // ================================================================ 经典菜单的下半张表单（两种宽度共用）
-
     @Nullable
     private Paint classicWarn;
     @Nullable
     private Paint classicStatus;
 
-    /** 原型：立即生成复选框、带字稀有度滑条 + 图例、「放在」下拉、维度 / 群系各半行、警告行、「更多选项…」整行开关按钮。 */
     private void buildClassicRest(SwPanel p) {
         buildEntityHint(p);
         if (!updateMode()) {
@@ -620,7 +582,7 @@ public final class SaveStructureScreen extends SwScreen {
                 labels.add(Component.translatable(r.langKey()));
                 colors[r.ordinal()] = Ui.palette().rarity(r.ordinal());
             }
-            // 原型图例行高 10，滑条按字的行高 9 排，补 1 让下面几行对上
+            // 图例行高 10，滑条按字的行高 9 排，补 1 让下面几行对上
             SwPanel rarityBox = p.add(new SwPanel().gap(0f).padding(0f));
             rarityBox.add(new SwStepSlider(labels, colors, rarity.ordinal(),
                     i -> rarity = Rarity.values()[Math.max(0, i)]).captioned(Names.t("simple.rarity")));
@@ -670,7 +632,6 @@ public final class SaveStructureScreen extends SwScreen {
         }));
     }
 
-    /** 原型：标签「ID」在上，下面输入框（比整行窄 54）+ 靠右的「自动」复选框；勾着时输入框灰掉、跟着名称变。 */
     private void buildClassicId(SwPanel p) {
         idField = new SwTextField(Names.t("save.id_server"), 64, v -> {
             id = v.trim();
@@ -700,7 +661,6 @@ public final class SaveStructureScreen extends SwScreen {
         row.add(auto, auto.preferredWidth());
     }
 
-    /** 关掉「自动」那一刻输入框里留着当时自动给的 ID，接着改。 */
     private String effectiveIdAuto() {
         boolean was = idManual;
         idManual = false;
@@ -713,7 +673,6 @@ public final class SaveStructureScreen extends SwScreen {
         return moreOpen ? Names.t("save.more") : Names.t("save.more").copy().append("…");
     }
 
-    /** 半行：白字说明靠左（放不下省略），按钮靠右，最窄 56（原型），英文长了按字宽放。 */
     private void classicWhereHalf(HRow row, java.util.function.Supplier<Component> text, Component button,
             Runnable onClick) {
         HRow half = row.add(new HRow().gap(UiTheme.S1), -1f);
@@ -727,7 +686,6 @@ public final class SaveStructureScreen extends SwScreen {
         half.add(btn, Math.max(56f, (float) Math.ceil(UiText.width(button, TextRole.BODY)) + 8f));
     }
 
-    /** 每条一行：6×22 的原版感叹号（黄 = 留意、红 = 挡住保存），隔 6 写字，字按 10 的行高竖直居中。 */
     private static final float CL_WARN_W = 6f, CL_WARN_H = 22f, CL_WARN_GAP = 6f, CL_LINE = 10f;
 
     private float classicWarnRowH(List<?> lines) {
@@ -766,7 +724,7 @@ public final class SaveStructureScreen extends SwScreen {
         }
     }
 
-    /** 保存进度和失败原因；失败原因来自 handleResult（服务端给了 errors 就用它，没给才用状态文字）。 */
+    // 失败原因来自 handleResult：服务端给了 errors 就用它，没给才用状态文字
     private void paintClassicStatus(GuiGraphics g, float x, float y, float w, float h, float mx, float my,
             boolean hov) {
         try (UiBatch b = UiBatch.begin(g)) {
@@ -779,7 +737,6 @@ public final class SaveStructureScreen extends SwScreen {
         }
     }
 
-    /** 经典菜单把尺寸和方块数写在标题下一行（原型 y = 21），表单里不再重复。 */
     private void paintClassicSubtitle(GuiGraphics g, DialogStrategy.Box bx) {
         if (bx.header().h() <= 0f) {
             return;
@@ -793,7 +750,6 @@ public final class SaveStructureScreen extends SwScreen {
         }
     }
 
-    /** 名称、重名提示、分类、ID、尺寸一行。 */
     private void buildHead(SwPanel p) {
         newNameField();
         FieldRow nameRow = p.add(new FieldRow(Names.t("save.name"), nameField).layout(FieldRow.Layout.STACKED));
@@ -810,7 +766,6 @@ public final class SaveStructureScreen extends SwScreen {
                     return;
                 }
                 try (UiBatch b = UiBatch.begin(g)) {
-                    // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
                     b.icon(UiIcon.WARNING, x, y + 1f, UiTheme.ICON_SMALL, UiTheme.AMBER);
                     b.textEllipsized(Names.t("save.same_name", s.name()), x + 12f, y, w - 12f, TextRole.CAPTION,
                             UiTheme.AMBER);
@@ -832,7 +787,6 @@ public final class SaveStructureScreen extends SwScreen {
             HRow idRow = p.add(new HRow().gap(UiTheme.S2));
             Paint idText = idRow.add(Paint.fixed(UiTheme.H_SM, (g, x, y, w, h, mx, my, hov) -> {
                 try (UiBatch b = UiBatch.begin(g)) {
-                    // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
                     b.text(Component.literal("ID"), x, UiText.centerY(y, h, TextRole.CAPTION), TextRole.CAPTION,
                             UiTheme.TEXT_TERTIARY);
                     String eid = effectiveId();
@@ -853,7 +807,6 @@ public final class SaveStructureScreen extends SwScreen {
         }
         p.add(new Paint(w -> UiText.lineHeight(TextRole.CAPTION) + 2f, (g, x, y, w, h, mx, my, hov) -> {
             try (UiBatch b = UiBatch.begin(g)) {
-                // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
                 b.textEllipsized(sizeLine(), x, y, w, TextRole.CAPTION, UiTheme.TEXT_SECONDARY);
             }
         }));
@@ -918,13 +871,6 @@ public final class SaveStructureScreen extends SwScreen {
         rebuildWidgets();
     }
 
-    // ================================================================ 进度
-
-    /**
-     * 进度主题照原型 renderSave：框宽 min(界面宽 − 16, 420)、高 min(界面高 − 8, 340)，凹槽里从 7 起是滚动区。
-     * 顶上一块高 92：左边预览（内容宽 ≥ 330 时 92 见方，否则 68），隔 8 是「名称 / 分类 / ID」三行（行距 24、
-     * 标签白字 24 宽），再下面一行尺寸说明框；隔 4 是「生成」一节和能收起的「更多选项」。
-     */
     private static final float ADV_W = 420f, ADV_H = 340f, ADV_TOP_H = 92f, ADV_ROW = 24f, ADV_CTRL_H = 20f,
             ADV_LABEL_W = 24f, ADV_BUTTON_MIN = 72f;
 
@@ -1080,7 +1026,7 @@ public final class SaveStructureScreen extends SwScreen {
         syncAdvGen();
     }
 
-    /** 英文的「Category」比原型的 24 宽，标签列按三项里最宽的撑开。 */
+    // 英文的「Category」比 24 宽，标签列按三项里最宽的撑开
     private float advLabelW() {
         float w = ADV_LABEL_W;
         for (Component c : List.of(Names.t("save.name"), Names.param("meta.category"), Component.literal("ID"))) {
@@ -1089,7 +1035,6 @@ public final class SaveStructureScreen extends SwScreen {
         return w;
     }
 
-    /** ID 输入框 + 隔 4 的「自动」复选框；勾着时输入框灰掉、跟着名称走（tick 里同步）。 */
     private HRow buildAdvId() {
         idField = new SwTextField(Names.t("save.id_server"), 64, v -> {
             id = v.trim();
@@ -1135,7 +1080,6 @@ public final class SaveStructureScreen extends SwScreen {
         return box;
     }
 
-    /** 原型 .hr：上下各空 5、2 高凹线；块距 4 已占掉 4。 */
     private static Paint advRule() {
         return Paint.fixed(4f, (g, x, y, w, h, mx, my, hov) -> {
             try (UiBatch b = UiBatch.begin(g)) {
@@ -1146,7 +1090,6 @@ public final class SaveStructureScreen extends SwScreen {
         });
     }
 
-    /** 六个稀有度进度框，下面隔 4 一行「档名 · 约每 N 格最多一个」（档的颜色）。 */
     private SwPanel advRarityBox() {
         List<Component> labels = new ArrayList<>();
         int[] colors = new int[Rarity.values().length];
@@ -1168,7 +1111,6 @@ public final class SaveStructureScreen extends SwScreen {
         return rar;
     }
 
-    /** 「立即生成」关着时稀有度、放在、出现在几行一起禁用。 */
     private void syncAdvGen() {
         if (advRarity != null) {
             advRarity.enabled(generate);
@@ -1178,7 +1120,6 @@ public final class SaveStructureScreen extends SwScreen {
         }
     }
 
-    /** 凹线一条（同 .hr），下面每条问题一行：黄叹号 3 × 8 左让 2、隔 6 写字（挡住保存的红字），行高 10。 */
     private float advWarningsHeight(float w) {
         float h = 8f;
         for (Component c : warningLines()) {
@@ -1208,7 +1149,6 @@ public final class SaveStructureScreen extends SwScreen {
         }
     }
 
-    /** 保存进度和失败原因（失败原因由 handleResult 定：服务端给了 errors 用它，否则用状态文字）。 */
     private float advStatusHeight(float w) {
         float h = 0f;
         for (Component c : statusLines()) {
@@ -1231,7 +1171,7 @@ public final class SaveStructureScreen extends SwScreen {
         }
     }
 
-    /** 外框照原型自己算（不走弹窗版式：保存框比一般弹窗宽、高度固定），画法仍是弹窗那一套。 */
+    // 不走弹窗版式：保存框比一般弹窗宽、高度固定，画法仍是弹窗那一套
     private void layoutAdvancement(int s) {
         if (advWarn != null) {
             advWarn.visible = !warningLines().isEmpty();
@@ -1266,12 +1206,6 @@ public final class SaveStructureScreen extends SwScreen {
         SwModal.set(saveButton, save);
     }
 
-    // ================================================================ 图册
-
-    /**
-     * 图册的保存册子：左边 96 的图版 + 下面一行尺寸，隔 6 右边一列表单（标签列 42，行距 4），
-     * 「立即生成」关着时稀有度、放在、维度三行变铅笔灰。「更多选项」照旧展开成原来那几行。
-     */
     private static final float BK_PLATE = 96f, BK_COL_GAP = 6f, BK_ROW_GAP = 4f, BK_LINE = 10f, BK_LABEL_W = 42f,
             BK_NAME_H = 12f, BK_W = 384f, BK_SEAL_W = 15f, BK_SEAL_H = 16f, BK_MIN_H = 108f;
 
@@ -1377,7 +1311,6 @@ public final class SaveStructureScreen extends SwScreen {
         }
 
         right.add(bkGap(BK_ROW_GAP));
-        // 原型这一行只有字（行高 9），后面那条线离它 4
         HRow sizeRow = right.add(TestPlaceCard.line(BK_LINE - 1f));
         sizeRow.add(bkText(() -> Names.t("overview.stat.size"), () -> Tone.SECONDARY, 1f, BK_LINE - 1f),
                 BK_LABEL_W);
@@ -1499,7 +1432,6 @@ public final class SaveStructureScreen extends SwScreen {
         return bkText(text, tone, dy, BK_LINE);
     }
 
-    /** 纸上一段字，截短补「…」；高和所在行一样，dy 是字顶离行顶的距离（10 高的行 1，12 高的输入行 2）。 */
     private static Paint bkText(java.util.function.Supplier<Component> text, java.util.function.Supplier<Tone> tone,
             float dy, float rowH) {
         return new Paint(w -> rowH, (g, x, y, w, h, mx, my, hov) -> {
@@ -1510,7 +1442,6 @@ public final class SaveStructureScreen extends SwScreen {
         });
     }
 
-    /** 签条：高 10，1 像素框（平时褪色墨、悬停黑），字左右各留 3、上留 1。 */
     private static float paintTag(UiBatch b, Component label, float x, float y, boolean hovered) {
         float w = (float) Math.ceil(UiText.width(label, TextRole.BODY)) + 6f;
         Ui.paint(b, Part.CHIP, PartState.of(hovered ? 1f : 0f, 0f, false, false, false), x, y, w, 10f);
@@ -1527,7 +1458,6 @@ public final class SaveStructureScreen extends SwScreen {
         return Names.t(idManual ? "save.id_manual" : "save.id_auto");
     }
 
-    /** ID 后隔 4 跟着「自动」签条（框比字行低 1），点签条改 ID。 */
     private boolean idTagHit(float x, float y, double mx, double my) {
         float tx = (float) Math.ceil(Math.floor(x) + UiText.width(bookIdText(), TextRole.BODY)) + 4f;
         float tw = (float) Math.ceil(UiText.width(idTagLabel(), TextRole.BODY)) + 6f;
@@ -1545,7 +1475,6 @@ public final class SaveStructureScreen extends SwScreen {
         }
     }
 
-    /** 六个火漆印格 15×16，印在格里左上各缩 3；选中的红圈，悬停灰圈，后面隔 4 写选中的稀有度名。 */
     private void paintBookSeals(GuiGraphics g, float x, float y, float w, float h, float mx, float my, boolean hov) {
         try (UiBatch b = UiBatch.begin(g)) {
             float x0 = (float) Math.floor(x);
@@ -1581,7 +1510,6 @@ public final class SaveStructureScreen extends SwScreen {
         return Names.t("save.biomes", bt);
     }
 
-    /** 「维度：… 改维度…  群系：… 改群系…」一行：说明和可点文字隔 4，两组之间隔 10。返回四段的起点 x。 */
     private float[] whereXs(float x) {
         float a = (float) Math.floor(x);
         float b = (float) Math.ceil(a + UiText.width(dimsText(), TextRole.BODY)) + 4f;
@@ -1590,7 +1518,6 @@ public final class SaveStructureScreen extends SwScreen {
         return new float[] {a, b, c, d};
     }
 
-    /** 0 = 没点中，1 = 改维度，2 = 改群系。 */
     private int whereHit(float x, float y, double mx, double my) {
         if (my < y || my >= y + BK_LINE) {
             return 0;
@@ -1625,7 +1552,6 @@ public final class SaveStructureScreen extends SwScreen {
         b.quad(x, uy, (float) Math.ceil(x + UiText.width(label, TextRole.BODY)), uy + 1f, c);
     }
 
-    /** 每条提醒：上空 4，前面一个 9×9 记号，隔 4 写字，折行行距 10；挡住保存的那条用红记号红字。 */
     private float bookWarningsHeight(float w) {
         float h = 0f;
         for (Component c : warningLines()) {
@@ -1671,7 +1597,6 @@ public final class SaveStructureScreen extends SwScreen {
         return Component.literal(s.getX() + " × " + s.getY() + " × " + s.getZ() + " · ").append(count);
     }
 
-    /** 立即生成、稀有度、放在、维度、群系、警告、更多选项。 */
     private void buildRest(SwPanel p) {
         buildEntityHint(p);
         if (!updateMode()) {
@@ -1694,7 +1619,6 @@ public final class SaveStructureScreen extends SwScreen {
                 try (UiBatch b = UiBatch.begin(g)) {
                     List<Component> dn = new ArrayList<>();
                     dims.forEach(d -> dn.add(Names.dim(d)));
-                    // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
                     b.textEllipsized(Names.t("save.dims", dims.isEmpty() ? Names.t("dim.summary_all")
                             : Names.joined(dn, 3)), x, y, w, TextRole.CAPTION, UiTheme.TEXT_SECONDARY);
                     List<Component> bn = new ArrayList<>();
@@ -1703,7 +1627,6 @@ public final class SaveStructureScreen extends SwScreen {
                     if (!excludeBiomes.isEmpty()) {
                         bt = bt.copy().append(Names.t("save.biomes_except", excludeBiomes.size()));
                     }
-                    // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
                     b.textEllipsized(Names.t("save.biomes", bt), x, y + UiText.lineHeight(TextRole.CAPTION) + 2f, w,
                             TextRole.CAPTION, UiTheme.TEXT_SECONDARY);
                 }
@@ -1737,7 +1660,6 @@ public final class SaveStructureScreen extends SwScreen {
         statusPaint = p.add(new Paint(w -> statusHeight(w), this::paintStatus));
     }
 
-    /** 「更多选项」里的几行：描述、标签、空气、实体、忽略的方块、嵌入地下、去掉结构方块。 */
     private void buildMore(SwPanel more) {
         boolean book = book();
         if (book) {
@@ -1781,10 +1703,6 @@ public final class SaveStructureScreen extends SwScreen {
         buildIgnoreSinkStrip(more);
     }
 
-    /**
-     * 图册（原型「更多选项」）：「空气处理」「实体」两行圈字、「标签」一条横线（用空格分开），标签列 42；
-     * 描述、忽略的方块、嵌入地下、去掉结构方块照旧接在后面。
-     */
     private void buildMoreBook(SwPanel more) {
         more.gap(0f);
         CaptureAir[] airs = CaptureAir.values();
@@ -1877,17 +1795,14 @@ public final class SaveStructureScreen extends SwScreen {
         stripRow.help(Names.t("save.strip.help"));
     }
 
-    /**
-     * 选区里有生物 / 实体而实体过滤还是「不带」：醒目地问一句，一键切到「除玩家外全部」（10.3）。
-     * 切过去之后提示框不消失，变成一行确认（会带几个、可以撤销、可以去更多选项里改），免得看不出点了有没有用。
-     */
+    // 选区里有生物 / 实体而实体过滤还是「不带」时醒目地问一句，一键切到「除玩家外全部」
+    // 切过去之后提示框不消失，变成一行确认，免得看不出点了有没有用
     private void buildEntityHint(SwPanel p) {
         entityHint = p.add(new SwPanel() {
             @Override
             protected void draw(GuiGraphics g, float mx, float my, float pt) {
                 boolean done = hintDone();
                 try (UiBatch b = UiBatch.begin(g)) {
-                    // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
                     UiDraw.roundRect(b, fx(), fy(), fw(), fh(), UiTheme.R_MD,
                             done ? UiTheme.SUCCESS_SOFT : UiTheme.WARNING_SOFT);
                     UiDraw.roundRectStroke(b, fx(), fy(), fw(), fh(), UiTheme.R_MD, 1f,
@@ -1902,7 +1817,6 @@ public final class SaveStructureScreen extends SwScreen {
                 Math.max(0, entityCount)), w - 16f, TextRole.BODY).size() * UiText.lineHeight(TextRole.BODY),
                 (g, x, y, w, h, mx, my, hov) -> {
                     try (UiBatch b = UiBatch.begin(g)) {
-                        // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
                         b.icon(UiIcon.WARNING, x, y + 1f, UiTheme.ICON_SMALL, UiTheme.WARNING);
                         b.lines(UiText.wrapBalanced(Names.t("save.entities_hint", Math.max(0, entityCount)),
                                 w - 16f, TextRole.BODY), x + 16f, y, TextRole.BODY, UiTheme.TEXT_PRIMARY);
@@ -1913,7 +1827,6 @@ public final class SaveStructureScreen extends SwScreen {
                 w - 16f, TextRole.CAPTION).size() * UiText.lineHeight(TextRole.CAPTION),
                 (g, x, y, w, h, mx, my, hov) -> {
                     try (UiBatch b = UiBatch.begin(g)) {
-                        // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
                         b.lines(UiText.wrapBalanced(Names.t("save.entities_hint.spawner"), w - 16f,
                                 TextRole.CAPTION), x + 16f, y, TextRole.CAPTION, UiTheme.TEXT_SECONDARY);
                     }
@@ -1925,14 +1838,12 @@ public final class SaveStructureScreen extends SwScreen {
             refresh();
         }).size(SwButton.Size.SM));
 
-        // 确认：一行字 + 撤销 + 去更多选项
         hintDoneRow = entityHint.add(new HRow().gap(UiTheme.S2));
         hintDoneRow.add(new Paint(w -> UiText.wrapBalanced(doneText(), w - 16f, TextRole.BODY).size()
                 * UiText.lineHeight(TextRole.BODY), (g, x, y, w, h, mx, my, hov) -> {
             try (UiBatch b = UiBatch.begin(g)) {
                 List<FormattedCharSequence> lines = UiText.wrapBalanced(doneText(), w - 16f, TextRole.BODY);
                 float ty = y + (h - lines.size() * UiText.lineHeight(TextRole.BODY)) / 2f;
-                // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
                 b.icon(UiIcon.CHECK, x, ty + 1f, UiTheme.ICON_SMALL, UiTheme.SUCCESS);
                 b.lines(lines, x + 16f, ty, TextRole.BODY, UiTheme.TEXT_PRIMARY);
             }
@@ -1952,7 +1863,6 @@ public final class SaveStructureScreen extends SwScreen {
         updateEntityHint();
     }
 
-    /** 实体过滤改了：表单状态和「更多选项」里的下拉框一起改。 */
     private void setEntities(EntityFilter f) {
         entities = f;
         if (entitiesDd != null) {
@@ -2009,7 +1919,6 @@ public final class SaveStructureScreen extends SwScreen {
             for (Component c : warningLines()) {
                 boolean err = c == block;
                 var lines = UiText.wrap(c, w - 14f, TextRole.CAPTION);
-                // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
                 b.icon(err ? UiIcon.ERROR : UiIcon.WARNING, x, cy + 1f, UiTheme.ICON_SMALL,
                         err ? UiTheme.DANGER : UiTheme.AMBER);
                 b.lines(lines, x + 12f, cy, TextRole.CAPTION, err ? UiTheme.DANGER_TEXT : UiTheme.TEXT_SECONDARY);
@@ -2043,27 +1952,19 @@ public final class SaveStructureScreen extends SwScreen {
             float cy = y;
             for (Component c : statusLines()) {
                 var lines = UiText.wrap(c, w, TextRole.CAPTION);
-                // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
                 b.lines(lines, x, cy, TextRole.CAPTION, c == progress ? UiTheme.TEXT_SECONDARY : UiTheme.DANGER_TEXT);
                 cy += lines.size() * UiText.lineHeight(TextRole.CAPTION);
             }
         }
     }
 
-    // ================================================================ 卡片摆放
-
-    /** 预览外面那层定高的盒子和它本来的高（并排 150、上下叠 120）；正文显示区更矮时 layoutCard 把它收到一屏高。 */
+    // 预览外面那层定高的盒子和它本来的高；正文显示区更矮时 layoutCard 把它收到一屏高
     private Fixed previewBox;
     private float previewH;
 
-    /** 这一帧主题排好的外壳。 */
     @Nullable
     private DialogStrategy.Box shell;
 
-    /**
-     * 外壳和弹窗是同一套：位置问主题的弹窗版式（取消、保存两个按钮，正文是整张表单），
-     * 画法走 {@link SwModal#paintShell}，换主题时跟弹窗一起变。
-     */
     private void layoutCard() {
         int s = UiCanvas.current().s();
         if (classicWarn != null) {
@@ -2110,7 +2011,7 @@ public final class SaveStructureScreen extends SwScreen {
         if (bx != null) {
             // 标题前的徽标是保存框独有的（弹窗没有），留着；原版风的经典菜单不画
             boolean plain = Ui.skin().plainControls();
-            // 进度的保存框照原型不垫说明框，各节自己画底
+            // 进度的保存框不垫说明框，各节自己画底
             SwModal.paintShell(g, bx, getTitle(), book() || plain || advSave ? null : UiIcon.LOGO, false, advSave);
             if (plain) {
                 paintClassicSubtitle(g, bx);
@@ -2126,8 +2027,6 @@ public final class SaveStructureScreen extends SwScreen {
     protected void drawContent(GuiGraphics g, float mx, float my, float pt) {
         // 卡片本身由 root 画（它是第一个控件，在其它控件下面）
     }
-
-    // ================================================================ 状态
 
     private void refresh() {
         if (saveButton == null) {
@@ -2195,10 +2094,8 @@ public final class SaveStructureScreen extends SwScreen {
         refresh();
     }
 
-    /**
-     * 按当前选区数客户端看得到的实体（和抓取的「除玩家外全部」同一套过滤）。不在那个维度、选区没点完就是 -1；
-     * 超出实体追踪距离的客户端本来就看不到，少数不影响提示的用处。
-     */
+    // 和抓取的「除玩家外全部」同一套过滤；不在那个维度、选区没点完就是 -1
+    // 超出实体追踪距离的客户端本来就看不到，少数不影响提示的用处
     private int countEntities() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || box == null || !box.complete() || !mc.level.dimension().equals(box.dim())) {
@@ -2209,8 +2106,6 @@ public final class SaveStructureScreen extends SwScreen {
         return mc.level.getEntities((Entity) null, aabb,
                 e -> aabb.contains(e.position()) && RegionCapturer.accept(e, EntityFilter.ALL_NON_PLAYER)).size();
     }
-
-    // ================================================================ 提交
 
     private SaveForm form(ConflictPolicy conflict, String targetId) {
         return new SaveForm(targetId, updateMode() ? updateName : name.trim(), description.trim(), category,
@@ -2339,8 +2234,6 @@ public final class SaveStructureScreen extends SwScreen {
             SwClientServices.toasts().show(ToastKind.OK, msg, true);
         }
     }
-
-    // ================================================================ 关闭
 
     @Override
     protected boolean beforeClose(Runnable doClose) {

@@ -18,11 +18,10 @@ import net.minecraft.world.phys.Vec3;
 import pers.roinflam.structworkshop.template.SwTemplate;
 import pers.roinflam.structworkshop.template.TemplateMeta;
 
-/**
- * Sponge .schem（v2、v3）导入（设计 6.6）。根下有 Schematic 子标签的是 v3，否则根本身就是 v2。
- * Width / Height / Length 对应 X / Y / Z；方块数据是 LEB128 无符号 varint，索引 x + z*W + y*W*L。
- * Offset、WEOffset 不管，以最小角为原点。调色板字符串拆成 {Name, Properties}，旧版本走 BLOCK_STATE 升级。
- */
+// 根下有 Schematic 子标签的是 v3，否则根本身就是 v2。
+// Width / Height / Length 对应 X / Y / Z；方块数据是 LEB128 无符号 varint，索引 x + z*W + y*W*L。
+// Offset、WEOffset 不管，以最小角为原点。
+// 调色板字符串拆成 {Name, Properties}，旧版本走 BLOCK_STATE 升级。
 public final class SchemImporter {
     private SchemImporter() {
     }
@@ -146,7 +145,6 @@ public final class SchemImporter {
         return new NbtImporter.Imported(b.build(), stripped, new ArrayList<>());
     }
 
-    /** "ns:id[k=v,k2=v2]" 拆成 {Name, Properties}。 */
     static CompoundTag splitState(String s) {
         CompoundTag out = new CompoundTag();
         int br = s.indexOf('[');

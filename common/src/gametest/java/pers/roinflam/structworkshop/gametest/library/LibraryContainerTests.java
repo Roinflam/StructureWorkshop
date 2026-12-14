@@ -36,12 +36,8 @@ import pers.roinflam.structworkshop.net.s2c.S2CRequestFailed;
 import pers.roinflam.structworkshop.template.SwTemplate;
 import pers.roinflam.structworkshop.template.SwTemplateIO;
 
-/**
- * 容器逐个设置（设计 15.3）在结构库这一层的部分：换了模板以后坐标已经不是容器的单设被去掉、还是容器的留着。
- */
 public final class LibraryContainerTests {
     private static final String XL = "empty_xl";
-    /** 三条单设：(0,1,0) 清空、(2,1,2) 用沉船宝藏表、(1,1,1) 保持原样。 */
     private static final String THREE = """
             [{ "pos": [0, 1, 0], "mode": "empty" },
              { "pos": [2, 1, 2], "mode": "table", "table": "minecraft:chests/shipwreck_treasure" },
@@ -57,7 +53,6 @@ public final class LibraryContainerTests {
         return c;
     }
 
-    /** 3×3×3：石砖地板，chests 里列的格子放箱子。 */
     private static SwTemplate withChests(BlockPos... chests) {
         SwTemplate.Builder b = SwTemplate.builder(new Vec3i(3, 3, 3));
         for (int x = 0; x < 3; x++) {
@@ -91,7 +86,6 @@ public final class LibraryContainerTests {
         check(e.revision() == revBefore + 1, what + "：revision 应 + 1，实际 " + revBefore + " → " + e.revision());
     }
 
-    /** 手动换 .swt 再重载：以文件为准更新 template 段，坐标已经不是容器的单设去掉。 */
     @GameTest(template = XL)
     public static void reloadSwappedTemplatePrunesOverrides(GameTestHelper helper) {
         LbKit.run(helper, () -> {
@@ -131,10 +125,6 @@ public final class LibraryContainerTests {
         return nbt;
     }
 
-    /**
-     * 3×2×1：(0,0,0) 带自带表的箱子、(1,0,0) 两格物品的熔炉、(2,0,0) 缺模组的箱子（调色板认不出）、
-     * (0,1,0) 一格 5 个物品的箱子。清单应是三项，按 y、z、x 排；template.containers 有四个。
-     */
     private static SwTemplate mixed() {
         SwTemplate.Builder b = SwTemplate.builder(new Vec3i(3, 2, 1));
         b.set(0, 0, 0, Blocks.CHEST.defaultBlockState());
@@ -154,7 +144,6 @@ public final class LibraryContainerTests {
         return env.out().last(type);
     }
 
-    /** C2SContainers：权限、清单内容和顺序、截断、缺方块的格、模板删掉后回失败、连发不读盘。 */
     @GameTest(template = XL)
     public static void containerListing(GameTestHelper helper) {
         LbKit.run(helper, () -> {
@@ -182,7 +171,6 @@ public final class LibraryContainerTests {
                 check(denied.reqId() == 1 && denied.error() == ReqError.DENIED, "没有 view 应回 DENIED：" + denied);
                 pers.roinflam.structworkshop.core.SwConfig.PERM_VIEW.set(2);
 
-                // 清单内容
                 env.out().clear();
                 h.handle(p, new C2SContainers(2, "mixed"));
                 S2CContainers c = reply(env, S2CContainers.class);
@@ -201,14 +189,12 @@ public final class LibraryContainerTests {
                         && f.count() == 7 && f.table().isEmpty(), "熔炉不对：" + f);
                 check(d.lootable() && d.stacks() == 1 && d.count() == 5, "有物品的箱子不对：" + d);
 
-                // 超过 1024 个：截断，total 是实际个数
                 env.out().clear();
                 h.handle(p, new C2SContainers(3, "big"));
                 S2CContainers bc = reply(env, S2CContainers.class);
                 check(bc.total() == 33 * 32 && bc.items().size() == S2CContainers.MAX_ITEMS,
                         "应截到 1024 个、total 是 1056：" + bc.total() + " / " + bc.items().size());
 
-                // 连发十次：都现拿扫描时算好的清单，不再读模板文件
                 int reads = env.lib().store().probeReads();
                 for (int i = 0; i < 10; i++) {
                     h.resetLimits(p.getUUID());
@@ -219,7 +205,6 @@ public final class LibraryContainerTests {
                 check(env.lib().store().probeReads() == reads, "连发不该读模板：" + reads + " → "
                         + env.lib().store().probeReads());
 
-                // 清单不在手上时读一次补上，之后又不读了
                 env.lib().store().forgetContainersForTest("mixed");
                 h.resetLimits(p.getUUID());
                 env.out().clear();
@@ -230,7 +215,6 @@ public final class LibraryContainerTests {
                 h.handle(p, new C2SContainers(31, "mixed"));
                 check(env.lib().store().probeReads() == reads + 1, "补算过之后不该再读");
 
-                // 模板文件删掉、重载后：回失败
                 Files.delete(root.resolve("structures/mixed.swt"));
                 env.lib().store().reloadAll("", s -> { });
                 h.resetLimits(p.getUUID());
@@ -267,7 +251,6 @@ public final class LibraryContainerTests {
         return out[0];
     }
 
-    /** 从选区更新模板：拆掉一个箱子再覆盖保存，那个箱子的单设去掉。 */
     @GameTest(template = XL)
     public static void updateTemplatePrunesOverrides(GameTestHelper helper) {
         LbKit.run(helper, () -> {

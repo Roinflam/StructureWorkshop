@@ -63,7 +63,6 @@ import pers.roinflam.structworkshop.terrainfit.TerrainFitSelfCheck;
 import pers.roinflam.structworkshop.terrainfit.TerrainFitService;
 import pers.roinflam.structworkshop.worldgen.WorkshopPiece;
 
-/** 地形贴合的接入（DESIGN 19.11 第 12、16 条，外加 57 号包和 /sw terrain）。 */
 public final class TerrainFitApiTests {
     private static final String EMPTY = "empty";
     private static final int SEA = 63;
@@ -93,8 +92,6 @@ public final class TerrainFitApiTests {
         }
     }
 
-    // ---- 12 自存结构的放法规则
-
     @GameTest(template = EMPTY)
     public static void ownPlacementDecides(GameTestHelper helper) {
         run(helper, () -> {
@@ -115,11 +112,9 @@ public final class TerrainFitApiTests {
                     FitReason.OWN_BURY);
             expectOwn(server, terrain(auto, TerrainAdjustment.NONE, noFoundation, TerrainFit.ON), blocks,
                     FitReason.OWN_NO_BLEND);
-            // 「自动垫平」= beard_thin + 地形材料地基
             check(auto.adapt() == TerrainAdjustment.BEARD_THIN && auto.foundation().mode() == FoundationMode.TERRAIN,
                     "默认地形规则应是自动垫平");
             expectOwn(server, auto, blocks, null);
-            // 只关地基、融合还开着，照样补裙边
             expectOwn(server, terrain(auto, TerrainAdjustment.BEARD_THIN, noFoundation, TerrainFit.ON), blocks, null);
         });
     }
@@ -153,8 +148,6 @@ public final class TerrainFitApiTests {
         check(c.fits().size() == (want == null ? 1 : 0), "补不补和原因对不上：fits " + c.fits().size());
     }
 
-    // ---- 16 defaultFor
-
     @GameTest(template = EMPTY)
     public static void defaultForIgnoresOverrides(GameTestHelper helper) {
         run(helper, () -> {
@@ -176,7 +169,6 @@ public final class TerrainFitApiTests {
                         == FitHooks.Choice.OFF, "单设的桩应读 SwServices.overrides()");
                 check(FitHooks.REAL_OVERRIDES.apply(BuiltinStructures.DESERT_PYRAMID.location())
                         == FitHooks.Choice.DEFAULT, "没单设的应是 DEFAULT");
-                // 「跟随默认」显示的是默认结论，不看单设
                 expectDefault(api, server, BuiltinStructures.VILLAGE_PLAINS, true, FitReason.DEFAULT_ON);
             } finally {
                 SwServices.setOverrides(old);
@@ -193,8 +185,6 @@ public final class TerrainFitApiTests {
         check(d.on() == on && d.reason() == reason.code(),
                 key.location() + " 应是 (" + on + ", " + reason + ")，实际 (" + d.on() + ", " + d.reason() + ")");
     }
-
-    // ---- 57 号包
 
     @GameTest(template = EMPTY)
     public static void setPacketChecksAdminAndPushes(GameTestHelper helper) {
@@ -254,8 +244,6 @@ public final class TerrainFitApiTests {
         });
     }
 
-    // ---- /sw terrain
-
     @GameTest(template = EMPTY)
     public static void terrainCommands(GameTestHelper helper) {
         run(helper, () -> {
@@ -275,7 +263,6 @@ public final class TerrainFitApiTests {
                 check(sink.lines.stream().anyMatch(l -> hasKey(l, "terrainfit.cmd.status.cut")), "status 应列出削了多少");
                 check(hasKey(sink.lines.get(0), oldEnabled ? "terrainfit.cmd.status.enabled"
                         : "terrainfit.cmd.status.disabled"), "第一行应是总开关");
-                // 测试服的主世界是普通地形，自检能过；换成不开装饰的超平坦时应列出原因
                 TerrainFitSelfCheck.Result self = TerrainFitSelfCheck.result();
                 if (self.available()) {
                     check(sink.lines.stream().anyMatch(l -> hasKey(l, "terrainfit.cmd.status.active")), "自检通过时应写已挂上");
@@ -341,8 +328,6 @@ public final class TerrainFitApiTests {
             }
         });
     }
-
-    // ---- 工具
 
     record Sent(List<ServerPlayer> to, S2CTerrainFitState msg) {
     }
@@ -433,7 +418,7 @@ public final class TerrainFitApiTests {
         });
     }
 
-    // 不进玩家列表：placeNewPlayer 会碰到 Forge 给连接打的通道标记，没有通道直接空指针
+    // 不进玩家列表：placeNewPlayer 会碰到网络层给连接打的通道标记，没有通道直接空指针
     private static ServerPlayer player(GameTestHelper helper, String name) {
         ServerLevel level = helper.getLevel();
         ServerPlayer p = new ServerPlayer(level.getServer(), level, new GameProfile(UUID.randomUUID(), name));

@@ -9,7 +9,6 @@ import pers.roinflam.structworkshop.data.NativeActionStatus;
 import pers.roinflam.structworkshop.data.Wire;
 import pers.roinflam.structworkshop.net.NetIo;
 
-/** 回 C2SNativeAction。lines 是差异或警告，多了写前截掉。 */
 public record S2CNativeActionResult(int reqId, NativeActionStatus status, String entryId, List<Component> lines,
                                     int done, int failed) {
     public static final int MAX_ENTRY = 64, MAX_LINES = 32;

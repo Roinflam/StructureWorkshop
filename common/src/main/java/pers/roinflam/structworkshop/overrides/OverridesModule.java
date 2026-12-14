@@ -21,10 +21,8 @@ import pers.roinflam.structworkshop.overrides.access.VanillaAccess;
 import pers.roinflam.structworkshop.platform.Platform;
 import pers.roinflam.structworkshop.service.OverridesApi;
 
-/**
- * 游戏内结构改动表的模块入口。开服分两段（17.5）：HIGH 读 overrides.json、发第一份快照（排在结构库之后，
- * 世界生成模块在 NORMAL 建生成快照时就能拿到倍率）；LOWEST 建基线并套用，让同一个事件里别的模组先跑完。
- */
+// 开服分两段：HIGH 读 overrides.json、发第一份快照（排在结构库之后，世界生成模块在 NORMAL 建生成快照时就能拿到倍率）；
+// LOWEST 建基线并套用，让同一个事件里别的模组先跑完。
 public final class OverridesModule {
     private static final Logger LOGGER = LogUtils.getLogger();
     // S2CNativeState.reasonCode：0～4 是访问层自检的原因，5 是配置 natives.enabled 关掉了
@@ -32,7 +30,6 @@ public final class OverridesModule {
 
     private static volatile @Nullable Runtime current;
 
-    /** 一次开服的全部状态，关服时整个扔掉。 */
     public static final class Runtime {
         public final MinecraftServer server;
         public final OverridesStore store;
@@ -232,7 +229,6 @@ public final class OverridesModule {
         NativeNet.pushChanges(rt);
     }
 
-    /** /sw reload：手改 overrides.json 后重读并重新套用。文件读不出来时返回原因，生效中的改动不动。 */
     public static @Nullable String reload() {
         Runtime rt = current;
         return rt == null ? null : rt.store.reload();

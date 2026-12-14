@@ -49,10 +49,6 @@ import pers.roinflam.structworkshop.data.NativeStructureSummary;
 import pers.roinflam.structworkshop.data.NativeTemplateInfo;
 import pers.roinflam.structworkshop.data.TemplateState;
 
-/**
- * 结构详情的「内容」页：用到的模板清单（拼图按池走出来的、模板结构的），选中一行后下面出操作；
- * 最后一组是整座替换。代码放方块的结构没有清单，只给生成样品和整座替换。
- */
 final class NativeContentTab {
     private static final String QUERY = "";
     private static final float ROW_PAD = 4f, BTN_GAP = 4f, ROW_TOP = 3f;
@@ -62,11 +58,10 @@ final class NativeContentTab {
 
     private static final String REMOVE = "remove", WEIGHTS = "weights.";
 
-    // 换结构、整页重建（换主题、详情刷新）都记着
     @Nullable
     private static ResourceLocation selFor, selTpl;
     private static String query = "";
-    /** 结构 → 清单里出现过的池。详情面板的 keys() 靠它把池的草稿算进应用条，换了页签也不丢。 */
+    // 详情面板的 keys() 靠它把池的草稿算进应用条，换了页签也不丢
     private static final Map<ResourceLocation, Set<ResourceLocation>> POOLS = new HashMap<>();
 
     private final NativeDetailPanel panel;
@@ -110,8 +105,6 @@ final class NativeContentTab {
         }
     }
 
-    // 模板清单
-
     private void templateRows(SwPanel p) {
         intro = p.add(new SwLabel(Names.t("native.loading")).color(Tone.SECONDARY));
         HRow retryRow = p.add(new HRow());
@@ -148,13 +141,11 @@ final class NativeContentTab {
         });
     }
 
-    /** 预览用：这个结构的内容页选中的模板 ID，没选为 null。 */
     @Nullable
     static ResourceLocation selectedTemplate(ResourceLocation structure) {
         return structure.equals(selFor) ? selTpl : null;
     }
 
-    /** 预览用：这个结构的内容页选中的模板拿进库后的条目 ID，没有是空串。 */
     static String selectedEntry(ResourceLocation structure) {
         if (!structure.equals(selFor) || selTpl == null) {
             return "";
@@ -401,7 +392,6 @@ final class NativeContentTab {
         return new Key(NativeKind.POOL, pool);
     }
 
-    /** 草稿 → 详情 → null（池的详情还没到）。 */
     @Nullable
     private JsonElement poolValue(ResourceLocation pool, String path) {
         Key k = poolKey(pool);
@@ -443,8 +433,6 @@ final class NativeContentTab {
         panel.onDraftChanged(k);
     }
 
-    // 代码放方块的结构
-
     private void codeRows(SwPanel p) {
         p.add(new SwLabel(Names.t("native.content.code")).color(Tone.SECONDARY));
         HRow r = p.add(new HRow().gap(BTN_GAP).wrap(true));
@@ -456,8 +444,6 @@ final class NativeContentTab {
             sample.tooltip(can ? null : SwTooltip.of(Names.t("native.need_place")));
         });
     }
-
-    // 整座替换
 
     private void replaceRows(SwPanel p) {
         SwLabel now = p.add(new SwLabel(Component.empty()).color(Tone.SECONDARY));
@@ -510,18 +496,14 @@ final class NativeContentTab {
         }
     }
 
-    // 发动作
-
     static String entryArg(String entry) {
         JsonObject o = new JsonObject();
         o.addProperty("entry", entry);
         return o.toString();
     }
 
-    /**
-     * 发一个内容动作。少了数据标记（NEED_CONFIRM）问一句再带 confirm 重发；比对不过（MISMATCH）只列差异。
-     * 成功后模板清单的状态变了，清掉缓存重取。
-     */
+    // 少了数据标记（NEED_CONFIRM）问一句再带 confirm 重发；比对不过（MISMATCH）只列差异
+    // 成功后模板清单的状态变了，清掉缓存重取
     private void run(NativeAction action, List<ResourceLocation> ids, String arg, boolean confirm) {
         st.action(action, NativeKind.STRUCTURE, ids, arg, confirm, r -> {
             if (r.status() == NativeActionStatus.NEED_CONFIRM && !confirm) {
@@ -559,8 +541,6 @@ final class NativeContentTab {
         }
         return out;
     }
-
-    // 清单的一行：模板 ID 末段 + 状态徽标，下一行尺寸、被几个池用到、权重
 
     private final class Row implements SwList.RowRenderer<NativeTemplateInfo> {
         @Override

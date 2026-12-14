@@ -37,7 +37,6 @@ import pers.roinflam.structworkshop.library.Library;
 import pers.roinflam.structworkshop.library.LibraryModule;
 import pers.roinflam.structworkshop.overrides.OverridesSnapshot;
 
-/** /sw native 下模板、顶替、样品的子命令，和 NativeCommands 挂在同一个节点上。 */
 public final class NativeContentCommands {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final int MAX_ROWS = 40;

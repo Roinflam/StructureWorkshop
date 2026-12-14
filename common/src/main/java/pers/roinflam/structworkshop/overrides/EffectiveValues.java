@@ -25,10 +25,7 @@ import pers.roinflam.structworkshop.overrides.OverridesSnapshot.Global;
 import pers.roinflam.structworkshop.overrides.OverridesSnapshot.SetRecord;
 import pers.roinflam.structworkshop.overrides.OverridesSnapshot.StructureRecord;
 
-/**
- * 基线 + 改动快照 → 每个对象该是什么值（17.5、18.2）。只算不写。
- * 目标里 null 的字段表示「这一项结构工坊不管」：没有改动记录的字段从来不碰。
- */
+// 目标里 null 的字段表示这一项结构工坊不管：没有改动记录的字段从来不碰。
 public final class EffectiveValues {
     public static final int MAX_SPACING = 4096;
 
@@ -47,7 +44,7 @@ public final class EffectiveValues {
         return Math.max(lo, Math.min(hi, v));
     }
 
-    /** 一个结构集的有效值。members 为 null 表示列表和基线一样（不换结构集对象）。 */
+    // members 为 null 表示列表和基线一样，不换结构集对象。
     public record SetTarget(ResourceLocation id, PlacementKind kind,
                             @Nullable Integer spacing, @Nullable Integer separation,
                             @Nullable RandomSpreadType spread, @Nullable Integer salt, @Nullable Float frequency,
@@ -62,11 +59,10 @@ public final class EffectiveValues {
         }
     }
 
-    /** 列表里的一项；carrier 不为 null 时这一项换成承载结构。 */
     public record Member(ResourceLocation structure, @Nullable ResourceLocation carrier, int weight) {
     }
 
-    /** 一个结构的有效群系。biomes 为 null 表示回到基线的设置对象。 */
+    // biomes 为 null 表示回到基线的设置对象。
     public record StructureTarget(ResourceLocation id, @Nullable List<ResourceLocation> biomes, boolean viaGroup) {
     }
 
@@ -174,10 +170,8 @@ public final class EffectiveValues {
                 json, members);
     }
 
-    /**
-     * 结构的有效群系，展开成 ID 列表（直接列表，不受 /reload 重绑标签影响）。
-     * 没有群系改动、没关、没被顶替时返回 null：用基线的设置对象原样。
-     */
+    // 展开成 ID 列表（直接列表，不受 /reload 重绑标签影响）。
+    // 没有群系改动、没关、没被顶替时返回 null，用基线的设置对象原样。
     public static StructureTarget structure(BaselineData.StructureBase b, @Nullable StructureRecord r,
                                             boolean replaced, Registry<Biome> biomes, Consumer<String> warn) {
         boolean off = r != null && Boolean.FALSE.equals(r.enabled());
@@ -190,7 +184,6 @@ public final class EffectiveValues {
         return new StructureTarget(b.id(), groupOf(b, r, biomes, warn), true);
     }
 
-    /** 「改动后的群系」G 展开成的 ID 列表；没有群系改动就是基线群系现在的内容。 */
     public static List<ResourceLocation> groupOf(BaselineData.StructureBase b, @Nullable StructureRecord r,
                                                  Registry<Biome> biomes, Consumer<String> warn) {
         Set<ResourceLocation> out = new LinkedHashSet<>();
@@ -244,7 +237,6 @@ public final class EffectiveValues {
         return HolderSet.direct(hs);
     }
 
-    /** 被整座顶替的原结构 → 它的承载结构。 */
     public static Map<ResourceLocation, ResourceLocation> carriers(OverridesSnapshot snap) {
         Map<ResourceLocation, ResourceLocation> m = new LinkedHashMap<>();
         snap.substitutes().forEach((carrier, rule) -> m.put(rule.original(), carrier));

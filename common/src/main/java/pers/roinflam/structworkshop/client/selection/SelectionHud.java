@@ -23,6 +23,8 @@ import pers.roinflam.structworkshop.client.ui.kit.UiDraw;
 import pers.roinflam.structworkshop.client.ui.kit.UiIcon;
 import pers.roinflam.structworkshop.client.ui.kit.UiText;
 import pers.roinflam.structworkshop.client.ui.kit.UiTheme;
+import pers.roinflam.structworkshop.client.ui.theme.MoonlitChrome;
+import pers.roinflam.structworkshop.client.ui.theme.MoonlitKit;
 import pers.roinflam.structworkshop.core.ClientSession;
 import pers.roinflam.structworkshop.core.SwClientConfig;
 import pers.roinflam.structworkshop.core.SwRegistries;
@@ -30,18 +32,12 @@ import pers.roinflam.structworkshop.data.Limits;
 import pers.roinflam.structworkshop.data.SelectionBox;
 import pers.roinflam.structworkshop.item.Wands;
 
-/**
- * 选区杖拿在手上时屏幕边上的小卡片（设计 10.8）：标题和尺寸、两个点的坐标、总格数和维度（或一条警告）、按键提示。
- * 用游戏自己的 GUI 缩放（整段包在 UiCanvas.withGameScale 里），不走结构库界面的倍数。
- * 出现 / 消失 150 ms 淡入淡出带 4 像素位移；F1、F3 时不画。
- */
+// 用游戏自己的 GUI 缩放（整段包在 UiCanvas.withGameScale 里），不走结构库界面的倍数。
+// F1、F3 时不画
 final class SelectionHud {
     static final SelectionHud INSTANCE = new SelectionHud();
 
-    /**
-     * 形状、文字、图标经 ui-kit（UiBatch / UiDraw）画。设成 false 时改用 GuiGraphics.fill / drawString
-     * 画个朴素版（ui-kit 出问题时的退路）。
-     */
+    // false 时改用 GuiGraphics.fill / drawString 画朴素版，ui-kit 出问题时的退路
     static final boolean USE_UI_KIT = true;
 
     private static final float CARD_W = 136f;
@@ -53,7 +49,6 @@ final class SelectionHud {
     /** 卡片底色 SURFACE_1 的 88% 不透明度。 */
     private static final int CARD_ALPHA = 0xE0;
     private static final long SHADER_WARN_MS = 10_000L;
-    /** 按键胶囊：左右内边距、键名和说明之间、两对之间的间距。 */
     private static final float CHIP_PAD_X = 3f;
     private static final float KEY_GAP = 3f;
     private static final float PAIR_GAP = 8f;
@@ -83,7 +78,6 @@ final class SelectionHud {
         if (shown <= 0f || mc.player == null || mc.level == null) {
             return;
         }
-        // 进入 easeOutCubic、离开 easeInCubic
         float t = want ? 1f - (float) Math.pow(1f - shown, 3) : shown * shown * shown;
         UiCanvas.withGameScale(g, () -> draw(mc, g, screenWidth, screenHeight, t, now));
     }
@@ -110,15 +104,9 @@ final class SelectionHud {
         }
     }
 
-    // ------------------------------------------------------------------
-    // 内容和排版
-    // ------------------------------------------------------------------
-
-    /** 一行里连着画的几段文字（尺寸的 X×Y×Z 三色就是这样拼的）。 */
     private record Seg(Component text, int color) {
     }
 
-    /** 按键提示里的一对：胶囊里的键名 + 后面的说明。 */
     private record Hint(Component key, Component action) {
     }
 
@@ -145,7 +133,6 @@ final class SelectionHud {
         float lhBody = UiText.lineHeight(TextRole.BODY);
         float lhCap = UiText.lineHeight(TextRole.CAPTION);
 
-        // 第三行：警告或者「共 N 格 · 维度」
         Component infoText;
         int infoColor;
         switch (warn) {
@@ -217,9 +204,8 @@ final class SelectionHud {
             hintGroups.add(sneakHints);
         }
 
-        // 胶囊排版：一组从新的一行开始，组内放不下就换行
         float chipH = lhCap + 2f;
-        List<float[]> chipPos = new ArrayList<>();      // {x, y, keyW}
+        List<float[]> chipPos = new ArrayList<>();
         List<Hint> chipHint = new ArrayList<>();
         float hy = 0f;
         float hintsH = 0f;
@@ -245,14 +231,12 @@ final class SelectionHud {
             hintsH = hy - 2f;
         }
 
-        // 总高
         float titleH = Math.max(UiTheme.ICON, lhBody);
         float h = PAD + titleH + 4f + (lhBody + ROW_GAP) * 2 + infoLines.size() * (lhCap + 1f) - 1f + PAD;
         if (hintsH > 0f) {
             h += 4f + 1f + 4f + hintsH;
         }
 
-        // 位置
         SwClientConfig.HudAnchor anchor = anchor();
         float x;
         float y;
@@ -287,7 +271,6 @@ final class SelectionHud {
         }
         x += slideDir * SLIDE * (1f - t);
 
-        // 画
         Layout lay = new Layout(x, y, h, t, sel, complete, sx, sy, sz, infoLines, infoColor, chipPos, chipHint,
                 chipH, lhBody, lhCap, titleH, hintsH);
         if (USE_UI_KIT) {
@@ -299,7 +282,6 @@ final class SelectionHud {
         }
     }
 
-    /** 排好版的一帧：位置、内容和各行的度量。 */
     private record Layout(float x, float y, float h, float t, @Nullable SelectionBox sel, boolean complete,
                           int sx, int sy, int sz, List<Component> infoLines, int infoColor, List<float[]> chipPos,
                           List<Hint> chipHint, float chipH, float lhBody, float lhCap, float titleH, float hintsH) {
@@ -310,15 +292,25 @@ final class SelectionHud {
         float x = l.x();
         float y = l.y();
         float inner = CARD_W - 2 * PAD;
-        p.rect(x, y, CARD_W, l.h(), UiTheme.R_LG, fade((CARD_ALPHA << 24) | (UiTheme.SURFACE_1 & 0xFFFFFF), t));
-        p.stroke(x, y, CARD_W, l.h(), UiTheme.R_LG, fade(UiTheme.BORDER_SUBTLE, t));
+        UiBatch pix = p instanceof KitPainter kp && MoonlitKit.on() ? kp.b() : null;
+        if (pix != null) {
+            MoonlitChrome.settle();
+            UiDraw.pushOpacity(t);
+            try {
+                MoonlitChrome.card(pix, x, y, CARD_W, l.h());
+            } finally {
+                UiDraw.popOpacity();
+            }
+        } else {
+            p.rect(x, y, CARD_W, l.h(), UiTheme.R_LG, fade((CARD_ALPHA << 24) | (UiTheme.SURFACE_1 & 0xFFFFFF), t));
+            p.stroke(x, y, CARD_W, l.h(), UiTheme.R_LG, fade(UiTheme.BORDER_SUBTLE, t));
+        }
 
         float cx = x + PAD;
         float cy = y + PAD;
         float titleH = l.titleH();
         float lhBody = l.lhBody();
 
-        // 标题行：[杖] 选区              12×8×15
         p.wandIcon(cx, cy + (titleH - UiTheme.ICON) / 2f, UiTheme.ICON, fade(UiTheme.accent(), t));
         p.text(Component.translatable("structworkshop.hud.title"), cx + UiTheme.ICON + 4f,
                 cy + (titleH - lhBody) / 2f, TextRole.BODY, fade(UiTheme.TEXT_PRIMARY, t));
@@ -341,12 +333,10 @@ final class SelectionHud {
         }
         cy += titleH + 4f;
 
-        // 两个点
         SelectionBox sel = l.sel();
         Component l1 = Component.translatable("structworkshop.hud.point1");
         Component l2 = Component.translatable("structworkshop.hud.point2");
         float labelCol = Math.max(UiText.width(l1, TextRole.BODY), UiText.width(l2, TextRole.BODY)) + 6f;
-        // 没有权限时点不了，「左键方块」这类引导就不写了
         boolean denied = !ClientSession.can(pers.roinflam.structworkshop.core.Perm.EDIT);
         Component unset = Component.translatable("structworkshop.hud.point_unset_denied");
         cy = pointRow(p, cx, cy, inner, labelCol, l1, sel == null ? null : sel.p1(),
@@ -354,17 +344,21 @@ final class SelectionHud {
         cy = pointRow(p, cx, cy, inner, labelCol, l2, sel == null ? null : sel.p2(),
                 denied ? unset : Component.translatable("structworkshop.hud.point2_unset"), UiTheme.SEL_P2, lhBody, t);
 
-        // 总数 / 警告
         for (Component line : l.infoLines()) {
             p.text(line, cx, cy, TextRole.CAPTION, fade(l.infoColor(), t));
             cy += l.lhCap() + 1f;
         }
         cy -= 1f;
 
-        // 按键提示：键名放在 SURFACE_3 的小胶囊里
         if (l.hintsH() > 0f) {
             cy += 4f;
-            p.rect(cx, cy, inner, 1f, 0f, fade(UiTheme.DIVIDER, t));
+            if (pix != null) {
+                UiDraw.pushOpacity(t);
+                MoonlitChrome.rule(pix, cx, cy, inner);
+                UiDraw.popOpacity();
+            } else {
+                p.rect(cx, cy, inner, 1f, 0f, fade(UiTheme.DIVIDER, t));
+            }
             cy += 1f + 4f;
             float chipH = l.chipH();
             for (int i = 0; i < l.chipHint().size(); i++) {
@@ -373,7 +367,13 @@ final class SelectionHud {
                 float px = cx + pos[0];
                 float py = cy + pos[1];
                 float kw = pos[2];
-                p.rect(px, py, kw + 2 * CHIP_PAD_X, chipH, chipH / 2f, fade(UiTheme.SURFACE_3, t));
+                if (pix != null) {
+                    UiDraw.pushOpacity(t);
+                    MoonlitChrome.keyCap(pix, px, py, kw + 2 * CHIP_PAD_X, chipH);
+                    UiDraw.popOpacity();
+                } else {
+                    p.rect(px, py, kw + 2 * CHIP_PAD_X, chipH, chipH / 2f, fade(UiTheme.SURFACE_3, t));
+                }
                 p.text(hint.key(), px + CHIP_PAD_X, py + 1f, TextRole.CAPTION, fade(UiTheme.TEXT_PRIMARY, t));
                 p.text(hint.action(), px + kw + 2 * CHIP_PAD_X + KEY_GAP, py + 1f, TextRole.CAPTION,
                         fade(UiTheme.TEXT_SECONDARY, t));
@@ -381,10 +381,13 @@ final class SelectionHud {
         }
     }
 
-    /** ● 点1   128, 64, -32；没设时说明用哪个键设（TERTIARY）。返回下一行的 y。 */
     private static float pointRow(Painter p, float cx, float cy, float inner, float labelCol, Component label,
                                   @Nullable BlockPos pos, Component unset, int dotColor, float lh, float t) {
-        p.disc(cx + 2.5f, cy + lh / 2f - 0.5f, 2.5f, fade(dotColor, t));
+        if (p instanceof KitPainter kp && MoonlitKit.on()) {
+            MoonlitKit.gem(kp.b(), cx + 2f, (float) Math.floor(cy + lh / 2f - 1f), fade(dotColor, t));
+        } else {
+            p.disc(cx + 2.5f, cy + lh / 2f - 0.5f, 2.5f, fade(dotColor, t));
+        }
         p.text(label, cx + 8f, cy, TextRole.BODY, fade(UiTheme.TEXT_SECONDARY, t));
         float vx = cx + 8f + labelCol;
         if (pos == null) {
@@ -398,7 +401,6 @@ final class SelectionHud {
         return cy + lh + ROW_GAP;
     }
 
-    /** 按宽度把一段文字拆成几行（警告句子比卡片宽时要折行）；颜色由调用方统一给，样式不要紧。 */
     private static List<Component> wrap(Font font, Component text, float maxWidth, TextRole role) {
         float unit = UiText.lineHeight(role) / font.lineHeight;
         int fontPx = Math.max(1, (int) Math.floor(maxWidth / unit));
@@ -413,7 +415,6 @@ final class SelectionHud {
         return out;
     }
 
-    /** 维度名：三个原版维度有自己的文字，模组维度直接显示 ID。 */
     static Component dimName(ResourceKey<Level> dim) {
         String key = "structworkshop.hud.dim." + dim.location().getNamespace() + "." + dim.location().getPath();
         return I18n.exists(key) ? Component.translatable(key) : Component.literal(dim.location().toString());
@@ -446,7 +447,6 @@ final class SelectionHud {
         }
     }
 
-    /** 颜色的不透明度乘上淡入淡出系数。 */
     private static int fade(int argb, float t) {
         int a = Math.round(((argb >>> 24) & 0xFF) * t);
         return (a << 24) | (argb & 0xFFFFFF);
@@ -462,10 +462,6 @@ final class SelectionHud {
         return iconStack;
     }
 
-    // ------------------------------------------------------------------
-    // 两种画法：ui-kit 的批，或者原版 GuiGraphics 的朴素版
-    // ------------------------------------------------------------------
-
     private interface Painter {
         void rect(float x, float y, float w, float h, float r, int argb);
 
@@ -478,7 +474,6 @@ final class SelectionHud {
         void wandIcon(float x, float y, float size, int argb);
     }
 
-    /** 走 ui-kit：形状进批，文字和图标登记到批里，关批时画在形状之上。 */
     private record KitPainter(UiBatch b) implements Painter {
         @Override
         public void rect(float x, float y, float w, float h, float r, int argb) {
@@ -506,7 +501,6 @@ final class SelectionHud {
         }
     }
 
-    /** ui-kit 还没实现时的朴素画法：直角矩形、原版字体按字级缩放、物品图标代替杖的图标。 */
     private record PlainPainter(GuiGraphics g, Font font, SelectionHud hud) implements Painter {
         @Override
         public void rect(float x, float y, float w, float h, float r, int argb) {

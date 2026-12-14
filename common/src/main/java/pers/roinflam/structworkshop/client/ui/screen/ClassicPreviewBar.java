@@ -20,10 +20,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
-/**
- * 经典菜单预览下面那排工具按钮：预览自带的几样工具加最后一个「收起」，等宽均分、隔 2、余数给最后一个。
- * 按钮上写两个字，全名在提示里；开关类开着时照选中画。
- */
 final class ClassicPreviewBar extends SwWidget {
     static final String COLLAPSE = "collapse";
     private static final int GAP = 2;
@@ -45,7 +41,6 @@ final class ClassicPreviewBar extends SwWidget {
         return k;
     }
 
-    /** 第 i 格的 {x, 宽}，都是整数。 */
     private int[] cell(int i, int n) {
         int x0 = (int) Math.floor(fx());
         int total = (int) Math.floor(fw());
@@ -120,7 +115,6 @@ final class ClassicPreviewBar extends SwWidget {
                 boolean over = i == hov;
                 PartState st = PartState.of(over, pressed && pressIndex == i, over ? 1f : 0f, 0f, d, false, sel);
                 Ui.paint(b, Part.BUTTON, Variant.SECONDARY, st, c[0], y, c[1], h);
-                // 能来回点的开关悬停照普通悬停，字换淡黄
                 Tone tone = d ? (sel ? Tone.SELECTED_DISABLED : Tone.DISABLED)
                         : over ? Tone.LINK_HOVER : sel ? Tone.SELECTED : Tone.PRIMARY;
                 FormattedCharSequence seq = UiText.ellipsize(shortName(key), c[1] - 4f, TextRole.BODY);

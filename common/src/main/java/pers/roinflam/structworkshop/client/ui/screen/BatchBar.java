@@ -18,10 +18,6 @@ import pers.roinflam.structworkshop.core.Perm;
 import pers.roinflam.structworkshop.data.EntryAction;
 import pers.roinflam.structworkshop.data.Rarity;
 
-/**
- * 多选时浮在列表底部的批量条：「已选 3 个 · [启用] [停用] [改稀有度…] [移动到…] [导出] [删除]」。
- * 列表栏窄，按钮用图标，悬停出名字。
- */
 final class BatchBar extends Box {
     private final StructureLibraryScreen screen;
     private final List<SwIconButton> buttons = new ArrayList<>();
@@ -77,8 +73,7 @@ final class BatchBar extends Box {
     protected void drawBack(GuiGraphics g, float mx, float my, float pt) {
         try (UiBatch b = UiBatch.begin(g)) {
             UiDraw.shadow(b, fx(), fy(), fw(), fh(), UiTheme.R_LG, UiTheme.SHADOW_POPOVER);
-            // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
-            UiDraw.roundRect(b, fx(), fy(), fw(), fh(), UiTheme.R_LG, UiTheme.SURFACE_3);
+            UiDraw.roundRect(b, fx(), fy(), fw(), fh(), UiTheme.R_LG, UiTheme.surface3());
             UiDraw.roundRectStroke(b, fx(), fy(), fw(), fh(), UiTheme.R_LG, 1f, UiTheme.ACCENT_BORDER);
             b.text(Names.t("library.batch.selected", screen.multiSelection().size()), fx() + UiTheme.S4,
                     fy() + UiTheme.S3, TextRole.CAPTION, UiTheme.TEXT_PRIMARY);

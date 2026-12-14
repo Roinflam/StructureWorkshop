@@ -25,10 +25,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.function.Consumer;
 
-/**
- * 多加载器改造前后对照用的基准导出：带 -Dstructworkshop.baseline=<目录> 起测试服时，登记类只交出这些任务，
- * 不跑正常的测试。每份写成一行一条的文本，直接拿 diff 比。
- */
+// 带 -Dstructworkshop.baseline=<目录> 起测试服时，登记类只导出基准文本、不跑测试，拿 diff 比对。
 public final class Baselines {
     public static final String PROPERTY = SwIds.MODID + ".baseline";
 
@@ -63,7 +60,6 @@ public final class Baselines {
         return out;
     }
 
-    // 一个样本一行：包名、字节数、SHA-256；4 KB 以内的再带上完整的十六进制，大的只比摘要
     private static List<String> packets() {
         List<String> out = new ArrayList<>();
         try {
@@ -92,10 +88,7 @@ public final class Baselines {
         }
     }
 
-    /**
-     * 补全树：每个节点一行，缩进表示层级；标出能不能执行、有没有自定义补全、转向哪个节点，
-     * 以及权限等级 0～4 的命令源里哪几级能用（requires 是个谓词，只能这样比）。
-     */
+    // requires 是个谓词，没法直接比，所以按权限等级 0～4 各试一遍，记哪几级能用。
     public static List<String> commandTree(CommandDispatcher<CommandSourceStack> dispatcher, MinecraftServer server,
                                            List<String> roots) {
         List<CommandSourceStack> sources = new ArrayList<>();

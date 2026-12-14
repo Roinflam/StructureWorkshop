@@ -44,10 +44,7 @@ import net.minecraftforge.fml.ModList;
 import org.slf4j.Logger;
 import pers.roinflam.structworkshop.platform.ClientPlatform;
 
-/**
- * 登记类的方法先攒着，客户端入口在对应的模组总线事件里调 on… 交出去。
- * 着色器每次资源重载都会重新登记，所以攒下的列表不清空。
- */
+// 着色器每次资源重载都会重新登记，所以攒下的列表不清空
 public final class ForgeClientPlatform implements ClientPlatform {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final List<KeyMapping> KEYS = new ArrayList<>();

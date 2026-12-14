@@ -31,15 +31,8 @@ import pers.roinflam.structworkshop.core.SwClientConfig;
 import pers.roinflam.structworkshop.core.SwConfig;
 import pers.roinflam.structworkshop.library.SwCommands;
 
-/**
- * 模组列表「配置」按钮打开的 Cloth Config 界面，三份配置各占一页，配置里的每一节折成一组。
- *
- * <p>项是遍历配置规格生成的，名字和说明取语言键 {@code structworkshop.config.<文件>.<节>.<键>}（说明加 {@code .tooltip}），
- * 配置里加了项这里自动多出来；漏写语言键由 GameTest 挡下。
- *
- * <p>common 那份联机时以服务器为准：连着别人的服务器（含局域网里的客人）只显示一段说明，不列项；
- * 单人和局域网房主保存后在服务器线程上写回并照 /sw reload 重读，变化回报到聊天栏；标题界面只写文件。
- */
+// 项是遍历配置定义生成的，配置里加了项这里自动多出来；漏写语言键由 GameTest 挡下。
+// common 那份联机时以服务器为准：连着别人的服务器（含局域网里的客人）只显示一段说明；单人和局域网房主保存后在服务器线程上写回并照 /sw reload 重读
 public final class SwConfigScreen {
     private static final String P = "structworkshop.config.";
     private static final String[] SCALES = {"auto", "follow", "1", "2", "3", "4", "5", "6"};
@@ -140,7 +133,6 @@ public final class SwConfigScreen {
         void accept(List<String> path, ForgeConfigSpec.ConfigValue<?> value, Object newValue);
     }
 
-    /** 遍历一份配置规格：每节一组，组里按规格里的先后排。 */
     private static final class Walker {
         private final ConfigEntryBuilder entries;
         private final ForgeConfigSpec spec;
@@ -304,10 +296,7 @@ public final class SwConfigScreen {
         return vs.test(candidate) ? Optional.empty() : Optional.of(Component.translatable(P + "invalid"));
     }
 
-    /**
-     * ForgeConfigSpec.Range 在 Forge Config API Port 里是包内可见的，代码里写这个类型 Fabric 上会 IllegalAccessError，
-     * 所以经反射取上下限。
-     */
+    // Forge Config API Port 里 ForgeConfigSpec.Range 是包内可见的，代码里写这个类型 Fabric 上会 IllegalAccessError，所以经反射取上下限
     @Nullable
     private static Object[] range(ForgeConfigSpec.ValueSpec vs) {
         Object r = vs.getRange();
@@ -327,7 +316,7 @@ public final class SwConfigScreen {
         return m.invoke(target);
     }
 
-    /** 说明一段，空一行，再列默认值、范围。Cloth 的悬停框不会自己折行，按窗口宽度先折好。 */
+    // Cloth 的悬停框不会自己折行，按窗口宽度先折好
     private static Component[] tooltip(String key, @Nullable Component... extra) {
         List<Component> out = new ArrayList<>();
         if (I18n.exists(key)) {

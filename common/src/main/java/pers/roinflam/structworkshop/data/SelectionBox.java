@@ -10,17 +10,12 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
-/**
- * 一个玩家的选区：所在维度加两个对角点（都可能还没设）。
- * 伸缩 / 平移都保留「点 1 / 点 2」各自是哪个角，只改被动到的那个面所在的点；选区不完整时这些操作原样返回。
- */
 public record SelectionBox(ResourceKey<Level> dim, @Nullable BlockPos p1, @Nullable BlockPos p2) {
 
     public boolean complete() {
         return p1 != null && p2 != null;
     }
 
-    /** 包含两个点的最小包围盒（含边界方块）；选区不完整时抛异常。 */
     public BoundingBox box() {
         if (p1 == null || p2 == null) {
             throw new IllegalStateException("selection incomplete");
@@ -38,12 +33,10 @@ public record SelectionBox(ResourceKey<Level> dim, @Nullable BlockPos p1, @Nulla
         return (long) s.getX() * s.getY() * s.getZ();
     }
 
-    /** which 为 0 设点 1，为 1 设点 2。 */
     public SelectionBox withPoint(int which, BlockPos pos) {
         return which == 0 ? new SelectionBox(dim, pos, p2) : new SelectionBox(dim, p1, pos);
     }
 
-    /** 把朝 dir 的那个面向外推 n 格。 */
     public SelectionBox expand(Direction dir, int n) {
         if (!complete() || n == 0) {
             return this;
@@ -51,7 +44,6 @@ public record SelectionBox(ResourceKey<Level> dim, @Nullable BlockPos p1, @Nulla
         return moveFace(dir, n);
     }
 
-    /** 把朝 dir 的那个面向里收 n 格，最多收到只剩一格厚。 */
     public SelectionBox contract(Direction dir, int n) {
         if (!complete() || n == 0) {
             return this;
@@ -60,7 +52,6 @@ public record SelectionBox(ResourceKey<Level> dim, @Nullable BlockPos p1, @Nulla
         return moveFace(dir, -Math.min(n, span - 1));
     }
 
-    /** 整个选区朝 dir 平移 n 格。 */
     public SelectionBox shift(Direction dir, int n) {
         if (!complete() || n == 0) {
             return this;
@@ -69,7 +60,6 @@ public record SelectionBox(ResourceKey<Level> dim, @Nullable BlockPos p1, @Nulla
         return new SelectionBox(dim, p1.offset(d), p2.offset(d));
     }
 
-    /** 竖直方向直接扩到 [minY, maxY]（下面那个点放 minY，上面那个点放 maxY）。 */
     public SelectionBox expandVertical(int minY, int maxY) {
         if (!complete()) {
             return this;
@@ -86,7 +76,7 @@ public record SelectionBox(ResourceKey<Level> dim, @Nullable BlockPos p1, @Nulla
         return axis.choose(v.getX(), v.getY(), v.getZ());
     }
 
-    /** 朝正方向的面属于该轴上较大的点（相等取点 2），负方向属于较小的点（相等取点 1）；amount 为负是收缩。 */
+    // 朝正方向的面属于该轴上较大的点（相等取点 2），负方向属于较小的点（相等取点 1）
     private SelectionBox moveFace(Direction dir, int amount) {
         Direction.Axis axis = dir.getAxis();
         boolean positive = dir.getAxisDirection() == Direction.AxisDirection.POSITIVE;

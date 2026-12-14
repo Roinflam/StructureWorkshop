@@ -62,11 +62,6 @@ import pers.roinflam.structworkshop.net.s2c.S2CRequestFailed;
 import pers.roinflam.structworkshop.template.SwTemplate;
 import pers.roinflam.structworkshop.template.SwTemplateIO;
 
-/**
- * 缺失方块逐种处理在结构库这一层的部分（设计 15.4 GameTest 7～16）：带规则导入、记住的规则、目标校验、
- * 处理库里的结构、命令、导出带属性、缺失方块清单及时更新、坏的规则文件直接调服务端函数；探测、应用、分片上传的大规则表、
- * 每人一个任务和取消经过网络处理器。
- */
 public final class LibraryRemapTests {
     private static final String EMPTY = "empty";
     private static final String STAIRS = "somemod:fancy_stairs";
@@ -95,10 +90,6 @@ public final class LibraryRemapTests {
         return b;
     }
 
-    /**
-     * 4×1×2 的 .nbt：(0,0,0) 石头；朝北的缺失楼梯两格 (1,0,0)(0,0,1)；缺失的灯两格 (2,0,0)(1,0,1)；
-     * 缺失的管道一格 (3,0,0)。
-     */
     private static void writeSample(Path file) throws Exception {
         CompoundTag root = new CompoundTag();
         root.put("size", LbKit.ints(4, 1, 2));
@@ -143,7 +134,6 @@ public final class LibraryRemapTests {
         return r.lines().stream().anyMatch(c -> key(c).equals("structworkshop." + k));
     }
 
-    /** 7. 带规则导入、记住的规则合并、超过上限删最早的。 */
     @GameTest(template = EMPTY)
     public static void importWithRules(GameTestHelper helper) {
         LbKit.run(helper, () -> {
@@ -201,7 +191,6 @@ public final class LibraryRemapTests {
         });
     }
 
-    /** 8. 目标方块不存在、剥离开着时目标是命令方块：整个请求不做，一个文件都没导，记忆表没变。 */
     @GameTest(template = EMPTY)
     public static void badTargetsRejected(GameTestHelper helper) {
         LbKit.run(helper, () -> {
@@ -232,7 +221,6 @@ public final class LibraryRemapTests {
         });
     }
 
-    /** (0,0,0)(1,0,0)(2,0,0) 石头；(0,1,0) 箱子；(1,1,0) 缺失的板条箱（带物品，算容器）；(2,1,0) 缺失的管道。 */
     private static SwTemplate crates() {
         SwTemplate.Builder b = SwTemplate.builder(new Vec3i(3, 2, 1));
         for (int x = 0; x < 3; x++) {
@@ -258,7 +246,6 @@ public final class LibraryRemapTests {
     private static final String OVERRIDES = """
             [{ "pos": [1, 1, 0], "mode": "empty" }, { "pos": [0, 1, 0], "mode": "keep" }]""";
 
-    /** 10. 处理库里的结构：写回、留底、revision、去掉失效单设；不生效不写；占位、只读、做到一半模板被换。 */
     @GameTest(template = EMPTY)
     public static void remapLibraryEntry(GameTestHelper helper) {
         LbKit.run(helper, () -> {
@@ -281,7 +268,6 @@ public final class LibraryRemapTests {
                 int rev = store.entry("crates").revision();
                 String oldHash = store.get("crates").fileHash();
 
-                // 全是保留：不写文件、revision 不变
                 byte[] bytes = Files.readAllBytes(swt);
                 EntryOps.Result r = env.lib().importExport().remapEntry("crates", rules(PIPE, RemapRule.KEEP,
                         "minecraft:stone", RemapRule.VOID), "T").join();
@@ -289,7 +275,6 @@ public final class LibraryRemapTests {
                 check(Arrays.equals(bytes, Files.readAllBytes(swt)) && store.entry("crates").revision() == rev,
                         "不生效时文件和 revision 都不该动");
 
-                // 占着、只读：文件都没动
                 store.markBusy("crates");
                 r = env.lib().importExport().remapEntry("crates", rules(PIPE, RemapRule.VOID), "T").join();
                 store.clearBusy("crates");
@@ -299,7 +284,6 @@ public final class LibraryRemapTests {
                 check(Arrays.equals(bytes, Files.readAllBytes(swt)) && store.entry("crates").revision() == rev,
                         "被拒时文件和 revision 都不该动");
 
-                // 正常处理：板条箱换成石头（不再是容器），管道保留
                 r = env.lib().importExport().remapEntry("crates", rules("somemod:crate", to("minecraft:stone")), "T")
                         .join();
                 check(r.ok() && r.args().equals(List.of("1", "0", "1", "1")), "处理应成功、去掉一条单设：" + r);
@@ -320,7 +304,6 @@ public final class LibraryRemapTests {
                 check(t.stateAt(1, 1, 0).is(Blocks.STONE) && t.blockEntityAt(t.linear(1, 1, 0)) == null,
                         "板条箱应换成石头、去掉方块实体数据");
 
-                // 做到一半模板被换：结果丢掉，新模板还是当前的
                 SwTemplateIO.Written other = SwTemplateIO.write(LbKit.sampleTemplate(2));
                 env.lib().importExport().setBeforeRemapWriteForTest(() -> {
                     try {
@@ -343,7 +326,6 @@ public final class LibraryRemapTests {
         });
     }
 
-    /** 11. /sw import 套用记住的规则；/sw missing、/sw importrule 各走一遍。 */
     @GameTest(template = EMPTY)
     public static void remapCommands(GameTestHelper helper) {
         LbKit.run(helper, () -> {
@@ -411,7 +393,6 @@ public final class LibraryRemapTests {
         });
     }
 
-    /** 12. 带属性的缺失方块导出 .nbt / .schem 再导入，原始条目和导出前相同。 */
     @GameTest(template = EMPTY)
     public static void exportKeepsMissingProperties(GameTestHelper helper) {
         LbKit.run(helper, () -> {
@@ -452,7 +433,6 @@ public final class LibraryRemapTests {
         Files.writeString(json, new GsonBuilder().setPrettyPrinting().create().toJson(o), StandardCharsets.UTF_8);
     }
 
-    /** 15. 把 template.missingBlocks 手改成别的再加载 / 重载：被改回实际的清单。 */
     @GameTest(template = EMPTY)
     public static void missingBlocksFieldRefreshed(GameTestHelper helper) {
         LbKit.run(helper, () -> {
@@ -481,7 +461,6 @@ public final class LibraryRemapTests {
         });
     }
 
-    /** 16. import-rules.json 写坏再启动：改名 .broken、按空表；/sw reload 时手改的生效。 */
     @GameTest(template = EMPTY)
     public static void brokenRulesFile(GameTestHelper helper) {
         LbKit.run(helper, () -> {
@@ -510,8 +489,6 @@ public final class LibraryRemapTests {
         });
     }
 
-    // ---------------------------------------------------------------- 经过包的探测和应用（D6）
-
     private static void op(ServerPlayer p) {
         p.server.getPlayerList().getOps().add(new ServerOpListEntry(p.getGameProfile(), 2, false));
     }
@@ -520,7 +497,6 @@ public final class LibraryRemapTests {
         p.server.getPlayerList().getOps().remove(p.getGameProfile());
     }
 
-    /** 一个只有缺失的灯的 n×1×1 文件，再加一格石头。 */
     private static void writeLamps(Path file, int n) throws Exception {
         CompoundTag root = new CompoundTag();
         root.put("size", LbKit.ints(n + 1, 1, 1));
@@ -569,7 +545,6 @@ public final class LibraryRemapTests {
         }
     }
 
-    /** 9. 探测两个文件：同种相加、出现在几个里、按格数排、记住的规则填上；坏文件、越界路径只是自己那条带错误；没有 edit 回 DENIED。 */
     @GameTest(template = EMPTY)
     public static void probeMergesFiles(GameTestHelper helper) {
         LbKit.run(helper, () -> {
@@ -605,7 +580,6 @@ public final class LibraryRemapTests {
                 check(Files.isRegularFile(imp.resolve("a.nbt")), "探测不动文件");
                 check(!env.lib().remapRunning(p.getUUID()), "探测完应放开");
 
-                // 库里的结构：只读文件，不进模板缓存（15.9 的 3-14）
                 check(env.lib().importExport().importFile("a.nbt", null, Map.of(), "T").join().ok(), "先导入一个");
                 String hash = env.lib().store().get("a").fileHash();
                 env.lib().templates().clearMemory();
@@ -629,7 +603,6 @@ public final class LibraryRemapTests {
         });
     }
 
-    /** 13. 超过 30000 字节的规则表走分片上传能应用；规则读不懂、目标不行时整个不做。 */
     @GameTest(template = EMPTY)
     public static void applyThroughPackets(GameTestHelper helper) {
         LbKit.run(helper, () -> {
@@ -687,7 +660,6 @@ public final class LibraryRemapTests {
                 S2CRequestFailed lost = env.out().last(S2CRequestFailed.class);
                 check(lost.reqId() == 7 && lost.error() == ReqError.ERROR, "上传号不存在应回失败");
 
-                // 库里的结构走同一个包
                 h.handle(p, new C2SRemapApply(8, RemapSource.ENTRIES, List.of("a", "nope"),
                         "{\"" + PIPE + "\": \"\"}", 0));
                 S2CRemapResult er = env.out().last(S2CRemapResult.class);
@@ -704,7 +676,6 @@ public final class LibraryRemapTests {
         });
     }
 
-    /** 批量探测、应用做到第二项时抛异常：回失败、放开占位，不会一直显示忙。 */
     @GameTest(template = EMPTY)
     public static void batchErrorReleasesJob(GameTestHelper helper) {
         LbKit.run(helper, () -> {
@@ -749,7 +720,6 @@ public final class LibraryRemapTests {
         });
     }
 
-    /** 14. 同一个人探测没跑完又发探测、应用：回 BUSY；取消后还没轮到的不做，任务结束后放开。 */
     @GameTest(template = EMPTY)
     public static void oneJobPerPlayerAndCancel(GameTestHelper helper) {
         LbKit.run(helper, () -> {

@@ -30,14 +30,9 @@ import org.slf4j.Logger;
 import pers.roinflam.structworkshop.net.SwNetwork;
 import pers.roinflam.structworkshop.platform.Platform;
 
-/**
- * 命令回复和发给玩家的文字的统一出口。没装本模组的客户端没有语言文件，翻译键会原样显示成键名，
- * 所以发给这种连接之前，把本模组的键换成「带回退文字的翻译」：回退文字取服务端 jar 里 natives.fallbackLanguage 那份语言表，
- * 客户端查不到键就显示回退文字，参数和样式照原版的规则排。装了的连接照旧发翻译键。
- *
- * <p>别的类里直接 sendSystemMessage 的地方不少（保存结果、设点提示），没装的连接上另挂一个出站处理器，
- * 把发出去的系统消息也过一遍，免得漏掉。
- */
+// 没装本模组的客户端没有语言文件，翻译键会原样显示成键名，所以发给这种连接之前，把本模组的键换成带回退文字的翻译，
+// 回退文字取服务端 jar 里 natives.fallbackLanguage 那份语言表；装了的连接照旧发翻译键。
+// 别的类里直接 sendSystemMessage 的地方不少（保存结果、设点提示），没装的连接上另挂一个出站处理器过一遍，免得漏掉。
 public final class Replies {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String HANDLER = "structworkshop_lang";
@@ -70,7 +65,7 @@ public final class Replies {
         p.displayClientMessage(needsLocal(p) ? localize(c) : c, overlay);
     }
 
-    /** 服务端语言表里的一条文字；找不到给 def。物品名这类只能写字面文字的地方用。 */
+    // 物品名这类只能写字面文字的地方用
     public static String plain(String key, String def) {
         return table().getOrDefault(key, def);
     }
@@ -83,9 +78,6 @@ public final class Replies {
         return src.getEntity() instanceof ServerPlayer p && needsLocal(p) ? localize(c) : c;
     }
 
-    // ---- 换成带回退文字的翻译 ----
-
-    /** 不含本模组的键就原样返回同一个对象。 */
     public static Component localize(Component c) {
         Map<String, String> t = table();
         if (t.isEmpty() || !mentions(c, t, 0)) {
@@ -155,8 +147,6 @@ public final class Replies {
         return h == null ? null : h.getValue(HoverEvent.Action.SHOW_TEXT);
     }
 
-    // ---- 语言表 ----
-
     private static Map<String, String> table() {
         String lang = configuredLang();
         if (!lang.equals(tableLang)) {
@@ -214,9 +204,7 @@ public final class Replies {
         }
     }
 
-    // ---- 没装的连接上的出站处理器 ----
-
-    /** 进服第一步：这时还不一定知道对方装没装，没确认装了的连接先挂换字处理器。 */
+    // 这时还不知道对方装没装，没确认装了的连接先挂换字处理器
     public static void onJoin(ServerPlayer p) {
         Connection conn = Platform.get().connection(p);
         if (!needsLocal(p) || conn == null) {
@@ -238,7 +226,6 @@ public final class Replies {
         }
     }
 
-    /** 确认对方装了：进服时先挂上的换字处理器拔掉，之后照常发翻译键。 */
     public static void onPeerReady(ServerPlayer p) {
         Connection conn = Platform.get().connection(p);
         if (conn == null) {

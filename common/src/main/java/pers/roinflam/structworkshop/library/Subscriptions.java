@@ -22,13 +22,8 @@ import pers.roinflam.structworkshop.net.s2c.S2CCategories;
 import pers.roinflam.structworkshop.net.s2c.S2CHello;
 import pers.roinflam.structworkshop.net.s2c.S2CLibraryChanged;
 
-/**
- * 开着结构库界面的玩家（订阅变更推送）和每个人的权限位（设计 6.7）。
- *
- * <p>权限位的刷新不能只靠 PermissionsChangedEvent：Forge 在改 ops 表之前发它，当场算是旧值；
- * 局域网开作弊、权限插件改节点则根本不发。所以每 40 tick 给在线玩家重算一次，和上次发出去的比，
- * 变了就重发 S2CHello；失去 view 的退订、取消他的传输和长任务。事件里只把人记进「下一 tick 重算」。
- */
+// 权限位的刷新不能只靠 PermissionsChangedEvent：Forge 在改 ops 表之前发它，当场算是旧值；局域网开作弊、权限插件改节点则根本不发。
+// 所以每 40 tick 给在线玩家重算一次，和上次发出去的比，变了就重发 S2CHello；事件里只把人记进「下一 tick 重算」。
 public final class Subscriptions {
     private static final Logger LOGGER = LogUtils.getLogger();
     public static final int RECHECK_TICKS = 40;
@@ -46,7 +41,6 @@ public final class Subscriptions {
         return panel.contains(player);
     }
 
-    /** 在线且还有 view 的订阅者，新 List，不动 panel。 */
     public List<ServerPlayer> subscribers() {
         List<ServerPlayer> out = new ArrayList<>();
         for (UUID id : panel) {
@@ -82,7 +76,6 @@ public final class Subscriptions {
         dirty.add(player);
     }
 
-    /** 登录：发登录信息（协议、上限、权限位、是不是专用服）。 */
     public void login(ServerPlayer player) {
         sendHello(player, SwPermissions.bits(player));
     }
@@ -99,7 +92,6 @@ public final class Subscriptions {
         lib.out.send(player, new S2CHello(SwIds.PROTOCOL, Limits.fromConfig(), bits, dedicated));
     }
 
-    /** 每 tick：先处理事件记下的人，再每 40 tick 全员比一遍。 */
     public void tick(int ticks) {
         if (!dirty.isEmpty()) {
             for (UUID id : new ArrayList<>(dirty)) {
@@ -117,7 +109,6 @@ public final class Subscriptions {
         }
     }
 
-    /** 重算一个人的权限位；变了就重发登录信息，失去 view / edit 时收掉他手上的东西。 */
     public void refresh(ServerPlayer player) {
         int bits = SwPermissions.bits(player);
         Integer old = sentBits.get(player.getUUID());
@@ -136,10 +127,8 @@ public final class Subscriptions {
         }
     }
 
-    /**
-     * 库变化时推给订阅者；推之前再查一次 view，没有了就退订。分类表变了的先发表、再发结构变动（设计 15.2「同步」），
-     * 给一个人发表出异常只记日志，不挡后面的包和别的人。
-     */
+    // 推之前再查一次 view，没有了就退订。分类表变了的先发表、再发结构变动；
+    // 给一个人发表出异常只记日志，不挡后面的包和别的人。
     void broadcast(LibraryStore.Published p) {
         if (panel.isEmpty()) {
             return;
@@ -166,7 +155,6 @@ public final class Subscriptions {
         }
     }
 
-    /** 单独给一个人发一份分类表（订阅时；有 edit 没 view 的人打开保存框时）。 */
     public void sendCategories(ServerPlayer player) {
         sendQuietly(player, categoriesPacket());
     }
@@ -179,9 +167,7 @@ public final class Subscriptions {
         }
     }
 
-    /**
-     * 现在的分类表做成包。正常进表的名字都合规，这里再滤一遍超长的、超出条数的（防手改文件），滤掉的记日志。
-     */
+    // 正常进表的名字都合规，这里再滤一遍超长的、超出条数的（防手改文件），滤掉的记日志
     S2CCategories categoriesPacket() {
         CategoryTable t = lib.categories;
         List<String> custom = new ArrayList<>();
@@ -208,7 +194,6 @@ public final class Subscriptions {
         return new S2CCategories(presets, List.copyOf(custom), List.copyOf(renamed));
     }
 
-    /** 按包的条数上限切成几个包，改名映射放在第一个里。 */
     static List<S2CLibraryChanged> split(long revision, List<EntrySummary> upserted, List<String> removed,
                                          List<RenamePair> renamed) {
         List<S2CLibraryChanged> out = new ArrayList<>();
@@ -225,7 +210,6 @@ public final class Subscriptions {
         return out;
     }
 
-    /** 测试用：上次发出去的权限位。 */
     public @Nullable Integer sentBits(UUID player) {
         return sentBits.get(player);
     }

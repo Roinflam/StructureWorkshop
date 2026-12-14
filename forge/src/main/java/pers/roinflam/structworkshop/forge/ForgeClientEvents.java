@@ -34,7 +34,6 @@ import pers.roinflam.structworkshop.core.SwClientConfig;
 import pers.roinflam.structworkshop.platform.forge.ForgeClientPlatform;
 import pers.roinflam.structworkshop.platform.forge.ForgeSwNet;
 
-/** 客户端的 Forge 事件翻译成 {@link SwClientEntry} 的调用，只在客户端加载。列表每一项单独挂一个监听。 */
 final class ForgeClientEvents {
     private ForgeClientEvents() {
     }
@@ -75,7 +74,7 @@ final class ForgeClientEvents {
         modBus.addListener(EventPriority.NORMAL, false, FMLClientSetupEvent.class,
                 e -> e.enqueueWork(SwClientEntry::clientSetup));
 
-        // Forge 登录时按握手数据就判得出服务端装没装（单人是内存连接），进服两步连着走
+        // 登录时握手数据已经有了，判得出服务端装没装（单人是内存连接）
         bus.addListener(EventPriority.NORMAL, false, ClientPlayerNetworkEvent.LoggingIn.class, e -> {
             SwClientEntry.join();
             if (ForgeSwNet.remotePresent(e.getConnection())) {

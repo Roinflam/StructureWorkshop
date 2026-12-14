@@ -6,10 +6,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import pers.roinflam.structworkshop.core.SwServices;
 
-/**
- * 要一份游戏内结构的预览：template 不为空时只看这一个模板，否则按 structure 现算整座；
- * variant 是第几种生成结果。回复走模板传输（S2CTransferBegin），算不出来回 S2CRequestFailed。
- */
 public record C2SNativePreview(int reqId, ResourceLocation structure, @Nullable ResourceLocation template,
                                int variant) {
     public static final int MAX_VARIANT = 1023;

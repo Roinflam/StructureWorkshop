@@ -16,10 +16,7 @@ import pers.roinflam.structworkshop.client.ui.kit.TextRole;
 import pers.roinflam.structworkshop.client.ui.kit.UiTheme;
 import pers.roinflam.structworkshop.core.SwIds;
 
-/**
- * ui-kit 的纯逻辑：界面倍数、断点、字级、缓动、定时动画、指数平滑、滑条刻度与吸附、连发间隔、滚动手感、
- * 强调色推导，以及 ui-kit 的语言键。这些类都不碰客户端类，专用服的 GameTest 里能直接跑。
- */
+// 不碰客户端类，专用服的 GameTest 里能直接跑
 public final class UiKitLogicTests {
     private static final String EMPTY = "empty";
     private static final double EPS = 1e-4;
@@ -52,8 +49,6 @@ public final class UiKitLogicTests {
         check(Math.abs(actual - expected) <= eps, what + "：期望 " + expected + "，实际 " + actual);
     }
 
-    // ------------------------------------------------------------------ 倍数与断点（设计 10.1）
-
     @GameTest(template = EMPTY)
     public static void autoScaleFollowsTable(GameTestHelper helper) {
         run(helper, () -> {
@@ -65,9 +60,7 @@ public final class UiKitLogicTests {
             check(LayoutMath.autoScale(3840, 2160, 4) == 4, "3840×2160 应是 4（LG）");
             check(LayoutMath.autoScale(1600, 900, 3) == 2, "1600×900 应是 2");
             check(LayoutMath.autoScale(1366, 768, 3) == 2, "1366×768 应是 2");
-            // 不超过游戏当前的 guiScale
             check(LayoutMath.autoScale(3840, 2160, 2) == 2, "guiScale 2 时最多 2");
-            // 太小的窗口也至少是 1
             check(LayoutMath.autoScale(320, 240, 1) == 1, "小窗口应是 1");
             check(LayoutMath.resolveScale("follow", 1920, 1080, 4) == 4, "follow 跟随 guiScale");
             check(LayoutMath.resolveScale("2", 1920, 1080, 4) == 2, "固定 2");
@@ -81,11 +74,9 @@ public final class UiKitLogicTests {
     @GameTest(template = EMPTY)
     public static void balancedWrapWidth(GameTestHelper helper) {
         run(helper, () -> {
-            // 21 个单位宽的一段字：宽 20 折两行（20 + 1，第二行只剩一个字），均衡后宽 11 仍是两行（11 + 10）
             java.util.function.IntUnaryOperator lines = w -> (21 + w - 1) / w;
             check(LayoutMath.balancedWidth(20, lines) == 11, "两行时取最窄的两行宽：" + LayoutMath.balancedWidth(20, lines));
             check(LayoutMath.balancedWidth(30, lines) == 30, "一行放得下就不动");
-            // 三行（宽 8：8 + 8 + 5）均衡后宽 7（7 + 7 + 7）
             check(LayoutMath.balancedWidth(8, lines) == 7, "三行时取最窄的三行宽：" + LayoutMath.balancedWidth(8, lines));
         });
     }
@@ -127,8 +118,6 @@ public final class UiKitLogicTests {
         });
     }
 
-    // ------------------------------------------------------------------ 动效（设计 10.4）
-
     @GameTest(template = EMPTY)
     public static void easingCurves(GameTestHelper helper) {
         run(helper, () -> {
@@ -162,16 +151,13 @@ public final class UiKitLogicTests {
             check(a.runningAt(t0 + 1), "进行中");
             check(!a.runningAt(t0 + 160_000_000L), "已结束");
             near(a.target(), 10f, EPS, "终点");
-            // 半路改目标：从当前值出发
             a.animateToAt(0f, 100, Easing.LINEAR, t0 + 80_000_000L, false);
             near(a.valueAt(t0 + 80_000_000L), 5f, EPS, "改目标时从当前值出发");
             near(a.valueAt(t0 + 130_000_000L), 2.5f, EPS, "改目标后一半");
-            // 减少动效：直接到位
             Anim b = new Anim(1f);
             b.animateToAt(7f, 240, Easing.OUT_CUBIC, t0, true);
             near(b.valueAt(t0), 7f, EPS, "减少动效时直接到位");
             check(!b.runningAt(t0), "减少动效时不在动");
-            // 时长 0 也直接到位
             Anim c = new Anim(0f);
             c.animateToAt(3f, 0, Easing.LINEAR, t0, false);
             near(c.valueAt(t0), 3f, EPS, "时长 0");
@@ -186,25 +172,20 @@ public final class UiKitLogicTests {
             Smooth one = new Smooth(45f, 0f);
             one.step(1f, 45f);
             near(one.value(), 1 - Math.exp(-1), 1e-3, "一步 45 ms 走 1 − 1/e");
-            // 同样 45 ms 分成九步，结果一样
             Smooth nine = new Smooth(45f, 0f);
             for (int i = 0; i < 9; i++) {
                 nine.step(1f, 5f);
             }
             near(nine.value(), one.value(), 1e-3, "和帧率无关");
-            // 单步最多按 250 ms 算
             Smooth big = new Smooth(70f, 0f);
             big.step(1f, 10_000f);
             near(big.value(), 1 - Math.exp(-250.0 / 70.0), 1e-3, "单步上限 250 ms");
             near(LayoutMath.smoothFactor(10f, 0f), 1f, EPS, "τ = 0 一步到位");
-            // 很接近时直接到位
             Smooth s = new Smooth(10f, 0.99999f);
             s.step(1f, 1f);
             near(s.value(), 1f, 0, "差得很小时到位");
         });
     }
-
-    // ------------------------------------------------------------------ 控件手感（设计 10.5）
 
     @GameTest(template = EMPTY)
     public static void sliderMath(GameTestHelper helper) {
@@ -265,8 +246,6 @@ public final class UiKitLogicTests {
         });
     }
 
-    // ------------------------------------------------------------------ 配色
-
     @GameTest(template = EMPTY)
     public static void accentDerivation(GameTestHelper helper) {
         run(helper, () -> {
@@ -298,9 +277,6 @@ public final class UiKitLogicTests {
         return ((argb >> 16) & 0xFF) + ((argb >> 8) & 0xFF) + (argb & 0xFF);
     }
 
-    // ------------------------------------------------------------------ 语言
-
-    /** ui-kit 自己的键（structworkshop.ui.*）中英文都有、占位符一致、没有空串。 */
     @GameTest(template = EMPTY)
     public static void uiKitLangKeys(GameTestHelper helper) {
         run(helper, () -> {

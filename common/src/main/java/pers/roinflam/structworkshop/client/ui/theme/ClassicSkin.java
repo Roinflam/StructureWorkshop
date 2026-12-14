@@ -7,11 +7,8 @@ import pers.roinflam.structworkshop.client.ui.theme.masks.ClassicMasks;
 
 import java.util.List;
 
-/**
- * 经典菜单主题：原版的菜单界面。泥土平铺整屏，上下标题区亮一点、中间列表区暗一点，控件全用原版界面贴图；
- * 字一律带原版阴影（右下 1 个字体像素、色为字色 × 0.25，由字体自己算），字级全部等于界面倍数。
- * 没有动效：悬停、按下、展开直接切换，滚动取整。取值来自规格 3.2 节，画法在 {@link ClassicPaint}。
- */
+// 字一律带原版阴影（右下 1 个字体像素、色为字色 × 0.25，由字体自己算），字级全部等于界面倍数；
+// 没有动效，悬停、按下、展开直接切换，滚动取整
 public final class ClassicSkin implements UiSkin {
     public static final ClassicSkin INSTANCE = new ClassicSkin();
 
@@ -38,10 +35,7 @@ public final class ClassicSkin implements UiSkin {
 
     private static final Motion MOTION = new Motion(false, 0, 0, 0, 0, 300, false, Motion.ToastMotion.NONE);
 
-    /**
-     * 只给少数直接画色块的地方用（密度示意、估算卡、预览底）；部件本身靠贴图。泥土两档取原版泥土贴图平均色
-     * 乘 0x40 / 0x20 的近似值。
-     */
+    // 泥土两档取原版泥土贴图平均色乘 0x40 / 0x20 的近似值；只给少数直接画色块的地方用，部件本身靠贴图
     private static final Palette PALETTE = new Palette(
             0xFF211810, 0xFF211810, 0xFF211810, 0xFF100C08, 0xFF000000, 0xFF000000, 0xC0101010, 0xD0101010,
             0xFFA0A0A0, 0xFFFFFFFF, 0xFF404040,
@@ -110,7 +104,6 @@ public final class ClassicSkin implements UiSkin {
         return true;
     }
 
-    /** 原版列表滚动条：6 宽黑槽，内容超出就常显，内容让出 8。 */
     @Override
     public float fixedScrollbar() {
         return 6f;
@@ -121,11 +114,10 @@ public final class ClassicSkin implements UiSkin {
         return true;
     }
 
-    /** ↺ 恢复默认、骰子、折叠三角用像素小图，字体里没有这几个字，矢量图标在原版界面里太细。 */
+    // ↺ 恢复默认、骰子、折叠三角用像素小图：字体里没有这几个字，矢量图标在原版界面里太细
     @Override
     public boolean icon(UiBatch b, UiIcon icon, float x, float y, float size, int argb) {
         if (icon == UiIcon.MORE) {
-            // 原版的「…」按钮直接写三个点
             net.minecraft.network.chat.Component dots = net.minecraft.network.chat.Component.literal("...");
             float tw = pers.roinflam.structworkshop.client.ui.kit.UiText.width(dots,
                     TextRole.BODY);
@@ -154,11 +146,7 @@ public final class ClassicSkin implements UiSkin {
         return true;
     }
 
-    /**
-     * 按钮上：普通白字，悬停 / 焦点 #FFFFA0（借 LINK_HOVER），选中 #FFFFA0，禁用 #A0A0A0，禁用但选中 #A0A050；
-     * 危险按钮也是白字，危险只靠左侧竖条表示。弹出层：当前项 #FFFF55、禁用 #707070。
-     * 外框上（CHROME）的 HINT 是二级窗口标题下那行上下文的 #A0A0A0。
-     */
+    // 危险按钮也是白字，危险只靠左侧竖条表示；外框上（CHROME）的 HINT 是二级窗口标题下那行上下文的 #A0A0A0
     @Override
     public TextStyle text(Tone tone, Surface on) {
         // 阴影由 UiBatch 按 shadowAllText 统一加；按钮上报带阴影的话 SwButton 会再手画一层
@@ -220,7 +208,6 @@ public final class ClassicSkin implements UiSkin {
         };
     }
 
-    /** 原版界面的字不另放大：所有字级一个字体像素 = 界面倍数个物理像素。 */
     @Override
     public int textScale(TextRole role, int s) {
         return Math.max(1, s);

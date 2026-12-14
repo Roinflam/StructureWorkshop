@@ -10,7 +10,7 @@ import pers.roinflam.structworkshop.core.SwServices;
 import pers.roinflam.structworkshop.data.PlaceMode;
 import pers.roinflam.structworkshop.net.NetIo;
 
-/** 试放。changesJson 是未应用的草稿补丁（和 C2SEntryEdit 同格式，不含 template.*），为空表示用已存参数；rotation / mirror 为空表示按规则随机。 */
+// changesJson 是未应用的草稿补丁（同 C2SEntryEdit，不含 template.*），为空用已存参数。
 public record C2STestPlace(int reqId, String id, int baseRevision, @Nullable String changesJson, BlockPos pos,
                            @Nullable Rotation rotation, @Nullable Mirror mirror, PlaceMode mode,
                            boolean confirmNoUndo) {
@@ -41,7 +41,6 @@ public record C2STestPlace(int reqId, String id, int baseRevision, @Nullable Str
         return new C2STestPlace(reqId, id, baseRevision, json, pos, rotation, mirror, mode, buf.readBoolean());
     }
 
-    /** 服务端收到：交给 library 模块的处理器，权限、限流这些检查都在那边统一做。 */
     public void handle(ServerPlayer sender) {
         SwServices.serverNet().handle(sender, this);
     }

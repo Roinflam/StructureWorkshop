@@ -28,13 +28,11 @@ import pers.roinflam.structworkshop.platform.BeardHint;
 import pers.roinflam.structworkshop.platform.PlatformWorldgen;
 import pers.roinflam.structworkshop.worldgen.WorkshopPiece;
 
-/**
- * Fabric 没有可改的结构信息，直接换原版 Structure.settings。换掉之后原值就取不回了，
- * 调用方（改动表的基线）必须在第一次写之前记下。
- */
+// Fabric 没有可改的结构信息，直接换原版 Structure.settings；
+// 换掉之后原值取不回，调用方（改动表的基线）必须在第一次写之前记下
 public final class FabricPlatformWorldgen implements PlatformWorldgen {
     private static final Logger LOGGER = LogUtils.getLogger();
-    /** 承载自存结构的两个结构；Forge 系的 JSON 写 forge:any，Fabric 写空表，开服前换成全部群系。 */
+    // Forge 系的 JSON 写 forge:any，Fabric 写空表，开服前换成全部群系
     private static final List<ResourceKey<Structure>> HOSTS = List.of(
             ResourceKey.create(Registries.STRUCTURE, SwIds.id("normal")),
             ResourceKey.create(Registries.STRUCTURE, SwIds.id("late")));
@@ -100,10 +98,8 @@ public final class FabricPlatformWorldgen implements PlatformWorldgen {
         return piece instanceof BeardHint h ? h : null;
     }
 
-    /**
-     * 开服前、建世界之前调：两个承载结构的群系换成全部群系（C.4）。要在改动表记基线和世界生成建快照之前，
-     * 建世界时原版按群系缓存的「哪些结构可能出现」才会把它们算进去。
-     */
+    // 要在改动表记基线和世界生成建快照之前调，
+    // 建世界时原版按群系缓存的「哪些结构可能出现」才会把两个承载结构算进去
     public static void widenHostBiomes(MinecraftServer server) {
         widenHostBiomes(server.registryAccess());
     }
@@ -131,7 +127,6 @@ public final class FabricPlatformWorldgen implements PlatformWorldgen {
         }
     }
 
-    /** 自检用的空结构，只为了有一个能写 settings 的对象。 */
     private static final class Probe extends Structure {
         Probe(StructureSettings settings) {
             super(settings);

@@ -36,7 +36,6 @@ public final class ForgePlatformWorldgen implements PlatformWorldgen {
         write(structure.modifiableStructureInfo(), settings);
     }
 
-    // 缺失项的写法和 MixinAccess 自检的其余各项一致：先查接口挂上、方法生成了没有，再对临时对象试写读回
     @Override
     public boolean structureSettingsWritable(List<String> missing) {
         String item = ModifiableStructureInfo.class.getSimpleName() + " ("

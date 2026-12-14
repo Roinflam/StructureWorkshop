@@ -35,10 +35,8 @@ import net.minecraft.world.level.storage.LevelResource;
 import pers.roinflam.structworkshop.library.NbtImporter;
 import pers.roinflam.structworkshop.template.SwTemplateIO;
 
-/**
- * 不经过模板管理器读原版格式的模板。管理器取过的模板会一直留在缓存里，翻几个大结构就把平时用不到的全留在内存，
- * 所以清单、比对都自己读文件，读完只留摘要。
- */
+// 管理器取过的模板会一直留在缓存里，翻几个大结构就把平时用不到的全留在内存，
+// 所以清单、比对都自己读文件，读完只留摘要。
 public final class TemplateReader {
     private static final String JIGSAW = "minecraft:jigsaw";
     private static final String STRUCTURE_BLOCK = "minecraft:structure_block";
@@ -90,7 +88,6 @@ public final class TemplateReader {
         return server.getWorldPath(LevelResource.GENERATED_DIR).normalize();
     }
 
-    /** 和管理器自己读 generated 时同一套校验；不合规的 ID 返回 null。 */
     public static @Nullable Path generatedFile(Path generatedDir, ResourceLocation id) {
         if (id.getPath().contains("//") || id.getPath().isEmpty()) {
             return null;
@@ -101,7 +98,6 @@ public final class TemplateReader {
                 return p;
             }
         } catch (RuntimeException ignored) {
-            // ResourceLocationException / InvalidPathException
         }
         return null;
     }
@@ -110,7 +106,6 @@ public final class TemplateReader {
         return new ResourceLocation(id.getNamespace(), "structures/" + id.getPath() + ".nbt");
     }
 
-    /** 管理器的读法：先 generated，再数据包和模组 jar。都没有返回 null。 */
     public static @Nullable Raw read(MinecraftServer server, ResourceLocation id) throws IOException {
         Path f = generatedFile(generatedDir(server), id);
         if (f != null) {
@@ -159,7 +154,6 @@ public final class TemplateReader {
         }
     }
 
-    /** 模板超过 {@link #GAME_LIMIT}。 */
     public static final class TooLarge extends IOException {
         public final long limit;
 
@@ -169,7 +163,6 @@ public final class TemplateReader {
         }
     }
 
-    /** 读失败的原因是模板太大时给出这个异常（包括包在 CompletionException 里的），否则 null。 */
     public static @Nullable TooLarge tooLarge(@Nullable Throwable t) {
         for (int i = 0; t != null && i < 8; i++, t = t.getCause()) {
             if (t instanceof TooLarge tl) {
@@ -179,7 +172,7 @@ public final class TemplateReader {
         return null;
     }
 
-    /** 按 DataVersion 升到当前版本；没有版本号的当 500，和管理器一样。 */
+    // 没有版本号的当 500，和管理器一样。
     public static CompoundTag upgrade(CompoundTag tag) {
         int dv = NbtUtils.getDataVersion(tag, 500);
         int now = NbtImporter.currentDataVersion();
@@ -204,7 +197,6 @@ public final class TemplateReader {
         return p.size() == 3 ? new BlockPos(p.getInt(0), p.getInt(1), p.getInt(2)) : null;
     }
 
-    /** 每一格的方块 ID 和方块实体（只取第一套调色板）。 */
     public record Cell(String block, CompoundTag props, @Nullable CompoundTag nbt) {
     }
 

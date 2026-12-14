@@ -4,7 +4,6 @@ import com.mojang.serialization.Codec;
 import java.util.Locale;
 import net.minecraft.util.StringRepresentable;
 
-/** 简易页「地面要求」。序列化名是小写下划线。 */
 public enum GroundReq implements StringRepresentable {
     FLAT, NORMAL, ANY;
 

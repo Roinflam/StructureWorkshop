@@ -53,17 +53,15 @@ import pers.roinflam.structworkshop.overrides.OverridesSnapshot.TemplateRecord;
 import pers.roinflam.structworkshop.service.LibrarySnapshot;
 import pers.roinflam.structworkshop.service.OverridesApi;
 
-/**
- * overrides.json 在内存里的那张表。只在服务端主线程上改，改完编一份不可变快照 volatile 换上，再排到 IO 线程写盘。
- * 修订号不落盘：开服时全是 0，每条记录、每个路径变了就取全表计数器的新值，删掉的记录也留着自己的号。
- */
+// 修订号不落盘：开服时全是 0，每条记录、每个路径变了就取全表计数器的新值，删掉的记录也留着自己的号。
+// 只在服务端主线程上改，改完编一份不可变快照 volatile 换上，再排到 IO 线程写盘。
 public final class OverridesStore implements OverridesApi {
     private static final Logger LOGGER = LogUtils.getLogger();
     public static final int SUBSTITUTES_PER_STAGE = 32;
     // submitInternal 里写模板顶替记录用的路径前缀：templates.<模板ID> → {"entry", "hash"}，null 删掉
     public static final String TEMPLATES_PREFIX = "templates.";
 
-    /** 运行中哪些改动要重启后才生效；默认按路径表和基线里的摆放种类判，套用那一层会换成更细的。 */
+    // 默认按路径表和基线里的摆放种类判，套用那一层会换成更细的。
     @FunctionalInterface
     public interface RestartPolicy {
         boolean restart(NativeKind kind, ResourceLocation id, String path);
@@ -79,20 +77,18 @@ public final class OverridesStore implements OverridesApi {
     private final Map<ResourceLocation, StructureRecord> structures = new TreeMap<>();
     private final Map<ResourceLocation, TemplateRecord> templates = new TreeMap<>();
     private final Map<ResourceLocation, PoolRecord> pools = new TreeMap<>();
-    // 原结构 → 承载结构，落盘
     private final Map<ResourceLocation, ResourceLocation> carriers = new TreeMap<>();
 
     private long counter;
     private final Map<String, Long> recordRevs = new HashMap<>();
     private final Map<String, Long> pathRevs = new HashMap<>();
-    // 这次运行里改过、要等重启的路径：kind|id → 路径
     private final Map<String, Set<String>> pendingRestart = new HashMap<>();
 
     private volatile OverridesSnapshot data = OverridesSnapshot.EMPTY;
     private volatile OverridesSnapshot published = OverridesSnapshot.EMPTY;
     private volatile boolean available = true;
     private BaselineData baseline = BaselineData.EMPTY;
-    // 基线到了才分新的承载编号：之前分的话，基线里已经没有的结构也会占号，和早先按基线筛过的编号对不上
+    // 基线到了才分新的承载编号：之前分的话，基线里已经没有的结构也会占号
     private boolean baselineSet;
     private RestartPolicy restartPolicy = this::defaultRestart;
     private volatile Predicate<ResourceLocation> lockedSets = id -> false;
@@ -120,10 +116,8 @@ public final class OverridesStore implements OverridesApi {
     }
 
 
-    /**
-     * 开服时当场读完。内容坏了改名成 .broken，按空表开服；读不出来就复制一份 .broken 留底再按空表开服，
-     * 连复制都不行就不再写这个文件。
-     */
+    // 内容坏了改名成 .broken，按空表开服；读不出来就复制一份 .broken 留底再按空表开服，
+    // 连复制都不行就不再写这个文件。
     public void load() {
         readFailed = false;
         writeBlocked = false;
@@ -247,10 +241,7 @@ public final class OverridesStore implements OverridesApi {
         return io.isDirect() ? task.get() : io.supply(task).join();
     }
 
-    /**
-     * 手改文件后 /sw reload：照开服的办法重读，修订号接着往上走，变了的记录都换新号。
-     * 文件读不出来时什么都不动（内存里的表照旧生效），返回原因；读成功返回 null。
-     */
+    // 文件读不出来时什么都不动，内存里的表照旧生效，返回原因；读成功返回 null。
     public @Nullable String reload() {
         ReadAttempt r = readText();
         if (r.error() != null) {
@@ -340,12 +331,10 @@ public final class OverridesStore implements OverridesApi {
         lockedSets = p == null ? id -> false : p;
     }
 
-    /** 测试里不经过结构库找顶替用的条目。 */
     public void setEntryLookup(Function<String, StructureEntry> lookup) {
         entries = lookup;
     }
 
-    /** 结构库变了：顶替用的条目可能删了或换了时机，重算顶替规则，变了才重发。 */
     public void libraryChanged() {
         if (structures.values().stream().noneMatch(r -> r.replacedBy() != null)) {
             return;
@@ -358,7 +347,6 @@ public final class OverridesStore implements OverridesApi {
     }
 
 
-    /** 表里的全部内容（不管可不可用），给清单和详情看。 */
     public OverridesSnapshot data() {
         return data;
     }
@@ -388,12 +376,10 @@ public final class OverridesStore implements OverridesApi {
         return writeBlocked;
     }
 
-    /** 这次开服留底的 .broken 文件名（可能带序号），没有为 null。 */
     public @Nullable String brokenFileName() {
         return brokenCopy == null ? null : brokenCopy.getFileName().toString();
     }
 
-    /** 文件坏了这件事只提示一次：第一个来问的拿到 true。 */
     public boolean takeBrokenNotice() {
         boolean v = brokenNoticePending;
         brokenNoticePending = false;
@@ -409,7 +395,6 @@ public final class OverridesStore implements OverridesApi {
         return pendingRestart.values().stream().anyMatch(s -> !s.isEmpty());
     }
 
-    /** 这条记录现在的扁平样子（路径 → 值），和 C2SNativeEdit.changesJson 同一种写法。没有记录是空对象。 */
     public JsonObject recordJson(NativeKind kind, ResourceLocation id) {
         return switch (kind) {
             case SET -> Flat.of(sets.getOrDefault(id, SetRecord.EMPTY));
@@ -587,7 +572,7 @@ public final class OverridesStore implements OverridesApi {
             case SET -> baseline.sets().containsKey(id);
             case STRUCTURE -> baseline.structures().containsKey(id);
             case GLOBAL -> true;
-            // 模板池不进基线（E9 自己认），这里只管路径合不合法
+            // 模板池不进基线，这里只管路径合不合法
             case POOL -> true;
         };
     }
@@ -601,7 +586,6 @@ public final class OverridesStore implements OverridesApi {
         };
     }
 
-    /** 要看基线才判得了的：间隔小于有效间距、权重的结构在不在集里、路径对这种摆放有没有意义、摆放类型不许换、顶替用的条目在不在。 */
     private List<FieldError> contextErrors(NativeKind kind, ResourceLocation id, JsonObject ch, JsonObject next,
                                            boolean fromPlayer) {
         List<FieldError> out = new ArrayList<>();
@@ -666,7 +650,6 @@ public final class OverridesStore implements OverridesApi {
         return v == null || v.isJsonNull() ? def : v.getAsInt();
     }
 
-    /** 17.4 表里「对哪种摆放有效」那一列。 */
     public static boolean applicable(BaselineData.SetBase b, String path) {
         PlacementKind k = b.kind();
         boolean random = k == PlacementKind.RANDOM_SPREAD || k == PlacementKind.RANDOM_SPREAD_OWN;
@@ -710,7 +693,6 @@ public final class OverridesStore implements OverridesApi {
     }
 
 
-    /** 整条恢复默认（详情头菜单、命令、删掉一条没找到的记录）。返回这条记录原来有没有东西。 */
     public boolean resetRecord(NativeKind kind, ResourceLocation id) {
         if (writeBlocked) {
             return false;
@@ -739,7 +721,7 @@ public final class OverridesStore implements OverridesApi {
         return had;
     }
 
-    /** 全部恢复默认：先把文件另存成 .bak（覆盖旧备份），再清空整张表。 */
+    // 先把文件另存成 .bak（覆盖旧备份），再清空整张表。
     public void resetAll() {
         if (writeBlocked) {
             return;
@@ -791,7 +773,7 @@ public final class OverridesStore implements OverridesApi {
         putTemplate(id, r);
     }
 
-    /** 模板记录只经内容那一条线写，不走路径白名单。r 为 null 表示删掉。 */
+    // 模板记录只经内容那一条线写，不走路径白名单。
     public void putTemplate(ResourceLocation template, @Nullable TemplateRecord r) {
         TemplateRecord old = r == null ? templates.remove(template) : templates.put(template, r);
         if (!Objects.equals(old, r)) {
@@ -855,11 +837,8 @@ public final class OverridesStore implements OverridesApi {
         SwServices.fireOverridesChanged(published);
     }
 
-    /**
-     * 原结构 → 承载结构一经分配就不变：已经生成的顶替建筑在区块里记的是承载结构的 ID，换了号 /locate 就找不到或认错。
-     * 记录没了、不再顶替时收回；顶替者换了生成时机的换到那一组重分。关掉的、条目暂时不在、基线里暂时没有的照样占着号。
-     * 新分的按原结构 ID 字典序拿这一组里最小的空号；早先没存过这张表的文件，这样分出来和原来现算的编号一样。
-     */
+    // 原结构 → 承载结构一经分配就不变：已经生成的顶替建筑在区块里记的是承载结构的 ID，换了号 /locate 就找不到或认错。
+    // 关掉的、条目暂时不在、基线里暂时没有的照样占着号；新分的按原结构 ID 字典序取这一组里最小的空号。
     private boolean assignCarriers() {
         boolean changed = false;
         for (java.util.Iterator<Map.Entry<ResourceLocation, ResourceLocation>> it = carriers.entrySet().iterator();
@@ -893,7 +872,6 @@ public final class OverridesStore implements OverridesApi {
         return changed;
     }
 
-    // 这条顶替眼下该不该生效：没关、基线里有、顶替用的条目在库里。生效时返回顶替者的生成时机
     private @Nullable WorkshopStage activeStage(ResourceLocation id, StructureRecord r) {
         if (r.replacedBy() == null || Boolean.FALSE.equals(r.enabled())) {
             return null;
@@ -921,7 +899,6 @@ public final class OverridesStore implements OverridesApi {
         return -1;
     }
 
-    /** 眼下生效的顶替：承载结构 → 规则。只出已经分到号的。 */
     private Map<ResourceLocation, SubRule> computeSubstitutes() {
         Map<ResourceLocation, SubRule> out = new LinkedHashMap<>();
         for (Map.Entry<ResourceLocation, ResourceLocation> e : carriers.entrySet()) {
@@ -943,7 +920,6 @@ public final class OverridesStore implements OverridesApi {
         return Map.copyOf(carriers);
     }
 
-    /** carrierId 的反查：不是承载结构 ID 返回 null。 */
     public static @Nullable WorkshopStage carrierStage(ResourceLocation carrier) {
         for (WorkshopStage s : WorkshopStage.values()) {
             String prefix = "substitute_" + s.getSerializedName() + "_";
@@ -986,10 +962,7 @@ public final class OverridesStore implements OverridesApi {
         return kind.name() + "|" + id;
     }
 
-    /**
-     * 记录和扁平的「路径 → 值」互转。默认值不出现在扁平表里；施加改动时 null 表示把这一项删掉（回到默认），
-     * 整个 weights 对象表示把权重整张换掉。
-     */
+    // 默认值不出现在扁平表里；施加改动时 null 表示把这一项删掉（回到默认），整个 weights 对象表示把权重整张换掉。
     public static final class Flat {
         private Flat() {
         }
@@ -1082,7 +1055,6 @@ public final class OverridesStore implements OverridesApi {
             return o;
         }
 
-        /** 在 current 上施加 changes，返回新的扁平表；不改两个参数。 */
         public static JsonObject apply(JsonObject current, JsonObject changes) {
             JsonObject o = current.deepCopy();
             for (Map.Entry<String, JsonElement> e : changes.entrySet()) {

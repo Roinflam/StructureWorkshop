@@ -1,6 +1,5 @@
 package pers.roinflam.structworkshop.terrainfit;
 
-/** 按世界种子和方块坐标的值噪声，值域 [-1, 1]，和区块无关。 */
 public final class FitNoise {
     private FitNoise() {
     }

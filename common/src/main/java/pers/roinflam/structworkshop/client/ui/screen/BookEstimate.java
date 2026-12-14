@@ -24,11 +24,7 @@ import pers.roinflam.structworkshop.data.PlacementMode;
 import pers.roinflam.structworkshop.data.RejectReason;
 import pers.roinflam.structworkshop.data.StructureEntry;
 
-/**
- * 图册的「在当前世界估算」：小标题；左边 51×51 示意图（褪色墨框 + 淡方格，红点），右隔 6 一列字：估算说明、
- * 「开始估算」可点文字（有未应用的修改时后面跟一句提示字），估算完的结果；整块下面隔 2 一行「以你为中心 2048 格」。
- * 还没估算时图上画按参数推的示意点，估算过就画真实的预测点。
- */
+// 还没估算时图上画按参数推的示意点，估算过就画真实的预测点。
 final class BookEstimate extends Paint {
     private static final float MAP = 51f, GAP = 6f, LH = BookPaper.LINE_H;
 
@@ -86,7 +82,6 @@ final class BookEstimate extends Paint {
         return e == null ? List.of() : UiText.wrap(SummaryText.estimateLine(e), textW(w), TextRole.BODY);
     }
 
-    /** 右边那列字的高：说明几行 + 隔 2 的链接行 + 每条结果一行（折行的按行算）。 */
     private float columnH(float w) {
         float h = lineWrap(w).size() * LH + 2f + LH;
         for (Line l : resultLines()) {
@@ -154,7 +149,6 @@ final class BookEstimate extends Paint {
         float w = fw();
         float y0 = (float) Math.floor(fy()) + BookPaper.SECTION_H;
         try (UiBatch b = UiBatch.begin(g)) {
-            // 小标题和 BookPaper.section 一样：上空 7，字后隔 4 一条淡线
             Component title = Names.t("pro.estimate.title");
             float sy = (float) Math.floor(fy()) + 7f;
             b.text(title, x, sy, TextRole.BODY, Ui.text(Tone.SECONDARY));
@@ -206,7 +200,7 @@ final class BookEstimate extends Paint {
         return d != null && d.dirty();
     }
 
-    /** 点画在框里 49×49；原型：区域边长 512 格以上的点 2×2，更密的 1×1。 */
+    // 区域边长 512 格以上的点 2×2，更密的 1×1
     private void paintDots(UiBatch b, float ix, float iy) {
         StructureEntry e = host.working();
         if (e == null || !e.enabled()) {

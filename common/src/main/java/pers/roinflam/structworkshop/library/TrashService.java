@@ -27,20 +27,15 @@ import org.slf4j.Logger;
 import pers.roinflam.structworkshop.data.EntryCodecs;
 import pers.roinflam.structworkshop.data.StructureEntry;
 
-/**
- * 回收站（设计 4.1、6.7）：删除 = 整对文件移到 trash/&lt;yyyyMMdd-HHmmss&gt;_&lt;id&gt;/，另写 deleted.json；
- * 恢复 = 移回 structures/（可换新 ID）；彻底删除 = 删目录。开服时清掉超期的回收站条目和多余的 history。
- * 内存改动在主线程，文件操作在 IO 线程；操作期间条目标成忙，别的改动先挡回去。
- */
+// 删除 = 整对文件移到 trash/<yyyyMMdd-HHmmss>_<id>/，另写 deleted.json；恢复 = 移回 structures/（可换新 ID）。
+// 内存改动在主线程，文件操作在 IO 线程；操作期间条目标成忙，别的改动先挡回去。
 public final class TrashService {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final DateTimeFormatter KEY_TIME = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
 
-    /** 回收站里的一项：键、原 ID、名称、谁删的、什么时候、还剩几天。 */
     public record TrashItem(String key, String id, String name, String by, long at, int daysLeft) {
     }
 
-    /** 操作结果：成功时 id 是落地后的结构 ID（恢复时可能换了新的）；失败时 error 是语言键（不带前缀）。 */
     public record Result(boolean ok, String id, @Nullable String error, String... args) {
         static Result ok(String id) {
             return new Result(true, id, null);
@@ -65,9 +60,7 @@ public final class TrashService {
         return store.layout();
     }
 
-    // ---- 删除 ----
-
-    /** 删进回收站。revoke 为真时把这个模板在本世界标成撤销（还没放完的 piece 跳过）。 */
+    // revoke 为真时把这个模板在本世界标成撤销（还没放完的 piece 跳过）
     public CompletableFuture<Result> delete(String id, String by, boolean revoke) {
         LibraryStore.StoredItem it = store.get(id);
         if (it == null) {
@@ -142,9 +135,6 @@ public final class TrashService {
         return dir;
     }
 
-    // ---- 恢复 ----
-
-    /** 恢复；newId 为空就用原 ID，原 ID 被占用时回 msg.id_taken，界面弹框让用户换一个。 */
     public CompletableFuture<Result> restore(String key, @Nullable String newId, String by) {
         String id = Ids.trashKeyId(key);
         if (id == null) {
@@ -216,9 +206,6 @@ public final class TrashService {
         return out;
     }
 
-    // ---- 彻底删除 ----
-
-    /** 彻底删除一项（key 非空）或清空回收站（key 为空）；返回删了几项。 */
     public CompletableFuture<Integer> purge(@Nullable String key) {
         CompletableFuture<Integer> out = new CompletableFuture<>();
         store.io().execute(() -> {
@@ -262,9 +249,7 @@ public final class TrashService {
         store.setTrashIds(ids);
     }
 
-    // ---- 列表 ----
-
-    /** 读回收站目录（目录很小，主线程、IO 线程都可以直接调）。按删除时间新的在前。 */
+    // 目录很小，主线程、IO 线程都可以直接调
     public List<TrashItem> listNow() {
         List<TrashItem> out = new ArrayList<>();
         Path t = layout().trash();
@@ -323,9 +308,6 @@ public final class TrashService {
         }
     }
 
-    // ---- 开服清理 ----
-
-    /** 开服时（IO 线程）：回收站里超过 trashKeepDays 的删掉；history 里超出 historyKeep 份、又不是当前模板的删掉。 */
     public void cleanup() {
         long cutoff = System.currentTimeMillis() - keepDays.getAsInt() * 86_400_000L;
         for (TrashItem t : listNow()) {
@@ -353,15 +335,13 @@ public final class TrashService {
         }
     }
 
-    /** 一个结构的 history 只留最新的 historyKeep 份（当前模板的哈希永远不删）。在 IO 线程上调。 */
+    // 当前模板的哈希永远不删；在 IO 线程上调
     public void pruneHistory(String id) {
         pruneHistory(id, currentHash(id));
     }
 
-    /**
-     * 同上，current 由调用方给：换模板时参数文件里还是旧哈希（马上就要改成新的），
-     * 拿它当「当前」会让刚挪进 history 的旧模板一直占着一份名额。
-     */
+    // current 由调用方给：换模板时参数文件里还是旧哈希（马上就要改成新的），
+    // 拿它当「当前」会让刚挪进 history 的旧模板一直占着一份名额。
     public void pruneHistory(String id, String current) {
         Path d = layout().history(id);
         if (!Files.isDirectory(d)) {

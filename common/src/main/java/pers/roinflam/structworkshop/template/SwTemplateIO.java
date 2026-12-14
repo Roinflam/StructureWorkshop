@@ -48,12 +48,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import pers.roinflam.structworkshop.core.SwIds;
 
-/**
- * .swt 模板文件的读写：gzip 压缩的 NBT，调色板 + 位压缩索引（设计 4.3）。
- *
- * <p>哈希是解压后整段 NBT 字节的 SHA-1 取前 64 位，写成 16 位小写十六进制。只在写出时算一次，
- * 之后谁也不重写这个文件，所以哈希永远和文件对得上。
- */
+// 哈希是解压后整段 NBT 字节的 SHA-1 取前 64 位，写成 16 位小写十六进制。
+// 只在写出时算一次，之后谁也不重写这个文件，所以哈希永远和文件对得上。
 public final class SwTemplateIO {
     /** 读取时解压后的字节上限，防坏文件。 */
     private static final long MAX_INFLATED = 2048L << 20;
@@ -140,12 +136,12 @@ public final class SwTemplateIO {
         return read(Files.readAllBytes(file));
     }
 
-    /** 读模板：版本比当前新就拒绝，旧的走 DataFixer 升级；调色板里不认识的方块标 missing，不会变成空气。 */
+    // 版本比当前新就拒绝，旧的走 DataFixer 升级；调色板里不认识的方块标 missing，不会变成空气。
     public static SwTemplate read(byte[] gzip) throws IOException {
         return read(gzip, null);
     }
 
-    /** 同 {@link #read(byte[])}，顺带交出文件里写的 DataVersion（没写或不是数字时给 -1），升级前取。 */
+    // 交出文件里写的 DataVersion（没写或不是数字时给 -1），升级前取。
     public static SwTemplate read(byte[] gzip, @Nullable IntConsumer dataVersion) throws IOException {
         byte[] bytes = inflate(gzip);
         String hash = hashBytes(bytes);
@@ -165,7 +161,7 @@ public final class SwTemplateIO {
         }
     }
 
-    /** 只解压、读出 NBT，不建模板（探测缺失方块只看调色板和方块数据，见设计 15.9 的 3-14）。 */
+    // 只解压、读出 NBT，不建模板：探测缺失方块只看调色板和方块数据。
     public static CompoundTag readRoot(byte[] gzip) throws IOException {
         byte[] bytes = inflate(gzip);
         try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(bytes))) {
@@ -175,10 +171,7 @@ public final class SwTemplateIO {
         }
     }
 
-    /**
-     * 读 NBT 用的计量器，超过 limit 字节就抛错。自己计数而不是 {@code new NbtAccounter(limit)}：
-     * 有的模组（如 kineticcore 的网络限制）会把所有非「不限」的计量器上限改成几 MB，大模板就读不回来了。
-     */
+    // 自己计数而不是 new NbtAccounter(limit)：有的模组会把所有非「不限」的计量器上限改成几 MB，大模板就读不回来了。
     public static NbtAccounter accounter(long limit) {
         return new NbtAccounter(0L) {
             private long used;
@@ -202,7 +195,6 @@ public final class SwTemplateIO {
         }
     }
 
-    /** 解压后字节的 SHA-1 前 64 位，16 位小写十六进制。 */
     public static String hashOf(byte[] gzip) throws IOException {
         return hashBytes(inflate(gzip));
     }
@@ -236,8 +228,6 @@ public final class SwTemplateIO {
             throw new IllegalStateException(e);
         }
     }
-
-    // ---- 解析 ----
 
     private static SwTemplate parse(CompoundTag root, String hash) throws IOException {
         if (!root.contains("SwFormat", Tag.TAG_ANY_NUMERIC) || root.getInt("SwFormat") > SwIds.TEMPLATE_FORMAT

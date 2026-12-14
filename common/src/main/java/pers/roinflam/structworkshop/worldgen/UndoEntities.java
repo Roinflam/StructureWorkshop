@@ -16,10 +16,7 @@ import net.minecraft.world.item.ItemStack;
 import pers.roinflam.structworkshop.platform.ItemView;
 import pers.roinflam.structworkshop.platform.Platform;
 
-/**
- * 撤销时收走当时放下的实体。运输矿车、运输船这类 discard 时会把里面的东西掉一地（DISCARDED 也算 shouldDestroy），
- * 所以放下时记一份物品、乘客、主人这些「有人动过才会变」的数据，撤销时一样的先清空再收，不一样的留着。
- */
+// 运输矿车、运输船这类 discard 时会把里面的东西掉一地（DISCARDED 也算 shouldDestroy），所以放下时记一份物品、乘客、主人这些「有人动过才会变」的数据，撤销时一样的先清空再收，不一样的留着
 final class UndoEntities {
     private static final String[] KEYS = {"Items", "Item", "ArmorItems", "HandItems", "SaddleItem", "ArmorItem",
             "DecorItem", "ChestedHorse", "Inventory", "Owner", "Tame", "CustomName", "Leash", "leash", "body_armor_item"};
@@ -55,11 +52,9 @@ final class UndoEntities {
         return fp.toString();
     }
 
-    /**
-     * 能不能收走。fingerprint 为 null 且 legacy 是旧记录：没法判断里面的东西是不是放下时那些，装着东西的一律留着，
-     * 其余照旧收走。先把一批都判完再收，免得先收的乘客让坐骑的乘客列表对不上。
-     * own 是同一条记录放出来的实体：乘客死了、下来了，或者换骑到同一批的别的载具上，载具都不算被动过，只有外来的乘客才算。
-     */
+    // fingerprint 为 null 且 legacy 是旧记录：没法判断里面的东西是不是放下时那些，装着东西的一律留着，其余照旧收走。
+    // 先把一批都判完再收，免得先收的乘客让坐骑的乘客列表对不上。
+    // own 是同一条记录放出来的实体：乘客死了、下来了，或者换骑到同一批的别的载具上，载具都不算被动过，只有外来的乘客才算
     static Outcome check(@Nullable Entity e, @Nullable String fingerprint, boolean legacy, Set<UUID> own) {
         if (e == null || e.isRemoved()) {
             return Outcome.GONE;
@@ -71,7 +66,7 @@ final class UndoEntities {
         return fingerprint != null && same(fingerprint, fingerprint(e), own) ? Outcome.OK : Outcome.CHANGED;
     }
 
-    /** 清空再收走；清不掉的（只许放不许拿的物品槽之类）宁可留着，也不让 discard 把它掉出来多一份。 */
+    // 清不掉的（只许放不许拿的物品槽之类）宁可留着，也不让 discard 把它掉出来多一份
     static boolean take(Entity e) {
         if (e instanceof Container c) {
             c.clearContent();
@@ -130,10 +125,8 @@ final class UndoEntities {
         return false;
     }
 
-    /**
-     * 只给模组实体用。原版容器实体的物品栏读一下就会生成战利品，已经由 Items 键管着；
-     * 生物的物品栏能力就是装备，discard 不掉装备，也已经由 ArmorItems / HandItems 管着。
-     */
+    // 只给模组实体用：原版容器实体的物品栏读一下就会生成战利品，已经由 Items 键管着；
+    // 生物的物品栏能力就是装备，discard 不掉装备，也已经由 ArmorItems / HandItems 管着
     @Nullable
     private static ItemView itemHandler(Entity e) {
         if (e instanceof Container || e instanceof LivingEntity) {

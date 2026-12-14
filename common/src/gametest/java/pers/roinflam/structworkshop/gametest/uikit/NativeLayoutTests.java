@@ -16,11 +16,6 @@ import pers.roinflam.structworkshop.client.ui.theme.LibraryLayout;
 import pers.roinflam.structworkshop.client.ui.theme.LibraryLayout.Slot;
 import pers.roinflam.structworkshop.client.ui.theme.WorkshopLayout;
 
-/**
- * 「我的结构 | 游戏内结构」来源切换在四套版式里的落点：够宽时给槽、不够时不给（进「…」菜单），
- * 给了就在窗口里、不压别的槽；「游戏内结构」来源下简易 / 专业、新建、导入、新建分类都不给槽。
- * 尺寸按 427×240、960×540 和最大窗口，外加各主题门槛两侧各一个宽度。
- */
 public final class NativeLayoutTests {
     private static final String EMPTY = "empty";
     /** 来源分段在倍数 2 时的实际字宽（中文两段 + 内边距）。 */
@@ -76,7 +71,6 @@ public final class NativeLayoutTests {
         }
     }
 
-    /** 每套版式给来源切换的门槛：工坊看窗口内宽，图册看是否摊开，经典看界面宽，进度看窗口宽。 */
     private static boolean expectSource(String name, LibraryLayout l, float uiW) {
         return switch (name) {
             case "工坊" -> l.inner().w() >= LibraryLayout.SOURCE_WORKSHOP_FROM;
@@ -115,7 +109,6 @@ public final class NativeLayoutTests {
                 }
             }
         }
-        // 960×540 时四套都给来源切换；427×240 时都不给
         for (Case c : cases()) {
             check(c.strategy().compute(new LayoutStrategy.Input(960f, 540f, false, false, false, false, bar(true)))
                     .has(Slot.SOURCE), c.name() + " 960×540 应有来源切换");
@@ -125,7 +118,6 @@ public final class NativeLayoutTests {
         helper.succeed();
     }
 
-    /** 没传来源切换的宽（旧调用方）时哪套都不给槽，别的槽和以前一样。 */
     @GameTest(template = EMPTY)
     public static void sourceSlotNotRequested(GameTestHelper helper) {
         LayoutStrategy.TopBar plain = new LayoutStrategy.TopBar(54f, 48f, 74f, 48f, 18f, 66f);

@@ -8,15 +8,12 @@ import java.util.Set;
 import javax.annotation.Nullable;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
-/**
- * 削高按一片区域算（DESIGN 19.5「削高」）：本区块加四周 cutWidth 格。
- * 每列先有一个能削到的下限（离结构每 2 格升 1 格），再从削不动的列往里推：一列不能比旁边削不动的列低，
- * 也不能比旁边削的列低半格以上。这样坡的外沿和原地面齐平，孤立的一列削不下去，削出的面相邻两列最多差 1 格。
- */
+// 每列先有一个能削到的下限，再从削不动的列往里推：一列不能比旁边削不动的列低，也不能比旁边削的列低半格以上。
+// 这样坡的外沿和原地面齐平，相邻两列最多差 1 格
 public final class CutField {
     @FunctionalInterface
     public interface Area {
-        /** 读不到（不在生成区域里）返回 null。返回的对象可以复用，用完一列再取下一列。 */
+        // 不在生成区域里返回 null；返回的对象会复用，用完一列再取下一列
         @Nullable
         ColumnAccess at(int x, int z);
     }
@@ -37,7 +34,6 @@ public final class CutField {
         return run(area, x0, z0, fits, keep, soft, p, seed, minY, true);
     }
 
-    /** write 为 false 时只算不写，返回本区块要削的列数（测试和排查用）。 */
     public static Result run(Area area, int x0, int z0, List<Fit> fits, List<BoundingBox> keep,
                              List<BoundingBox> soft, FitParams p, long seed, int minY, boolean write) {
         int[] heights = plan(area, x0, z0, fits, keep, soft, p, seed, minY);
@@ -64,7 +60,7 @@ public final class CutField {
         return new Result(cols, blocks);
     }
 
-    /** 本区块 16×16 列各削到多高（下标 lx·16 + lz，不削的是 NONE）；整个区块都不用削时返回 null。 */
+    // 下标 lx·16 + lz，不削的是 NONE
     @Nullable
     public static int[] plan(Area area, int x0, int z0, List<Fit> fits, List<BoundingBox> keep,
                              List<BoundingBox> soft, FitParams p, long seed, int minY) {
@@ -91,7 +87,6 @@ public final class CutField {
             }
         }
 
-        // 先看本区块有没有一列值得削，大多数区块到这里就结束
         boolean any = false;
         for (int lx = 0; lx < 16 && !any; lx++) {
             for (int lz = 0; lz < 16 && !any; lz++) {
@@ -144,7 +139,6 @@ public final class CutField {
             }
         }
 
-        // 只会往上抬，抬到原地面为止，几遍就收敛
         boolean changed = true;
         for (int pass = 0; changed && pass < 4 * n; pass++) {
             changed = false;

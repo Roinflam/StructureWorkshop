@@ -4,7 +4,6 @@ import com.mojang.serialization.Codec;
 import java.util.Locale;
 import net.minecraft.util.StringRepresentable;
 
-/** 试放模式。序列化名是小写下划线。 */
 public enum PlaceMode implements StringRepresentable {
     RULES, FORCE, CHECK, RAW;
 

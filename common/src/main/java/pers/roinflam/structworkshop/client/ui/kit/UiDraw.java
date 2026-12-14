@@ -1,5 +1,7 @@
 package pers.roinflam.structworkshop.client.ui.kit;
 
+import pers.roinflam.structworkshop.client.ui.theme.MoonlitKit;
+
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
@@ -14,36 +16,26 @@ import net.minecraft.resources.ResourceLocation;
 import org.joml.Matrix4f;
 import pers.roinflam.structworkshop.core.SwIds;
 
-/**
- * 圆角矩形、阴影、圆环这些形状的绘制（设计 10.5）。
- * 批版本往一个已经开着的 {@link UiBatch} 里加形状；GuiGraphics 版本各自开一批画完就关，批开着时调用抛 IllegalStateException。
- *
- * <p>抗锯齿靠半个物理像素的羽化边：实心部分的轮廓收进 px/2，再从这条轮廓（原色）到外扩 px/2 的轮廓（透明）拉一圈渐变。
- * 轴对齐的直边本身落在物理像素边界上，这样处理后直边照样锐利，只有圆弧和斜线是柔的。
- */
+// 抗锯齿靠半个物理像素的羽化边：实心部分的轮廓收进 px/2，再从这条轮廓到外扩 px/2 的轮廓（透明）拉一圈渐变。
+// 轴对齐的直边落在物理像素边界上，所以直边照样锐利，只有圆弧和斜线是柔的。
 public final class UiDraw {
-    /** 图标图集（设计 10.5）：512×512，16×16 格、每格 32 px，白色字形 + alpha。 */
+    // 512×512，16×16 格、每格 32 px，白色字形 + alpha
     public static final ResourceLocation ICONS = new ResourceLocation(SwIds.MODID, "textures/gui/icons.png");
 
-    /** 轮廓点的临时数组：一个圆角矩形最多 4 × 11 个点，圆最多 96 个点；只在渲染线程用。 */
+    // 一个圆角矩形最多 4 × 11 个点，圆最多 96 个点；只在渲染线程用
     private static final float[] PA = new float[2 * 128];
     private static final float[] PB = new float[2 * 128];
     private static final float[] PC = new float[2 * 128];
     private static final float[] PD = new float[2 * 128];
 
-    /** 图标用的缓冲（POSITION_COLOR_TEX / QUADS）。 */
     private static BufferBuilder iconBuffer;
 
     private UiDraw() {
     }
 
-    /** 登记到批里的一个图标。 */
     record IconOp(Matrix4f pose, UiIcon icon, float x, float y, float size, int argb) {
     }
 
-    // ================================================================ 整体不透明度
-
-    /** 之后画的所有东西（形状、字、图标）透明度再乘 alpha，和 {@link #popOpacity} 成对用；可以嵌套。 */
     public static void pushOpacity(float alpha) {
         Opacity.push(alpha);
     }
@@ -52,15 +44,16 @@ public final class UiDraw {
         Opacity.pop();
     }
 
-    /** 当前累计的整体不透明度。 */
     public static float opacity() {
         return Opacity.get();
     }
 
-    // ================================================================ 批版本
-
     public static void roundRect(UiBatch b, float x, float y, float w, float h, float r, int argb) {
         if (w <= 0f || h <= 0f || (argb >>> 24) == 0) {
+            return;
+        }
+        if (MoonlitKit.on()) {
+            MoonlitKit.block(b, x, y, w, h, pixelCut(r, w, h), argb);
             return;
         }
         float x0 = b.snap(x);
@@ -88,6 +81,10 @@ public final class UiDraw {
     public static void roundRectStroke(UiBatch b, float x, float y, float w, float h, float r, float thicknessPx,
                                        int argb) {
         if (w <= 0f || h <= 0f || (argb >>> 24) == 0 || thicknessPx <= 0f) {
+            return;
+        }
+        if (MoonlitKit.on()) {
+            MoonlitKit.outline(b, x, y, w, h, pixelCut(r, w, h), argb);
             return;
         }
         float x0 = b.snap(x);
@@ -119,6 +116,10 @@ public final class UiDraw {
 
     public static void roundRectGradientV(UiBatch b, float x, float y, float w, float h, float r, int top, int bottom) {
         if (w <= 0f || h <= 0f) {
+            return;
+        }
+        if (MoonlitKit.on()) {
+            pixelGradient(b, x, y, w, h, pixelCut(r, w, h), top, bottom);
             return;
         }
         float x0 = b.snap(x);
@@ -165,12 +166,14 @@ public final class UiDraw {
         return UiTheme.lerp(top, bottom, (y - y0) / h);
     }
 
-    /**
-     * 几何渐变阴影：形状下移 dy，从里面一圈原色（argb 自带透明度）向外 blur 渐变到透明。
-     * 衰减取近似高斯的二次曲线，分四圈，比一圈线性渐变柔和。
-     */
+    // 衰减取近似高斯的二次曲线，分四圈，比一圈线性渐变柔和
     public static void shadow(UiBatch b, float x, float y, float w, float h, float r, float blur, float dy, int argb) {
         if (w <= 0f || h <= 0f || (argb >>> 24) == 0) {
+            return;
+        }
+        if (MoonlitKit.on()) {
+            float o = Math.max(2f, Math.round(dy));
+            MoonlitKit.block(b, x + 2f, y + o, w, h, pixelCut(r, w, h), argb);
             return;
         }
         float yy = y + dy;
@@ -198,7 +201,6 @@ public final class UiDraw {
         }
     }
 
-    /** 用 {@link UiTheme.Shadow} 里的参数画阴影；baseAlphaColor 只取 RGB，透明度按规格。 */
     public static void shadow(UiBatch b, float x, float y, float w, float h, float r, UiTheme.Shadow spec) {
         int a = Math.round(spec.alpha() * 255f);
         shadow(b, x, y, w, h, r, spec.blur(), spec.dy(), a << 24);
@@ -216,15 +218,11 @@ public final class UiDraw {
         strip(b, PA, PB, cnt, argb, argb & 0xFFFFFF);
     }
 
-    /** 圆环：外半径 radius，往里 thicknessPx 个物理像素。 */
     public static void ring(UiBatch b, float cx, float cy, float radius, float thicknessPx, int argb) {
         arcBand(b, cx, cy, radius, thicknessPx, 0f, 360f, argb, true);
     }
 
-    /**
-     * 圆弧带：外半径 radius，往里 thicknessPx 个物理像素。角度 0° 朝右、顺时针为正（屏幕 y 向下），
-     * from 到 to 可以跨过 360°。两端是平头。
-     */
+    // 角度 0° 朝右、顺时针为正（屏幕 y 向下），from 到 to 可以跨过 360°
     public static void arc(UiBatch b, float cx, float cy, float radius, float thicknessPx, float fromDeg, float toDeg,
                            int argb) {
         arcBand(b, cx, cy, radius, thicknessPx, fromDeg, toDeg, argb, false);
@@ -259,7 +257,6 @@ public final class UiDraw {
         stripOpen(b, PC, PD, cnt, argb, clear, closed);
     }
 
-    /** 直线段，粗 thicknessPx 个物理像素，两侧羽化、两端平头。 */
     public static void line(UiBatch b, float x0, float y0, float x1, float y1, float thicknessPx, int argb) {
         float dx = x1 - x0;
         float dy = y1 - y0;
@@ -290,9 +287,12 @@ public final class UiDraw {
         }
     }
 
-    /** 虚线圆角框（「＋ 添加」那种胶囊用）：沿描边中线按 dash / gap（界面像素）切段。 */
     public static void dashedRoundRect(UiBatch b, float x, float y, float w, float h, float r, float thicknessPx,
                                        float dash, float gap, int argb) {
+        if (MoonlitKit.on()) {
+            pixelDashed(b, x, y, w, h, Math.max(1f, Math.round(dash)), Math.max(1f, Math.round(gap)), argb);
+            return;
+        }
         float px = b.px();
         float t = thicknessPx * px;
         float rr = Math.max(0f, Math.min(r, Math.min(w, h) / 2f));
@@ -326,7 +326,6 @@ public final class UiDraw {
         }
     }
 
-    /** 批里画转圈（加载中）：270° 的弧，每 0.9 秒转一圈；「减少动效」时不转。 */
     public static void spinner(UiBatch b, float cx, float cy, float radius, int argb) {
         float rot = 0f;
         if (!LayoutMath.reduceMotion()) {
@@ -336,10 +335,49 @@ public final class UiDraw {
         arc(b, cx, cy, radius, thick, rot, rot + 270f, argb);
     }
 
-    // ================================================================ 直接拿 GuiGraphics 画（批开着时抛 IllegalStateException）
+    private static int pixelCut(float r, float w, float h) {
+        if (r < 1f || Math.min(w, h) < 4f) {
+            return 0;
+        }
+        return r >= 3f && Math.min(w, h) >= 8f ? 2 : 1;
+    }
+
+    private static void pixelGradient(UiBatch b, float x0, float y0, float w0, float h0, int cut, int top, int bottom) {
+        float x = (float) Math.floor(x0), y = (float) Math.floor(y0);
+        float w = (float) Math.floor(x0 + w0) - x, h = (float) Math.floor(y0 + h0) - y;
+        for (int j = 0; j < h; j++) {
+            int in = j < cut ? cut - j : j >= h - cut ? cut - (int) (h - 1 - j) : 0;
+            int col = UiTheme.lerp(top, bottom, h <= 1f ? 0f : j / (h - 1f));
+            if (w - 2 * in > 0) {
+                b.quad(x + in, y + j, x + w - in, y + j + 1f, col);
+            }
+        }
+    }
+
+    private static void pixelDashed(UiBatch b, float x0, float y0, float w0, float h0, float dash, float gap, int argb) {
+        float x = (float) Math.floor(x0), y = (float) Math.floor(y0);
+        float w = (float) Math.floor(x0 + w0) - x, h = (float) Math.floor(y0 + h0) - y;
+        float period = dash + gap;
+        for (float i = 1f; i < w - 1f; i += period) {
+            float e = Math.min(w - 1f, i + dash);
+            b.quad(x + i, y, x + e, y + 1f, argb);
+            b.quad(x + i, y + h - 1f, x + e, y + h, argb);
+        }
+        for (float j = 1f; j < h - 1f; j += period) {
+            float e = Math.min(h - 1f, j + dash);
+            b.quad(x, y + j, x + 1f, y + e, argb);
+            b.quad(x + w - 1f, y + j, x + w, y + e, argb);
+        }
+    }
 
     public static void icon(GuiGraphics g, UiIcon icon, float x, float y, float size, int argb) {
         requireNoBatch("icon");
+        if (MoonlitKit.on()) {
+            try (UiBatch b = UiBatch.begin(g)) {
+                b.icon(icon, x, y, size, argb);
+            }
+            return;
+        }
         int c = Opacity.apply(argb);
         if ((c >>> 24) == 0) {
             return;
@@ -356,8 +394,6 @@ public final class UiDraw {
             spinner(b, cx, cy, radius, argb);
         }
     }
-
-    // ================================================================ 便捷版：各自开一批画完就结束
 
     public static void roundRect(GuiGraphics g, float x, float y, float w, float h, float r, int argb) {
         try (UiBatch b = UiBatch.begin(g)) {
@@ -379,9 +415,6 @@ public final class UiDraw {
         }
     }
 
-    // ================================================================ 图标提交
-
-    /** 一组图标一次提交：POSITION_COLOR_TEX 四边形配 position_color_tex 着色器，颜色就是图标的着色。 */
     static void drawIcons(List<IconOp> icons) {
         if (icons.isEmpty()) {
             return;
@@ -430,16 +463,10 @@ public final class UiDraw {
         RenderSystem.disableBlend();
     }
 
-    // ================================================================ 几何
-
     private static int circleSegments(float radius, float px) {
         return (int) Math.max(12, Math.min(96, Math.ceil(radius / px * 1.4f)));
     }
 
-    /**
-     * 圆角矩形外扩 offset（负数是内缩）后的轮廓，顺时针，从左上角开始；每个角 n 段（n = 0 时是尖角）。
-     * 返回点数。
-     */
     private static int contour(float[] out, float x, float y, float w, float h, float r, float offset, int n) {
         int k = 0;
         float rad = r + offset;
@@ -472,7 +499,6 @@ public final class UiDraw {
         return k / 2;
     }
 
-    /** 圆（或一段圆弧）上的点：n 段；closed 时首尾相接只放 n 个点，否则放 n + 1 个点。 */
     private static int circle(float[] out, float cx, float cy, float radius, int n, float fromDeg, float toDeg,
                               boolean closed) {
         int pts = closed ? n : n + 1;
@@ -486,7 +512,6 @@ public final class UiDraw {
         return pts;
     }
 
-    /** 以 (cx, cy) 为中心把凸轮廓扇形三角化。 */
     private static void fan(UiBatch b, float[] pts, int cnt, float cx, float cy, int argb) {
         for (int i = 0; i < cnt; i++) {
             int j = (i + 1) % cnt;
@@ -494,7 +519,6 @@ public final class UiDraw {
         }
     }
 
-    /** 两条点数相同的闭合轮廓之间拉一圈带子，内圈 ci、外圈 co。 */
     private static void strip(UiBatch b, float[] in, float[] out, int cnt, int ci, int co) {
         stripOpen(b, in, out, cnt, ci, co, true);
     }

@@ -47,18 +47,12 @@ import pers.roinflam.structworkshop.net.s2c.S2CCategoryResult;
 import pers.roinflam.structworkshop.net.s2c.S2CEditResult;
 import pers.roinflam.structworkshop.net.s2c.S2CLibraryChanged;
 
-/**
- * 分类表（设计 15.2）：建表和对账、五种操作、表文件的读写和损坏、权限、推送顺序、命令，以及旧数据里不合规的分类名。
- */
 public final class LibraryCategoryTests {
     private static final String EMPTY = "empty";
 
     private LibraryCategoryTests() {
     }
 
-    // ---- 工具 ----
-
-    /** 写一对文件，分类是 cat。 */
     private static StructureEntry put(Path root, String id, String cat, boolean enabled) throws Exception {
         StructureEntry e = LbKit.writePair(root, id, id, LbKit.sampleTemplate(0), enabled);
         StructureEntry.Meta m = e.meta();
@@ -110,7 +104,6 @@ public final class LibraryCategoryTests {
         p.server.getPlayerList().getOps().remove(p.getGameProfile());
     }
 
-    /** 发给某个人的包，按发送顺序。 */
     private static List<Object> to(LbKit.Rec out, ServerPlayer p) {
         synchronized (out) {
             List<Object> l = new ArrayList<>();
@@ -136,15 +129,11 @@ public final class LibraryCategoryTests {
         return l.stream().filter(type::isInstance).count();
     }
 
-    /** 关掉一个库但不删目录（重启用）。 */
     private static void stop(LbKit.Env env) {
         env.lib().stopping();
         env.lib().stopped();
     }
 
-    // ---- 1、2：建表、持久化 ----
-
-    /** 1. 没有表文件时开服：表 = 结构在用的分类按中文排序，文件已写出；结构文件一个没动。 */
     @GameTest(template = EMPTY)
     public static void bootstrapFromStructures(GameTestHelper helper) {
         LbKit.run(helper, () -> {
@@ -166,7 +155,6 @@ public final class LibraryCategoryTests {
         });
     }
 
-    /** 2. 新建的空分类重启后还在、位置不变。 */
     @GameTest(template = EMPTY)
     public static void createdCategoryPersists(GameTestHelper helper) {
         LbKit.run(helper, () -> {
@@ -185,9 +173,6 @@ public final class LibraryCategoryTests {
         });
     }
 
-    // ---- 3～8：五种操作 ----
-
-    /** 3、15. 改名：结构跟着改、revision + 1、记 meta.category；每个订阅者只收到一份表，且排在结构变动前面。 */
     @GameTest(template = EMPTY)
     public static void renameMovesStructuresAndPushesOnce(GameTestHelper helper) {
         LbKit.run(helper, () -> {
@@ -238,7 +223,6 @@ public final class LibraryCategoryTests {
         });
     }
 
-    /** 4. 改名撞上已有名（含只差大小写）、撞自带分类：回 EXISTS 带已有键，什么都不动；只改自己的大小写能成。 */
     @GameTest(template = EMPTY)
     public static void renameIntoExisting(GameTestHelper helper) {
         LbKit.run(helper, () -> {
@@ -270,7 +254,6 @@ public final class LibraryCategoryTests {
         });
     }
 
-    /** 5. 合并到自建、到自带、到未分类；删除：结构去向对，表项没了。 */
     @GameTest(template = EMPTY)
     public static void mergeAndDelete(GameTestHelper helper) {
         LbKit.run(helper, () -> {
@@ -309,7 +292,6 @@ public final class LibraryCategoryTests {
         });
     }
 
-    /** 6. 有只读结构时改名：PARTIAL、failed = 1，旧名重新出现在表尾，只读的还挂旧名。 */
     @GameTest(template = EMPTY)
     public static void renameWithReadOnlyIsPartial(GameTestHelper helper) {
         LbKit.run(helper, () -> {
@@ -334,7 +316,6 @@ public final class LibraryCategoryTests {
         });
     }
 
-    /** 7. 挪位置：挪到某项前面、挪到最后、目标不存在按最后；自带分类挪不了。 */
     @GameTest(template = EMPTY)
     public static void moveCategories(GameTestHelper helper) {
         LbKit.run(helper, () -> {
@@ -357,7 +338,6 @@ public final class LibraryCategoryTests {
         });
     }
 
-    /** 8. 不合规的名字回 INVALID；建满 256 个后回 FULL。 */
     @GameTest(template = EMPTY)
     public static void invalidNamesAndFull(GameTestHelper helper) {
         LbKit.run(helper, () -> {
@@ -380,7 +360,6 @@ public final class LibraryCategoryTests {
         });
     }
 
-    /** 8b. 新建、改名撞上自带分类的中英文显示名（不分大小写）：回 EXISTS 带那个自带分类的键，命令报同名。 */
     @GameTest(template = EMPTY)
     public static void presetDisplayNamesAreTaken(GameTestHelper helper) {
         LbKit.run(helper, () -> {
@@ -410,7 +389,6 @@ public final class LibraryCategoryTests {
         });
     }
 
-    /** 8c. 服务端那张自带分类显示名表和语言文件里的中英文一致。 */
     @GameTest(template = EMPTY)
     public static void presetNamesMatchLang(GameTestHelper helper) {
         LbKit.run(helper, () -> {
@@ -434,9 +412,6 @@ public final class LibraryCategoryTests {
         });
     }
 
-    // ---- 9～14：对账入口、文件、权限、命令、旧数据 ----
-
-    /** 9. 手放带新分类的文件再重载：表尾多一项；移动到分类带新名字：结构改了、表尾多一项；不合规的回 INVALID。 */
     @GameTest(template = EMPTY)
     public static void reloadAndSetCategoryAddToTable(GameTestHelper helper) {
         LbKit.run(helper, () -> {
@@ -461,7 +436,6 @@ public final class LibraryCategoryTests {
                 check(cat(env, "a").equals("@tower"), "自带分类键原样写进去");
                 h.handle(p, new C2SEntryAction(4, EntryAction.SET_CATEGORY, List.of("a"), "   "));
                 check(cat(env, "a").isEmpty(), "只有空白算未分类");
-                // 补丁里的分类也要合规
                 EditService.Outcome eo = env.lib().edits().patch("a", rev(env, "a"),
                         EditService.parseChanges("{\"meta.category\": \"x\\\"y\"}"), false, "t");
                 check(eo.status() == EditStatus.INVALID, "补丁写不合规的分类应 INVALID：" + eo.status());
@@ -473,7 +447,6 @@ public final class LibraryCategoryTests {
         });
     }
 
-    /** 10. 表文件写坏了再开服：改名成 .broken 留底，表按对账重建并写出好文件。 */
     @GameTest(template = EMPTY)
     public static void brokenTableFile(GameTestHelper helper) {
         LbKit.run(helper, () -> {
@@ -490,8 +463,6 @@ public final class LibraryCategoryTests {
             } finally {
                 LbKit.cleanup(env);
             }
-            // custom 不是字符串数组也算坏；带 BOM、有不认识的字段照常读，不认识的字段写回时留着
-            // （format 更大的不写回，见 newerFormatIsReadButNotWritten）
             Path root2 = LbKit.newRoot();
             Files.writeString(table(root2), "﻿{\"format\": 1, \"custom\": [\"甲\", \"@乙\", \"甲\", \" 丙\"],"
                     + " \"future\": {\"x\": 1}}", StandardCharsets.UTF_8);
@@ -517,7 +488,6 @@ public final class LibraryCategoryTests {
         });
     }
 
-    /** 11. 没有 edit 的人改表回 DENIED；有 view 的人订阅后先收到表；只有 edit 的人打开面板只收表、不订阅。 */
     @GameTest(template = EMPTY)
     public static void permissionsAndSubscribe(GameTestHelper helper) {
         LbKit.run(helper, () -> {
@@ -555,7 +525,6 @@ public final class LibraryCategoryTests {
         });
     }
 
-    /** 12. 命令：add / rename / merge / remove / move / list 各走一遍，带空格的名字和 "" 都能解析。 */
     @GameTest(template = EMPTY)
     public static void categoryCommands(GameTestHelper helper) {
         LbKit.run(helper, () -> {
@@ -590,7 +559,6 @@ public final class LibraryCategoryTests {
                 int all = CategoryCommands.list(lib).lines().size();
                 SwConfig.LIBRARY_PRESET_CATEGORIES.set(false);
                 int noPresets = CategoryCommands.list(lib).lines().size();
-                // 标题 + 五个自带 + 甲、乙 + 未分类
                 check(all == 1 + 5 + 2 + 1 && noPresets == all - 5, "list 行数：" + all + " / " + noPresets);
 
                 CommandDispatcher<CommandSourceStack> d = helper.getLevel().getServer().getCommands().getDispatcher();
@@ -608,7 +576,6 @@ public final class LibraryCategoryTests {
         });
     }
 
-    /** 13. 旧文件里带尾空格的分类：只有警告，照常可用；这个名字不进表。 */
     @GameTest(template = EMPTY)
     public static void legacyTrailingSpaceIsWarningOnly(GameTestHelper helper) {
         LbKit.run(helper, () -> {
@@ -622,7 +589,6 @@ public final class LibraryCategoryTests {
                         && f.severity() == Severity.WARNING), "应有分类名警告：" + probs);
                 check(!EntryValidator.hasErrors(probs) && it.usable(), "只是警告，结构照常可用：" + probs);
                 check(custom(env).isEmpty(), "不合规的名字不进表：" + custom(env));
-                // 改名能把它改走（键可以是有结构在用、表里没有的）
                 CategoryService.Outcome o = op(env, CategoryOp.RENAME, "村落 ", "村落");
                 check(o.status() == CategoryStatus.OK && cat(env, "a").equals("村落")
                         && custom(env).equals(List.of("村落")), "改名改走旧名：" + o + " " + custom(env));
@@ -632,7 +598,6 @@ public final class LibraryCategoryTests {
         });
     }
 
-    /** 14. 手改成 40 字的分类再重载不抛、订阅者照常收到变动、表里没有它；表文件写 300 个只留前 256 个。 */
     @GameTest(template = EMPTY)
     public static void oversizedNamesAndTable(GameTestHelper helper) {
         LbKit.run(helper, () -> {
@@ -657,7 +622,6 @@ public final class LibraryCategoryTests {
                 env.lib().store().reloadAll("", s -> { });
                 check(!env.out().of(S2CLibraryChanged.class).isEmpty(), "订阅者应照常收到变动");
                 check(!custom(env).contains("长".repeat(40)), "超长的名字不进表");
-                // 表满了，表外在用的名字照样能删掉（结构改成未分类）
                 CategoryService.Outcome o = op(env, CategoryOp.DELETE, "长".repeat(40), "");
                 check(o.status() == CategoryStatus.OK && cat(env, "a").isEmpty(), "表外的名字也能删：" + o);
             } finally {
@@ -668,7 +632,6 @@ public final class LibraryCategoryTests {
         });
     }
 
-    /** 15. 两个订阅者：一个人新建空分类、挪位置，另一个人都收到表（结构没变也推）。 */
     @GameTest(template = EMPTY)
     public static void tableOnlyChangesReachOthers(GameTestHelper helper) {
         LbKit.run(helper, () -> {
@@ -692,7 +655,6 @@ public final class LibraryCategoryTests {
                 S2CCategories last = (S2CCategories) to(env.out(), p2).get(to(env.out(), p2).size() - 1);
                 check(last.custom().equals(List.of("乙", "甲")), "挪位置后另一个人收到新顺序：" + last.custom());
                 check(env.lib().store().version() == version, "只改表不该换快照");
-                // 重复建、删不存在的：回包照旧，表不变
                 h.handle(p1, new C2SCategoryOp(4, CategoryOp.CREATE, "", "甲"));
                 check(env.out().last(S2CCategoryResult.class).status() == CategoryStatus.EXISTS, "重复建应 EXISTS");
             } finally {
@@ -705,9 +667,6 @@ public final class LibraryCategoryTests {
         });
     }
 
-    // ---- 设计找茬补的几条 ----
-
-    /** /sw reload 后手改的表文件生效；改坏了保留内存里的表并写回好文件。 */
     @GameTest(template = EMPTY)
     public static void reloadRereadsTableFile(GameTestHelper helper) {
         LbKit.run(helper, () -> {
@@ -733,7 +692,6 @@ public final class LibraryCategoryTests {
         });
     }
 
-    /** 旧版本留下的 @Home：按自建名处理（不归进未分类），能被改名、删除；JSON 语法错的结构跳过、算没改成。 */
     @GameTest(template = EMPTY)
     public static void legacyAtNameAndBrokenJson(GameTestHelper helper) {
         LbKit.run(helper, () -> {
@@ -760,8 +718,6 @@ public final class LibraryCategoryTests {
         });
     }
 
-    // ---- 边角情况 ----
-
     private static ServerPlayer subscriber(GameTestHelper helper, ServerNetHandlerImpl h) {
         ServerPlayer p = LbKit.player(helper);
         opLevel(p, 2);
@@ -774,7 +730,6 @@ public final class LibraryCategoryTests {
         LbKit.removePlayer(p);
     }
 
-    /** 开服后表一次没推过（库里没有自建分类）时改「自带分类」开关：在线的人收到新表；开关没变不重发。 */
     @GameTest(template = EMPTY)
     public static void presetToggleWithoutEarlierPush(GameTestHelper helper) {
         LbKit.run(helper, () -> {
@@ -799,7 +754,6 @@ public final class LibraryCategoryTests {
         });
     }
 
-    /** 把表外的旧名字 @Home 并进未分类：这次就推一份带改名的表，推完不留没发的改名记录。 */
     @GameTest(template = EMPTY)
     public static void mergeOutOfTableNamePushesRename(GameTestHelper helper) {
         LbKit.run(helper, () -> {
@@ -825,7 +779,6 @@ public final class LibraryCategoryTests {
         });
     }
 
-    /** 写表文件失败一次之后，下一次推送照样把文件补写出来。 */
     @GameTest(template = EMPTY)
     public static void tableWriteFailureIsRetried(GameTestHelper helper) {
         LbKit.run(helper, () -> {
@@ -839,7 +792,6 @@ public final class LibraryCategoryTests {
                 check(o.status() == CategoryStatus.OK, "新建应成功：" + o);
                 check(Files.isDirectory(file), "文件名应还被目录占着");
                 IoExecutor.deleteTree(file);
-                // 内容不变、只是开关变了的推送
                 SwConfig.LIBRARY_PRESET_CATEGORIES.set(!old);
                 env.lib().configReloaded();
                 check(Files.isRegularFile(file) && fileTable(env.root()).equals(List.of("甲")),
@@ -851,7 +803,6 @@ public final class LibraryCategoryTests {
         });
     }
 
-    /** 文件内容没变时 /sw reload：不重写文件（手写的注释留着），也不给订阅者重发表。 */
     @GameTest(template = EMPTY)
     public static void reloadUnchangedTableIsQuiet(GameTestHelper helper) {
         LbKit.run(helper, () -> {
@@ -876,7 +827,6 @@ public final class LibraryCategoryTests {
         });
     }
 
-    /** MERGE 的目标和 CREATE / RENAME 一样先去首尾空白。 */
     @GameTest(template = EMPTY)
     public static void mergeTargetIsStripped(GameTestHelper helper) {
         LbKit.run(helper, () -> {
@@ -892,7 +842,6 @@ public final class LibraryCategoryTests {
         });
     }
 
-    /** 零宽空格、方向控制符、行 / 段分隔符不能出现在分类名里。 */
     @GameTest(template = EMPTY)
     public static void invisibleCharsRejected(GameTestHelper helper) {
         LbKit.run(helper, () -> {
@@ -904,7 +853,6 @@ public final class LibraryCategoryTests {
         });
     }
 
-    /** 更新版本写的表（format 2）：照读，这次运行不写回，文件原样留着。 */
     @GameTest(template = EMPTY)
     public static void newerFormatIsReadButNotWritten(GameTestHelper helper) {
         LbKit.run(helper, () -> {

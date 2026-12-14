@@ -40,10 +40,6 @@ import pers.roinflam.structworkshop.data.FieldError;
 import pers.roinflam.structworkshop.data.NativeKind;
 import pers.roinflam.structworkshop.data.Severity;
 
-/**
- * 游戏内结构详情的一行一个字段，照 {@link ParamRows}：绑一个 (面板, Key)，按路径读草稿或详情、写进草稿，
- * 带「↺ 恢复默认」、说明脚注、错误和「重启后生效」。控件建一次，草稿或详情变了调 {@link #sync()}。
- */
 final class NativeParamRows {
     private final NativeDetailPanel panel;
     private final Key key;
@@ -87,8 +83,6 @@ final class NativeParamRows {
     boolean canEdit() {
         return ClientSession.can(key.kind() == NativeKind.GLOBAL ? Perm.ADMIN : Perm.EDIT) && st.available();
     }
-
-    // 取值和写回
 
     @Nullable
     JsonElement value(String path) {
@@ -136,7 +130,7 @@ final class NativeParamRows {
         set(path, a);
     }
 
-    /** 恢复成默认（草稿里记 JsonNull，提交时删掉这项改动）。 */
+    // 草稿里记 JsonNull，提交时删掉这项改动
     void reset(String path) {
         if (!canEdit() || detail() == null) {
             return;
@@ -149,21 +143,17 @@ final class NativeParamRows {
         return Names.t("native.param." + path);
     }
 
-    /** 路径里带 ID 的（weights.<结构ID>）标签和说明另用一个固定键。 */
+    // 路径里带结构 ID（weights.<id>）的，标签和说明另用一个固定键
     NativeParamRows labelAs(String path, String labelPath) {
         labelKeys.put(path, labelPath);
         return this;
     }
 
-    /** 控件下面的一行小字（实际值、占比这类），和「重启后生效」写在同一处；返回 null 不写。 */
     NativeParamRows note(String path, Supplier<Component> note) {
         notes.put(path, note);
         return this;
     }
 
-    // 行
-
-    /** 不直接对应一个路径的行（只读信息、倍率单设的数）：没有恢复默认和说明，只跟着权限变只读。 */
     FieldRow plainRow(String labelPath, SwWidget control) {
         FieldRow fr = new FieldRow(label(labelPath), control).showResetSlot(true).stackWhenPlain(true)
                 .proColumns(ParamRows.adv());
@@ -204,7 +194,6 @@ final class NativeParamRows {
         return ParamRows.errorText(panel.serverErrors(key, path), Severity.ERROR);
     }
 
-    /** 警告优先；没有警告时要重启才生效的字段写一行「重启后生效」。 */
     @Nullable
     private Component footnote(String path) {
         // 草稿里有没应用的改动（哪怕改的是倍率）时，服务端算的「重启后」已经不准，照常写
@@ -251,10 +240,7 @@ final class NativeParamRows {
                 .withStyle(s -> s.withColor(TextColor.fromRgb(Ui.text(Tone.WARNING) & 0xFFFFFF)));
     }
 
-    /**
-     * 服务端说重启后会变的项写两行：现在实际在用的值，和服务器重启后的值（同 /sw … info 的口径）。
-     * 没有要等重启的差别时返回 null。
-     */
+    // 服务端说重启后会变的项写两行：现在实际在用的值和重启后的值，同 /sw … info 的口径
     @Nullable
     static Component restartLines(@Nullable NativeDetail det, String path) {
         JsonElement later = det == null ? null : det.afterRestart(path);
@@ -294,8 +280,6 @@ final class NativeParamRows {
         return Ui.skin() instanceof BookSkin;
     }
 
-    // 各类控件
-
     FieldRow intNumber(String path, int min, int max, @Nullable Component unit) {
         SwNumberField nf = new SwNumberField(min, max, 1, true, unit,
                 v -> set(path, new JsonPrimitive((int) Math.round(v))));
@@ -327,7 +311,6 @@ final class NativeParamRows {
         return row(path, sl);
     }
 
-    /** 小数滑条（倍率），数字框按两位小数显示。 */
     FieldRow floatSlider(String path, double min, double max, SwSlider.Scale scale, double step, double[] snaps,
                          @Nullable Component unit) {
         if (book()) {
@@ -342,7 +325,6 @@ final class NativeParamRows {
         return row(path, sl);
     }
 
-    /** 只读的一行：值放不下时省略，悬停看全文。labelPath 照 native.param.<labelPath> 取标签。 */
     FieldRow info(String labelPath, Supplier<String> value) {
         SwLabel v = new SwLabel(Component.empty()).maxLines(1).color(Tone.SECONDARY);
         FieldRow fr = plainRow(labelPath, v);
@@ -354,7 +336,6 @@ final class NativeParamRows {
         return fr;
     }
 
-    /** 0..1 的小数按百分比显示。 */
     FieldRow percentSlider(String path, double step, double[] snapsPct) {
         if (book()) {
             return ruler(path, 0, 100, false, step >= 1, Component.literal("%"),
@@ -382,7 +363,6 @@ final class NativeParamRows {
         return row(path, t);
     }
 
-    /** 字符串取值的几选一（spread 的 linear / triangular、三选一的 default / on / off）。 */
     FieldRow stringSegmented(String path, List<String> values, Function<String, Component> label) {
         List<SwDropdown.Option<String>> opts = new ArrayList<>();
         for (String v : values) {
@@ -401,7 +381,6 @@ final class NativeParamRows {
         return row(path, seg);
     }
 
-    /** 字符串列表（ID 或 #标签）：可删的标签 + 「添加」，onAdd 负责弹选择器，选完调 setStrings。 */
     FieldRow stringChips(String path, @Nullable Runnable onAdd, Function<String, Component> label) {
         SwChipGroup<String> chips = new SwChipGroup<String>(v -> {
         }, null, v -> {
@@ -424,10 +403,8 @@ final class NativeParamRows {
         return row(path, chips);
     }
 
-    /**
-     * 多行 JSON（摆放整段）：解析成功才写草稿，失败时把解析错误交给 onError（框下写错，草稿不动）。
-     * 正在输入的框不被同步覆盖。
-     */
+    // 解析成功才写草稿，失败时把解析错误交给 onError，草稿不动
+    // 正在输入的框不被同步覆盖
     FieldRow jsonArea(String path, int minLines, int maxLines, Consumer<Component> onError) {
         SwTextArea ta = new SwTextArea(Component.empty(), 8192, v -> {
             try {

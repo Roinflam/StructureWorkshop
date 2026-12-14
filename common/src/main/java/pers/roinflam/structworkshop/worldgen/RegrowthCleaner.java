@@ -22,28 +22,14 @@ import pers.roinflam.structworkshop.data.PlaceAir;
 import pers.roinflam.structworkshop.data.StructureEntry;
 import pers.roinflam.structworkshop.template.SwTemplate;
 
-/**
- * 事后清树（设计 5.6「邻区块长进来的树」）：区块的 8 个邻居都跑完 FEATURES 之后，把邻区块的树长进结构里的部分清掉。
- * <p>
- * 逐格对照模板这一格「该是什么」，只动世界里现在是树木类（{@link #isTreeGrowth}）的格子：
- * <ul>
- *   <li>该是空的（模板是空气且空气规则不是 keep、完整度拿掉的格、头顶清理范围）→ 清成空气（树叶含水的留下水）；</li>
- *   <li>该是某个方块而现在是别的树木类方块 → 恢复成放置时会放的方块（老化 / 替换 / 方块实体照放置规则）；</li>
- *   <li>空位、忽略的方块、keep 空气、模板和头顶清理范围以外 → 不动。</li>
- * </ul>
- * 地面以下、结构外面、不是树木类的方块都不碰，所以和完整度、老化、废墟（故意缺块）不冲突。
- */
+// 逐格对照模板这一格「该是什么」，只动世界里现在是树木类的格子：该是空的（模板是空气且空气规则不是 keep、完整度拿掉的格、头顶清理范围）清成空气（树叶含水的留下水），该是某个方块而现在是别的树木类方块就恢复成放置时会放的方块。
+// 地面以下、结构外面、不是树木类的方块都不碰，所以和完整度、老化、废墟（故意缺块）不冲突；要等区块的 8 个邻居都跑完 FEATURES 之后才清
 public final class RegrowthCleaner {
-    /** 通知客户端、做邻居形状更新（贴着被清掉的原木的可可、藤蔓随之掉落，树叶重算距离），但不掉落物品。 */
+    // 做邻居形状更新（贴着被清掉的原木的可可、藤蔓随之掉落，树叶重算距离），但不掉落物品
     public static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_SUPPRESS_DROPS;
 
-    /** 树木类的方块标签：原木 / 菌柄、树叶、蜂巢 / 蜂箱、下界疣块（下界巨型菌）。 */
     public static final List<TagKey<Block>> TREE_TAGS = List.of(BlockTags.LOGS, BlockTags.LEAVES, BlockTags.BEEHIVES,
             BlockTags.WART_BLOCKS);
-    /**
-     * 树木类的单个方块：树的装饰物（藤蔓、可可、红树胎生苗、红树根和根上的苔藓地毯）、巨型蘑菇、
-     * 下界巨型菌的菌光体和垂泪藤。
-     */
     public static final List<Block> TREE_BLOCKS = List.of(Blocks.VINE, Blocks.COCOA, Blocks.MANGROVE_PROPAGULE,
             Blocks.MANGROVE_ROOTS, Blocks.MOSS_CARPET, Blocks.BROWN_MUSHROOM_BLOCK, Blocks.RED_MUSHROOM_BLOCK,
             Blocks.MUSHROOM_STEM, Blocks.SHROOMLIGHT, Blocks.WEEPING_VINES, Blocks.WEEPING_VINES_PLANT);
@@ -51,17 +37,12 @@ public final class RegrowthCleaner {
     private RegrowthCleaner() {
     }
 
-    /** 模板这一格对世界的要求。 */
     public enum Cell {
-        /** 不管：空位、忽略的方块、空气规则 keep、模板和头顶清理范围以外。 */
         KEEP,
-        /** 该是空的：模板空气（clear / keep_fluids）、完整度拿掉的格、头顶清理范围。 */
         EMPTY,
-        /** 该是某个方块。 */
         BLOCK
     }
 
-    /** 对一格要做的事。 */
     public enum Fix {
         NONE, CLEAR, RESTORE
     }
@@ -74,7 +55,6 @@ public final class RegrowthCleaner {
         }
     }
 
-    /** 是不是树长出来的方块（只有这些会被清理 / 替换）。 */
     public static boolean isTreeGrowth(BlockState s) {
         if (s.isAir()) {
             return false;
@@ -92,10 +72,7 @@ public final class RegrowthCleaner {
         return false;
     }
 
-    /**
-     * 判定：模板格要求 cell（BLOCK 时 expected 是放置时会放的方块），世界里现在是 current。
-     * current 不是树木类一律不动；BLOCK 格同一种方块算已经对了（树叶另看是不是被换成了会凋零的自然树叶）。
-     */
+    // BLOCK 时 expected 是放置时会放的方块；current 不是树木类一律不动，BLOCK 格同一种方块算已经对了（树叶另看是不是被换成了会凋零的自然树叶）
     public static Fix judge(Cell cell, @Nullable BlockState expected, BlockState current) {
         if (!isTreeGrowth(current)) {
             return Fix.NONE;
@@ -118,10 +95,8 @@ public final class RegrowthCleaner {
         return true;
     }
 
-    /**
-     * 世界格 (wx, wy, wz) 对应的模板要求。模板盒以内按模板；头顶清理范围（有结构方块的列、结构顶以上 height 格）算 EMPTY。
-     * expectedOut[0] 在 BLOCK 时填放置时会放的方块（未处理含水），beOut[0] 填模板方块实体（可能为 null）。
-     */
+    // 模板盒以内按模板；头顶清理范围（有结构方块的列、结构顶以上 height 格）算 EMPTY。
+    // expectedOut[0] 在 BLOCK 时填放置时会放的方块（未处理含水），beOut[0] 填模板方块实体（可能为 null）
     static Cell cellAt(SwTemplate t, PieceData d, PaletteRules pr, int wx, int wy, int wz, int[] loc,
                        BlockState[] expectedOut, CompoundTag[] beOut, int[] linOut) {
         BlockPos origin = d.origin();
@@ -163,9 +138,6 @@ public final class RegrowthCleaner {
         return Cell.BLOCK;
     }
 
-    /**
-     * 在 area（自然生成时是一个区块的范围）里清理一个 piece。只看 piece 盒和头顶清理范围与 area 的交集。
-     */
     public static Stats clean(SwTemplate t, PieceData d, WorldGenLevel level, BoundingBox area, int flags) {
         BoundingBox box = d.box();
         StructureEntry.Clear clear = d.terrain().clear();
@@ -225,7 +197,7 @@ public final class RegrowthCleaner {
         return new Stats(cleared, restored);
     }
 
-    /** 照放置时的写法放回模板方块（方块实体先放屏障请走旧的，再 load 模板里的数据）。 */
+    // 方块实体先放屏障请走旧的，再 load 模板里的数据
     static void restore(WorldGenLevel level, BlockPos at, BlockState cur, BlockState st,
                                 @Nullable CompoundTag beTag, PieceData d, Map<BlockPos, StructureEntry.LootOverride> overrides,
                                 BlockPos local, int lin, int flags) {

@@ -2,7 +2,6 @@ package pers.roinflam.structworkshop.data;
 
 import net.minecraft.network.FriendlyByteBuf;
 
-/** 游戏内结构列表里一个命名空间和它显示的模组名。 */
 public record NsLabel(String ns, String label) {
     public static final int MAX = 64;
 

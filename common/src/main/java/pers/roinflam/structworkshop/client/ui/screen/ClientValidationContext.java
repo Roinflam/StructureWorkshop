@@ -22,10 +22,7 @@ import pers.roinflam.structworkshop.data.Limits;
 import pers.roinflam.structworkshop.data.StructureEntry;
 import pers.roinflam.structworkshop.data.ValidationContext;
 
-/**
- * 客户端实时校验用的「当前游戏里有什么」：群系和维度取连接的注册表，方块取内置注册表；
- * 战利品表、结构集客户端看不到，一律回答「有」，免得误报（以服务端的校验为准）。
- */
+// 战利品表、结构集客户端看不到，一律回答「有」免得误报，以服务端的校验为准。
 public final class ClientValidationContext implements ValidationContext {
     private final List<StructureEntry> others;
 
@@ -85,7 +82,6 @@ public final class ClientValidationContext implements ValidationContext {
         return matchCount(reg.get(), where.biomes(), where.excludeBiomes());
     }
 
-    /** ∪包含 − ∪排除（包含空 = 全部）里的群系个数。 */
     public static int matchCount(Registry<Biome> reg, List<String> include, List<String> exclude) {
         Set<ResourceLocation> in = new HashSet<>();
         if (include.isEmpty()) {
@@ -101,7 +97,6 @@ public final class ClientValidationContext implements ValidationContext {
         return in.size();
     }
 
-    /** 一个「ID 或 #标签」对应的群系 ID 集合。 */
     public static Set<ResourceLocation> resolve(Registry<Biome> reg, String ref) {
         Set<ResourceLocation> out = new HashSet<>();
         if (ref.startsWith("#")) {

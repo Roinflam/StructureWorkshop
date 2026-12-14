@@ -106,11 +106,8 @@ import pers.roinflam.structworkshop.service.ServerNetHandler;
 import pers.roinflam.structworkshop.service.WorldgenService;
 import pers.roinflam.structworkshop.template.SwTemplate;
 
-/**
- * 第七节所有客户端包的服务端处理。每个包都先过通用检查（设计 7、6.7）：权限在服务端重新查，
- * 限流每人每秒 30 个、突发 60 个（上传分片不计），限流命中和处理时出异常都不悄悄丢——带 reqId 的回
- * S2CRequestFailed，客户端那边的请求就此结束等待。没有权限时回各自的 DENIED，不改任何状态。
- */
+// 每个包都先过通用检查：权限在服务端重新查，限流每人每秒 30 个、突发 60 个（上传分片不计）。
+// 限流命中和处理时出异常都不悄悄丢：带 reqId 的回 S2CRequestFailed，客户端那边的请求就此结束等待；没有权限时回各自的 DENIED，不改任何状态。
 public final class ServerNetHandlerImpl implements ServerNetHandler {
     private static final Logger LOGGER = LogUtils.getLogger();
     public static final double RATE_PER_SECOND = 30.0;
@@ -127,9 +124,6 @@ public final class ServerNetHandlerImpl implements ServerNetHandler {
         this.libs = libs;
     }
 
-    // ---- 通用检查 ----
-
-    /** 令牌桶：容量 60，每秒回 30 个。 */
     boolean admit(UUID player) {
         long now = System.nanoTime();
         double[] b = buckets.computeIfAbsent(player, k -> new double[]{BURST, now});
@@ -145,7 +139,6 @@ public final class ServerNetHandlerImpl implements ServerNetHandler {
         }
     }
 
-    /** 测试用：把某人的令牌桶填满（前一个测试刷光了也不影响下一个）。 */
     public void resetLimits(UUID player) {
         buckets.remove(player);
         cooldowns.remove(player);
@@ -163,7 +156,6 @@ public final class ServerNetHandlerImpl implements ServerNetHandler {
         lib.out.send(p, new S2CToast(kind, tr(key, args), true));
     }
 
-    /** 处理一个带 reqId 的包：没有库、被限流、出异常都回失败包。 */
     private void withReq(ServerPlayer p, int reqId, Handler body) {
         Library lib = libs.get();
         if (lib == null) {
@@ -182,7 +174,6 @@ public final class ServerNetHandlerImpl implements ServerNetHandler {
         }
     }
 
-    /** 不带 reqId 的包：限流时给个提示，异常只记日志。 */
     private void noReq(ServerPlayer p, boolean limited, Handler body) {
         Library lib = libs.get();
         if (lib == null) {
@@ -207,8 +198,6 @@ public final class ServerNetHandlerImpl implements ServerNetHandler {
     private static String by(ServerPlayer p) {
         return p.getGameProfile().getName();
     }
-
-    // ---- 选区 ----
 
     @Override
     public void handle(ServerPlayer sender, C2SSetPoint msg) {
@@ -251,8 +240,7 @@ public final class ServerNetHandlerImpl implements ServerNetHandler {
                 return;
             }
             if (msg.open() && !lib.subs.subscribed(sender.getUUID())) {
-                // 先发分类表，再照常等列表请求（设计 15.2「同步」）。已经订阅的人连发打开不再回表：
-                // 表变了会推给他，重发只是白占带宽
+                // 先发分类表，再照常等列表请求。已经订阅的人连发打开不再回表：表变了会推给他，重发只是白占带宽
                 lib.subs.sendCategories(sender);
                 NativeNet.sendState(lib, sender);
                 SwServices.terrainFit().onSubscribe(sender);
@@ -260,8 +248,6 @@ public final class ServerNetHandlerImpl implements ServerNetHandler {
             lib.subs.setOpen(sender, msg.open());
         });
     }
-
-    // ---- 列表与详情 ----
 
     @Override
     public void handle(ServerPlayer sender, C2SListRequest msg) {
@@ -312,10 +298,8 @@ public final class ServerNetHandlerImpl implements ServerNetHandler {
         return list.size() > max ? List.copyOf(list.subList(0, max)) : List.copyOf(list);
     }
 
-    /**
-     * 自定义载荷原版上限 1 MB，Forge 和 Fabric 都不替它拆包，候选项按条数截完还可能超（按各字段的字符上限算，最坏约 7 MB），
-     * 再按编码后的字节截一次：条目变少，线格式不变。
-     */
+    // 自定义载荷原版上限 1 MB，Forge 和 Fabric 都不替它拆包，候选项按条数截完还可能超（按各字段的字符上限算，最坏约 7 MB），
+    // 再按编码后的字节截一次：条目变少，线格式不变。
     static List<LookupEntry> capBytes(List<LookupEntry> list) {
         FriendlyByteBuf tmp = new FriendlyByteBuf(Unpooled.buffer(512));
         long total = 0;
@@ -336,8 +320,6 @@ public final class ServerNetHandlerImpl implements ServerNetHandler {
 
     // 留出包头和 reqId / kind / 条数的余量
     private static final int LOOKUP_MAX_BYTES = 1_000_000;
-
-    // ---- 修改 ----
 
     @Override
     public void handle(ServerPlayer sender, C2SEntryEdit msg) {
@@ -385,7 +367,6 @@ public final class ServerNetHandlerImpl implements ServerNetHandler {
         return id.length() > S2CEditResult.MAX_ID ? id.substring(0, S2CEditResult.MAX_ID) : id;
     }
 
-    /** 操作成功后的回包：单个结构时带上它最新的整份参数。 */
     private static void okResult(Library lib, ServerPlayer p, int reqId, String id, List<FieldError> errors) {
         LibraryStore.StoredItem it = lib.store.get(id);
         String json = EditService.currentJson(it);
@@ -621,8 +602,6 @@ public final class ServerNetHandlerImpl implements ServerNetHandler {
         });
     }
 
-    // ---- 保存 ----
-
     @Override
     public void handle(ServerPlayer sender, C2SSaveRequest msg) {
         withReq(sender, msg.reqId(), lib -> {
@@ -644,8 +623,6 @@ public final class ServerNetHandlerImpl implements ServerNetHandler {
                     });
         });
     }
-
-    // ---- 模板传输 ----
 
     @Override
     public void handle(ServerPlayer sender, C2STemplateRequest msg) {
@@ -685,9 +662,6 @@ public final class ServerNetHandlerImpl implements ServerNetHandler {
         });
     }
 
-    // ---- 试放、撤销、定位、估算（交给世界生成模块） ----
-
-    /** 已存参数套上客户端发来的草稿补丁（不含 template.*），过校验器；有错误级问题抛异常。 */
     static StructureEntry draft(Library lib, StructureEntry base, @Nullable String changesJson)
             throws DraftException {
         if (changesJson == null || changesJson.isBlank()) {
@@ -820,7 +794,6 @@ public final class ServerNetHandlerImpl implements ServerNetHandler {
         });
     }
 
-    /** 冷却：slot 0 定位、1 估算。没过冷却返回 false。 */
     private boolean cooled(UUID player, int slot, long ms) {
         long now = System.currentTimeMillis();
         long[] c = cooldowns.computeIfAbsent(player, k -> new long[2]);
@@ -950,8 +923,6 @@ public final class ServerNetHandlerImpl implements ServerNetHandler {
         lib.transfers.cancel(sender, msg.reqId());
     }
 
-    // ---- 选择器数据 ----
-
     @Override
     public void handle(ServerPlayer sender, C2SLookup msg) {
         withReq(sender, msg.reqId(), lib -> {
@@ -1007,8 +978,6 @@ public final class ServerNetHandlerImpl implements ServerNetHandler {
         return out;
     }
 
-    // ---- 上传 ----
-
     @Override
     public void handle(ServerPlayer sender, C2SUploadBegin msg) {
         withReq(sender, msg.reqId(), lib -> {
@@ -1029,8 +998,6 @@ public final class ServerNetHandlerImpl implements ServerNetHandler {
         });
     }
 
-    // ---- 分类表 ----
-
     @Override
     public void handle(ServerPlayer sender, C2SCategoryOp msg) {
         withReq(sender, msg.reqId(), lib -> {
@@ -1049,11 +1016,8 @@ public final class ServerNetHandlerImpl implements ServerNetHandler {
         });
     }
 
-    // ---- 容器清单（设计 15.3「容器清单」） ----
-
-    /** 方块 → 能不能用战利品表；要新建方块实体实例，只在主线程上算，按方块记下。 */
+    // 要新建方块实体实例，只在主线程上算，按方块记下
     private final Map<net.minecraft.resources.ResourceLocation, Boolean> lootableCache = new HashMap<>();
-    /** 清单不在手上、正排在 IO 线程上补算的人；每人同时只许一个。 */
     private final Set<UUID> containerReads = new HashSet<>();
 
     @Override
@@ -1116,14 +1080,10 @@ public final class ServerNetHandlerImpl implements ServerNetHandler {
         lib.out.send(p, new S2CContainers(reqId, id, hash, l.total(), items));
     }
 
-    // ---- 缺失方块的探测和应用（设计 15.4「网络流程」） ----
-
-    /** 去掉重复的名字，保留第一次出现的顺序；回包的 items 和它一一对应。 */
     private static List<String> distinct(List<String> names) {
         return List.copyOf(new java.util.LinkedHashSet<>(names));
     }
 
-    /** 占上这个人的缺失方块任务；已经有一个在跑时回 BUSY 并返回 false。 */
     private static boolean claimRemap(Library lib, ServerPlayer p, int reqId) {
         if (lib.remapJobs.putIfAbsent(p.getUUID(), reqId) != null) {
             failed(lib, p, reqId, ReqError.BUSY, "msg.remap_running");
@@ -1244,8 +1204,6 @@ public final class ServerNetHandlerImpl implements ServerNetHandler {
             }));
         });
     }
-
-    // ---- 游戏内结构、地形贴合（权限和具体处理都在各自模块里） ----
 
     @Override
     public void handle(ServerPlayer sender, C2SNativeList msg) {

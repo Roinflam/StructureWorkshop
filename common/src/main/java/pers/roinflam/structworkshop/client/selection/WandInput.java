@@ -28,19 +28,13 @@ import pers.roinflam.structworkshop.net.SwNetwork;
 import pers.roinflam.structworkshop.net.c2s.C2SSelectionOp;
 import pers.roinflam.structworkshop.net.c2s.C2SSetPoint;
 
-/**
- * 选区杖的操作（设计 10.8 的操作表），全部在客户端拦下原版的攻击 / 使用 / 滚轮，自己发包，服务端校验后回 S2CSelection。
- *
- * <p>攻击 / 使用键的交互事件不只在按下时发：对着方块按住左键时 continueAttack 每 tick 都发一次（取消时若要挥手还会加敲方块的粒子），
- * 按住右键时 startUseItem 每 4 tick 重发一次。所以自己做按下沿：每 tick 开头采样按键，只有松开后第一次事件才真正处理并挥手，
- * 其余的只取消、不挥手、不发包。滚轮在一个 tick 里攒起来，tick 末尾合成一个包发。
- */
+// 攻击 / 使用键的交互事件不只在按下时发：对着方块按住左键时 continueAttack 每 tick 都发一次（取消时若要挥手还会加敲方块的粒子），按住右键时 startUseItem 每 4 tick 重发一次。
+// 所以自己做按下沿：每 tick 开头采样按键，只有松开后第一次事件才处理并挥手，其余的只取消、不挥手、不发包；滚轮在一个 tick 里攒起来，tick 末尾合成一个包发
 final class WandInput {
     private static final SelectionMath.PressGate ATTACK = new SelectionMath.PressGate();
     private static final SelectionMath.PressGate USE = new SelectionMath.PressGate();
     private static final SelectionMath.RepeatFilter REPEAT = new SelectionMath.RepeatFilter();
     private static final SelectionMath.OpCoalescer OPS = new SelectionMath.OpCoalescer();
-    /** 没权限 / 选区不完整这类提示，滚轮连续滚时别刷屏。 */
     private static final long HINT_COOLDOWN_MS = 1500L;
     private static long lastHintMs = Long.MIN_VALUE;
 
@@ -54,8 +48,6 @@ final class WandInput {
     static boolean holdsWandAnyHand(Player p) {
         return holdsWand(p, InteractionHand.MAIN_HAND) || holdsWand(p, InteractionHand.OFF_HAND);
     }
-
-    // ---- tick ----
 
     // 在 handleKeybinds 之前采样：按键松开才让下一次按下生效
     static void onClientTickStart() {
@@ -84,7 +76,6 @@ final class WandInput {
         updateGhost(mc, player);
     }
 
-    /** 只设了一个点、手里拿着杖时，每 tick 找一次准星指着的方块，给渲染画「右键之后会是什么样」的虚影盒。 */
     private static void updateGhost(Minecraft mc, LocalPlayer player) {
         SelectionBox sel = ClientSelection.INSTANCE.current();
         BlockPos target = null;
@@ -95,8 +86,6 @@ final class WandInput {
         }
         ClientSelection.INSTANCE.setGhostTarget(target);
     }
-
-    // ---- 攻击 / 使用 ----
 
     static SwClientEntry.Intercept onInteraction(boolean attack, boolean useItem, InteractionHand hand) {
         Minecraft mc = Minecraft.getInstance();
@@ -119,7 +108,6 @@ final class WandInput {
         return act(mc, player, attack) ? SwClientEntry.Intercept.CANCEL_AND_SWING : SwClientEntry.Intercept.CANCEL;
     }
 
-    /** 处理一次按下；返回要不要挥手（被当成重复点击吞掉的不挥）。 */
     private static boolean act(Minecraft mc, LocalPlayer player, boolean attack) {
         boolean sneak = player.isShiftKeyDown();
         if (!attack && sneak) {
@@ -157,10 +145,8 @@ final class WandInput {
     record Pick(BlockPos pos, PickMode mode) {
     }
 
-    /**
-     * 选点：准星在交互距离内对着方块就是 CLICK；否则沿视线找 farPickRange（不超过服务端的 maxPickDistance）内第一个非空气方块，
-     * 是 FAR。实体挡着也不算，直接看后面的方块。
-     */
+    // 准星在交互距离内对着方块就是 CLICK；否则沿视线找 farPickRange（不超过服务端的 maxPickDistance）内第一个非空气方块，是 FAR。
+    // 实体挡着也不算，直接看后面的方块
     @Nullable
     static Pick pick(Minecraft mc, LocalPlayer player) {
         ClientLevel level = mc.level;
@@ -190,9 +176,6 @@ final class WandInput {
         return Math.max(1, Math.min(range, ClientSession.limits().maxPickDistance()));
     }
 
-    // ---- 滚轮 ----
-
-    /** 返回 true 表示这次滚轮归选区。 */
     static boolean onScroll(double delta) {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
@@ -215,10 +198,7 @@ final class WandInput {
         return true;
     }
 
-    /**
-     * 朝视线方向（reverse 为真时朝反方向）排一格选区操作，tick 末尾合并发出。
-     * 没权限、选区不完整时只提示；收缩到这个方向只剩一格厚时不再发。
-     */
+    // 没权限、选区不完整时只提示；收缩到这个方向只剩一格厚时不再发
     static void queueLookOp(SelOp op, boolean reverse) {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
@@ -251,7 +231,7 @@ final class WandInput {
         OPS.add(op, dir, 1);
     }
 
-    /** 弹一条提示；force 为假时同类提示 1.5 秒内只弹一次（滚轮、按键连按别刷屏）。 */
+    // force 为假时同类提示 1.5 秒内只弹一次，滚轮、按键连按别刷屏
     private static void hint(ToastKind kind, Component msg, boolean force) {
         long now = Util.getMillis();
         if (!force && lastHintMs != Long.MIN_VALUE && now - lastHintMs < HINT_COOLDOWN_MS) {
@@ -261,7 +241,6 @@ final class WandInput {
         SwClientServices.toasts().show(kind, msg, true);
     }
 
-    /** 断开连接时清掉攒着的状态。 */
     static void reset() {
         ATTACK.reset();
         USE.reset();

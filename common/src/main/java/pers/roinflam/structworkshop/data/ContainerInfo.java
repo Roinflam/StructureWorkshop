@@ -4,11 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 
-/**
- * 容器清单里的一项（设计 15.3「容器清单」、15.5 第 40 号）：模板坐标、方块、能不能用战利品表、
- * Items 里几格、各格数量之和、模板里自带的战利品表（没有是空串）。
- * block 和 table 都是 ResourceLocation 写法（只有 ASCII），各不超过 {@link #MAX_ID} 个字符。
- */
+// block 和 table 都是 ResourceLocation 写法（只有 ASCII），各不超过 MAX_ID 个字符
 public record ContainerInfo(BlockPos pos, ResourceLocation block, boolean lootable, int stacks, int count,
                             String table) {
     public static final int MAX_ID = 256;

@@ -26,10 +26,7 @@ import pers.roinflam.structworkshop.library.LibraryStore;
 import pers.roinflam.structworkshop.library.NbtImporter;
 import pers.roinflam.structworkshop.template.SwTemplate;
 
-/**
- * 把游戏里的模板、取样出来的结构直接建成库条目（不经过保存框）。新条目停用、带 origin，
- * 拼图方块、数据模式的结构方块、空气原样留着，模板里没写到的格子是空位。
- */
+// 新条目停用、带 origin，拼图方块、数据模式的结构方块、空气原样留着，模板里没写到的格子是空位。
 public final class AdoptService {
     private static final Logger LOGGER = LogUtils.getLogger();
     // 选好 ID、文件还没写完的这段时间里占着，免得两次拿进库撞到同一个 ID；只在主线程上碰
@@ -38,7 +35,6 @@ public final class AdoptService {
     private AdoptService() {
     }
 
-    /** 库里 origin 指向这个模板 / 结构的条目，按 ID 排第一个；没有返回 null。 */
     public static @Nullable String findAdopted(Library lib, String kind, ResourceLocation id) {
         String best = null;
         String want = id.toString();
@@ -52,7 +48,6 @@ public final class AdoptService {
         return best;
     }
 
-    /** 同一个模板已经拿进过库就直接给那个条目。 */
     public static CompletableFuture<ContentResult> adopt(Library lib, MinecraftServer server, ResourceLocation tpl,
                                                          @Nullable String wantedId, String by) {
         String existing = findAdopted(lib, StructureEntry.Origin.KIND_TEMPLATE, tpl);
@@ -72,11 +67,9 @@ public final class AdoptService {
         }, lib.main());
     }
 
-    /** tag 和 failure 正好一个不为 null。 */
     record Read(@Nullable CompoundTag tag, @Nullable ContentResult failure) {
     }
 
-    /** 在后台线程上读游戏里的模板；没找到、太大、读坏了都变成给玩家看的结果，原因写进日志。 */
     static CompletableFuture<Read> readAsync(MinecraftServer server, ResourceLocation tpl) {
         return CompletableFuture.supplyAsync(() -> {
             try {
@@ -103,16 +96,13 @@ public final class AdoptService {
         return i < 0 ? p : p.substring(i + 1);
     }
 
-    /**
-     * 主线程上调。template 和 rawNbt 二选一：给了 rawNbt 就在 IO 线程上照导入 .nbt 的办法解析。
-     */
+    // 主线程上调；template 和 rawNbt 二选一，给了 rawNbt 就在 IO 线程上照导入 .nbt 的办法解析。
     public static CompletableFuture<ContentResult> create(Library lib, @Nullable SwTemplate template,
                                                           @Nullable CompoundTag rawNbt, StructureEntry.Origin origin,
                                                           String name, @Nullable String wantedId, String by) {
         return create(lib, template, rawNbt, id -> origin, name, wantedId, by);
     }
 
-    /** 来源要用到新条目 ID 时（照池里小块新做的那种）用这个。 */
     public static CompletableFuture<ContentResult> create(Library lib, @Nullable SwTemplate template,
                                                           @Nullable CompoundTag rawNbt,
                                                           Function<String, StructureEntry.Origin> originOf,
