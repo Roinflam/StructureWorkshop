@@ -10,7 +10,6 @@ import javax.annotation.Nullable;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 
-/** 确认框：一问两按钮（可带一个勾选项），或者三选一之类的多按钮选择。 */
 public final class ConfirmModal extends SwModal {
     private final Component bodyText;
     @Nullable
@@ -31,7 +30,6 @@ public final class ConfirmModal extends SwModal {
                          @Nullable Component checkboxLabel, @Nullable BooleanConsumer onConfirm,
                          List<Component> choiceLabels, int dangerIndex, @Nullable IntConsumer onChoice) {
         super(title, 220f);
-        // 经典菜单的正文最宽 300（原型笔记确认框一行）
         widthFor(pers.roinflam.structworkshop.client.ui.theme.UiThemeId.CLASSIC, 300f);
         this.bodyText = bodyText;
         this.confirmLabel = confirmLabel;
@@ -43,17 +41,14 @@ public final class ConfirmModal extends SwModal {
         this.onChoice = onChoice;
     }
 
-    /**
-     * 确认 / 取消两个按钮。onConfirm 只在点确认时调，取消和关闭不调；参数是勾选项的状态，
-     * 不是「点没点确认」，没有勾选项（checkboxLabel 为 null）时恒为 false。
-     */
+    // onConfirm 只在点确认时调，取消和关闭不调；参数是勾选项的状态，没有勾选项（checkboxLabel 为 null）时恒为 false
     public static void open(SwScreen parent, Component title, Component body, Component confirmLabel, boolean danger,
                             @Nullable Component checkboxLabel, BooleanConsumer onConfirm) {
         parent.pushModal(new ConfirmModal(title, body, confirmLabel, danger, checkboxLabel, onConfirm, List.of(), -1,
                 null));
     }
 
-    /** 恢复默认这类能撤回的：确认按钮在按状态给字色的主题（经典菜单）里画成轻危险，别的主题照危险画。 */
+    // 恢复默认这类能撤回的用：确认按钮在经典菜单里画成轻危险，别的主题照危险画
     public static void openSoft(SwScreen parent, Component title, Component body, Component confirmLabel,
                                 BooleanConsumer onConfirm) {
         ConfirmModal m = new ConfirmModal(title, body, confirmLabel, true, null, onConfirm, List.of(), -1, null);
@@ -61,7 +56,7 @@ public final class ConfirmModal extends SwModal {
         parent.pushModal(m);
     }
 
-    /** 多选一（继续编辑 / 放弃 / 应用后继续）：按钮按 labels 顺序排，dangerIndex 那个画成危险样式（−1 表示没有）。 */
+    // dangerIndex 那个画成危险样式，−1 表示没有
     public static void openChoice(SwScreen parent, Component title, Component body, List<Component> labels,
                                   int dangerIndex, IntConsumer onChoice) {
         parent.pushModal(new ConfirmModal(title, body, null, false, null, null, List.copyOf(labels), dangerIndex,
@@ -70,8 +65,8 @@ public final class ConfirmModal extends SwModal {
 
     @Override
     protected void buildBody(SwPanel body) {
-        // 经典菜单照原版确认框：正文每行居中
-        // 图册的确认册子正文是黑墨（原型 dlg_confirm），别的主题仍是次要字色
+        // 经典菜单照原版确认框：正文每行居中。
+        // 图册的确认册子正文是黑墨，别的主题仍是次要字色
         body.add(new SwLabel(bodyText).color(Ui.skin() instanceof pers.roinflam.structworkshop.client.ui.theme.BookSkin
                 ? Tone.PRIMARY : Tone.SECONDARY).centered(Ui.skin().plainControls())
                 .lineHeight(Ui.skin().sectionBars() ? 10f : 0f));
@@ -108,8 +103,7 @@ public final class ConfirmModal extends SwModal {
 
     /** 工坊的幽灵按钮没有底，弹窗底栏里看着像只有一个按钮，取消改用次要样式，和别的弹窗一致。 */
     private static SwButton.Style cancelStyle() {
-        return pers.roinflam.structworkshop.client.ui.theme.Ui.skin().id()
-                == pers.roinflam.structworkshop.client.ui.theme.UiThemeId.WORKSHOP
+        return pers.roinflam.structworkshop.client.ui.theme.Ui.skin().id().codeDrawn()
                 ? SwButton.Style.SECONDARY : SwButton.Style.GHOST;
     }
 
@@ -135,7 +129,6 @@ public final class ConfirmModal extends SwModal {
         return false;
     }
 
-    /** 正文文字。 */
     public Component bodyText() {
         return bodyText;
     }

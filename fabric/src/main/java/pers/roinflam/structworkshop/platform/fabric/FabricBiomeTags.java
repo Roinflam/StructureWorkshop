@@ -10,11 +10,8 @@ import pers.roinflam.structworkshop.data.ConventionTags;
 import pers.roinflam.structworkshop.data.SimpleMappings;
 import pers.roinflam.structworkshop.platform.PlatformBiomeTags;
 
-/**
- * 1.21 的通用标签 NeoForge 和 Fabric 共用一套 c:，Forge 1.20.1 存下的 #forge:X 查 {@link ConventionTags}。
- * Fabric 1.20.1 存下的旧群系标签（#c:plains 这类不带 is_ 的，1.21.1 上已经是空的）先换回对应的 forge: 名再查同一张表。
- * 两边都没有对应的原样保留，记一笔日志。
- */
+// 1.21 的通用标签 NeoForge 和 Fabric 共用一套 c:，Forge 1.20.1 存下的 #forge:X 查 ConventionTags。
+// Fabric 1.20.1 存下的旧群系标签（#c:plains 这类不带 is_ 的，1.21.1 上已经是空的）先换回对应的 forge: 名再查同一张表；两边都没有的原样保留并记日志
 public final class FabricBiomeTags implements PlatformBiomeTags {
     private static final Logger LOGGER = LogUtils.getLogger();
 

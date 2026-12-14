@@ -15,10 +15,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
-/**
- * 分段选择（设计 10.5）：深井底的槽、内边距 2；选中块是 SURFACE_3 + 铜色描边，字是亮铜色，位置和宽度 BASE 时长滑过去。
- * 禁用段 40% 透明、悬停说明原因。宽度放不下所有段时自动改成下拉（同一套选项、同一个回调）。
- */
+// 宽度放不下所有段时自动改成下拉，同一套选项、同一个回调。
 public class SwSegmented<T> extends SwWidget {
     private static final float PAD_BAR = 2f;
     private static final float SEG_PAD_BAR = UiTheme.S4;
@@ -61,7 +58,6 @@ public class SwSegmented<T> extends SwWidget {
         }
     }
 
-    /** 把某一段置灰，reason 是悬停时说明为什么不能选；reason 为 null 时恢复可选。 */
     public void setDisabled(T option, @Nullable Component reason) {
         if (reason == null) {
             disabled.remove(option);
@@ -73,7 +69,6 @@ public class SwSegmented<T> extends SwWidget {
         }
     }
 
-    /** 宽度贴合内容（否则占满给定宽度）。 */
     public SwSegmented<T> fitContent(boolean v) {
         this.fitContent = v;
         return this;
@@ -89,9 +84,6 @@ public class SwSegmented<T> extends SwWidget {
         return list;
     }
 
-    // ================================================================ 几何
-
-    /** 圈字（图册）项挨着排、圈贴满高（原型 .opt：左右各 4、高 14）。 */
     private static float pad() {
         return Ui.skin().circledSegments() ? 0f : PAD_BAR;
     }
@@ -111,15 +103,20 @@ public class SwSegmented<T> extends SwWidget {
 
     private boolean separate;
 
-    /** 画成一排各自按字宽的独立按钮（字左右各空 7，隔 2），不看主题的几选一画法（进度主题工具条上的简易 / 专业）。 */
     public SwSegmented<T> separate(boolean v) {
         this.separate = v;
         return this;
     }
 
+    private boolean bookmarks;
+
+    public SwSegmented<T> bookmarks(boolean v) {
+        this.bookmarks = v;
+        return this;
+    }
+
     private boolean small;
 
-    /** 独立按钮用 16 高的小号（字左右各空 6），进度主题筛选弹层里的「状态」。 */
     public SwSegmented<T> small(boolean v) {
         this.small = v;
         if (v) {
@@ -150,7 +147,6 @@ public class SwSegmented<T> extends SwWidget {
 
     private boolean wrap;
 
-    /** 独立按钮一行放不下时折到下一行（行距 2），进度主题专业页的参数行。 */
     public SwSegmented<T> wrap(boolean v) {
         this.wrap = v;
         return this;
@@ -169,7 +165,6 @@ public class SwSegmented<T> extends SwWidget {
         return rowH();
     }
 
-    /** 独立按钮从 left 起排、宽 width 时每颗的 [x, w, 离顶]；多出的末项是下一颗该放的位置。 */
     private float[][] separateRows(float left, float width) {
         int n = options.size();
         float[][] out = new float[n + 1][3];
@@ -190,7 +185,6 @@ public class SwSegmented<T> extends SwWidget {
         return out;
     }
 
-    /** 每段的 [x, w, 离顶]（只有折行的独立按钮离顶不为 0）。 */
     private float[][] segments() {
         int n = options.size();
         float[][] out = new float[n][3];
@@ -200,7 +194,6 @@ public class SwSegmented<T> extends SwWidget {
             return out;
         }
         if (Ui.skin().buttonRows() && n > 0) {
-            // 一排等宽按钮：整数均分、隔 2，除不尽的给最后一个
             int total = Math.round(fw());
             int each = Math.floorDiv(total - BUTTON_GAP * (n - 1), n);
             float bx = (float) Math.floor(fx());
@@ -232,7 +225,6 @@ public class SwSegmented<T> extends SwWidget {
         return fitContent && !Ui.skin().buttonRows() ? Math.min(fw(), preferredWidth()) : fw();
     }
 
-    /** 一排按钮画法下按钮之间的间隔、最多几项（再多改用下拉）。 */
     private static final int BUTTON_GAP = 2, BUTTON_MAX = 4;
 
     private boolean computeNarrow() {
@@ -322,8 +314,6 @@ public class SwSegmented<T> extends SwWidget {
         return Cursor.HAND;
     }
 
-    // ================================================================ 事件
-
     @Override
     protected boolean onMouseDown(double mx, double my, int button) {
         if (button != 0) {
@@ -380,8 +370,6 @@ public class SwSegmented<T> extends SwWidget {
         return true;
     }
 
-    // ================================================================ 绘制
-
     @Override
     protected void draw(GuiGraphics g, float mx, float my, float pt) {
         if (narrow && fallback != null) {
@@ -407,6 +395,10 @@ public class SwSegmented<T> extends SwWidget {
         float y = fy();
         float w = boxWidth();
         float h = fh();
+        if (bookmarks && pers.roinflam.structworkshop.client.ui.theme.MoonlitKit.on()) {
+            drawBookmarks(g, seg, sel, hov, y, h);
+            return;
+        }
         if (Ui.skin().buttonRows() || separate) {
             drawButtonRow(g, seg, sel, hov, y, h);
             if (hov >= 0 && screen() != null) {
@@ -433,7 +425,6 @@ public class SwSegmented<T> extends SwWidget {
                 }
             }
             if (sel >= 0) {
-                // 选中的那块在格子之间滑动，传它此刻的位置
                 Ui.paint(b, Part.SEGMENT, PartState.NORMAL.withSelected(true),
                         selX.value(), y + pad(), selW.value(), h - 2f * pad());
             }
@@ -466,7 +457,34 @@ public class SwSegmented<T> extends SwWidget {
         }
     }
 
-    /** 一排等宽按钮：当前项照选中画（再点没反应），整组禁用时当前项是「禁用但选中」，单项禁用照禁用画。 */
+    private void drawBookmarks(GuiGraphics g, float[][] seg, int sel, int hov, float y0, float h0) {
+        try (UiBatch b = UiBatch.begin(g)) {
+            for (int i = 0; i < seg.length; i++) {
+                boolean on = i == sel;
+                float x = (float) Math.floor(seg[i][0]) + (i > 0 ? 2f : 0f);
+                float w = (float) Math.floor(seg[i][1]) - (i > 0 ? 2f : 0f) - (i < seg.length - 1 ? 2f : 0f);
+                float h = (float) Math.floor(on ? h0 : h0 - 6f);
+                pers.roinflam.structworkshop.client.ui.theme.MoonlitKit.bookmark(b, x, (float) Math.floor(y0), w, h, on,
+                        i == hov && !on ? 1f : 0f);
+                SwDropdown.Option<T> o = options.get(i);
+                Component label = o.label();
+                float tw = Math.min(UiText.width(label, TextRole.BODY), w - 4f);
+                float ty = (float) Math.floor(y0) + h - 15f;
+                b.textEllipsized(label, (float) Math.floor(x + (w - tw) / 2f), ty, w - 4f, TextRole.BODY,
+                        pers.roinflam.structworkshop.client.ui.theme.MoonlitKit.bookmarkText(on, i == hov));
+            }
+        }
+        if (hov >= 0 && screen() != null) {
+            SwDropdown.Option<T> o = options.get(hov);
+            Component reason = disabled.get(o.value());
+            if (reason != null) {
+                screen().offerTooltip(o, new SwTooltip(o.label(), reason, null));
+            } else if (o.description() != null) {
+                screen().offerTooltip(o, new SwTooltip(o.label(), o.description(), null));
+            }
+        }
+    }
+
     private void drawButtonRow(GuiGraphics g, float[][] seg, int sel, int hov, float y0, float h0) {
         boolean groupOff = !interactive();
         try (UiBatch b = UiBatch.begin(g)) {

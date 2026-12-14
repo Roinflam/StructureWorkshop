@@ -8,25 +8,20 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import pers.roinflam.structworkshop.net.NetIo;
 
-/**
- * 分布估算的结果（进行中每 250 ms 一次，done 为真是最后一次）。
- * perMillion 是每 1000×1000 格的个数；nearestToSpawn 为 -1 表示没有；points 是 ChunkPos.toLong，最多 256 个。
- * hints 是给玩家看的提示（「某个结构集在这个维度不会生成，已忽略」「这个维度大多是虚空」之类），最多 8 条。
- */
+// perMillion 是每 1000×1000 格的个数；nearestToSpawn 为 -1 表示没有；points 是 ChunkPos.toLong，最多 256 个。
+// hints 是给玩家看的提示，最多 8 条。
 public record EstimateResult(float progress, boolean done, boolean sampled, int candidates, int passed,
                              Map<RejectReason, Integer> rejects, float perMillion, int nearestToSpawn,
                              List<Long> points, List<Component> hints) {
     public static final int MAX_POINTS = 256;
     public static final int MAX_HINTS = 8;
 
-    /** 不带提示的结果。 */
     public EstimateResult(float progress, boolean done, boolean sampled, int candidates, int passed,
                           Map<RejectReason, Integer> rejects, float perMillion, int nearestToSpawn,
                           List<Long> points) {
         this(progress, done, sampled, candidates, passed, rejects, perMillion, nearestToSpawn, points, List.of());
     }
 
-    /** 换掉提示，其余照旧。 */
     public EstimateResult withHints(List<Component> newHints) {
         return new EstimateResult(progress, done, sampled, candidates, passed, rejects, perMillion, nearestToSpawn,
                 points, newHints);

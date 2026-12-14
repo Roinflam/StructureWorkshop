@@ -8,10 +8,8 @@ import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.RandomState;
 
-/**
- * 噪声地形每一列的 WORLD_SURFACE_WG 高度。相邻 piece 的外圈互相交叉，同一列会被取好几次，getBaseHeight 每次都要新建一列噪声。
- * 键里是生成器和 RandomState 本身（比较的是对象），换种子、重建世界拿到的是新对象，不会读到旧值。
- */
+// 相邻 piece 的外圈互相交叉，同一列会被取好几次，getBaseHeight 每次都要新建一列噪声。
+// 键是生成器和 RandomState 对象本身，换种子、重建世界拿到的是新对象，不会读到旧值
 final class SurfaceCache {
     private static final int NONE = Integer.MIN_VALUE;
     // 按 16×16 一块存，每个世界最多 4096 块（约 4 MB），满了整个清掉重来
@@ -39,7 +37,6 @@ final class SurfaceCache {
         return new SurfaceCache(gen, rs, heights);
     }
 
-    /** 和 gen.getBaseHeight(x, z, WORLD_SURFACE_WG, heights, rs) 一样。 */
     int height(int x, int z) {
         long key = ChunkPos.asLong(x >> 4, z >> 4);
         int[] t = tiles.get(key);

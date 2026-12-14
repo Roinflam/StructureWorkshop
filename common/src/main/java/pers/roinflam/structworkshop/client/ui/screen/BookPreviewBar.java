@@ -18,10 +18,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
-/**
- * 图册图版下沿的工具条：预览自带的几样工具加最后一个「收起」，写成两行可点文字。上下两行左对齐，每列宽取这一列最宽的字，
- * 剩下的空均分给列距；开着的开关红字，关着的蓝字，悬停、按下变黑。
- */
 final class BookPreviewBar extends SwWidget {
     static final String COLLAPSE = "collapse";
     static final int ROW_H = 10, ROWS = 2;
@@ -37,7 +33,6 @@ final class BookPreviewBar extends SwWidget {
         this.onCollapse = onCollapse;
     }
 
-    /** 开关类的工具（开着时红字、纸条里打勾），别的是点一下就做的动作。 */
     static boolean isToggle(String key) {
         return TOGGLES.contains(key);
     }
@@ -54,7 +49,6 @@ final class BookPreviewBar extends SwWidget {
                 : Component.translatable("structworkshop.classic.tool." + key);
     }
 
-    /** 窄窗口「预览」纸条里每项后面的说明。 */
     static Component note(String key) {
         return Component.translatable("structworkshop.book.tool." + key + ".note");
     }
@@ -64,7 +58,6 @@ final class BookPreviewBar extends SwWidget {
                 : Component.translatable("structworkshop.preview.tool." + key);
     }
 
-    /** 每项的 {x, y, 字宽}：先排满第一行，余下的排第二行，第 i 项在第 i % cols 列。 */
     static int[][] cells(int x0, int y0, int width, int[] textW) {
         int n = textW.length;
         int cols = Math.max(1, (n + ROWS - 1) / ROWS);

@@ -39,7 +39,6 @@ import pers.roinflam.structworkshop.terrainfit.FitRules;
 import pers.roinflam.structworkshop.terrainfit.TerrainFitFeature;
 import pers.roinflam.structworkshop.worldgen.WorkshopPiece;
 
-/** 地形贴合的削高（DESIGN 19.5「削高」、19.11 第 21 条）：下限、逐列削、按区域定高度、上限和开关。 */
 public final class TerrainCutTests {
     private static final String EMPTY = "empty";
     private static final FitParams P = FitParams.DEFAULT;
@@ -54,8 +53,6 @@ public final class TerrainCutTests {
 
     private TerrainCutTests() {
     }
-
-    // ---- 下限：贴着占地是地面层，往外每 2 格升 1 格；占地和别的 piece 里不削
 
     @GameTest(template = EMPTY)
     public static void cutTargetRisesOutward(GameTestHelper helper) {
@@ -79,8 +76,6 @@ public final class TerrainCutTests {
             check(guarded != null && guarded.floorY() == 75, "不削到这一列补的目标以下：" + guarded);
         });
     }
-
-    // ---- 新地表照原来的表层
 
     @GameTest(template = EMPTY)
     public static void cutResurfacesLikeOriginal(GameTestHelper helper) {
@@ -112,8 +107,6 @@ public final class TerrainCutTests {
                     "头顶隔着空气的树冠不挡削，树冠原样不动");
         });
     }
-
-    // ---- 不动结构的方块、树、方块实体、流体
 
     @GameTest(template = EMPTY)
     public static void cutLeavesStructuresAndTreesAlone(GameTestHelper helper) {
@@ -160,8 +153,6 @@ public final class TerrainCutTests {
         });
     }
 
-    // ---- 上限：每列最多削 cutDepth 格，要削更深的整列不动
-
     @GameTest(template = EMPTY)
     public static void cutStaysWithinLimits(GameTestHelper helper) {
         run(helper, () -> {
@@ -191,8 +182,6 @@ public final class TerrainCutTests {
         });
     }
 
-    // ---- 按区域算：坡从结构边往外每 2 格升 1 格，外沿和原地面齐平
-
     @GameTest(template = EMPTY)
     public static void cutFieldMakesGentleFlushSlope(GameTestHelper helper) {
         run(helper, () -> {
@@ -213,14 +202,11 @@ public final class TerrainCutTests {
         });
     }
 
-    // ---- 孤立的一列、一格宽的一条不削，不留坑和槽；村道底下的地面也算数
-
     @GameTest(template = EMPTY)
     public static void cutFieldSkipsIsolatedColumns(GameTestHelper helper) {
         run(helper, () -> {
             List<Fit> fits = List.of(TerrainFitTests.trusted(HOUSE, 66, 0));
             BlockState log = Blocks.OAK_LOG.defaultBlockState();
-            // 结构边上一整片立着树，只留 (17,8) 一列和 x=19 那一条是空地
             Grid g = new Grid((x, z) -> {
                 TerrainFitTests.Mem m = meadowAt(70);
                 return (x == 17 && z == 8) || x == 19 ? m : m.fill(71, 74, log);
@@ -243,8 +229,6 @@ public final class TerrainCutTests {
         });
     }
 
-    // ---- 不挖山：往外一路升的坡（一格升一格）整片不动；悬崖不动；缓坡削完还是缓坡
-
     @GameTest(template = EMPTY)
     public static void cutFieldLeavesHillsAlone(GameTestHelper helper) {
         run(helper, () -> {
@@ -254,15 +238,12 @@ public final class TerrainCutTests {
                     "一格升一格的山坡本来就不陡，不该削");
             Grid cliff = new Grid((x, z) -> meadowAt(x <= 15 ? 70 : 90));
             check(CutField.plan(cliff, 16, 0, fits, List.of(HOUSE), List.of(), P, SEED, 0) == null, "贴着悬崖不削");
-            // 四格升一格、比结构底面高 2 格起的缓坡：贴着结构那几列削低，削完还是缓坡
             Grid gentle = new Grid((x, z) -> meadowAt(Grid.inside(x, z) ? 70 : 68 + (Math.max(x, 16) - 16) / 4));
             runAround(gentle, fits, List.of(HOUSE), List.of());
             check(gentle.top(16, 8) < 68, "贴着结构那几列应削低：" + gentle.row(16, 26, 8));
             assertGentle(gentle, 200);
         });
     }
-
-    // ---- 区块边界：两个区块谁先生成结果都一样，接缝两侧最多差 1 格
 
     @GameTest(template = EMPTY)
     public static void cutFieldSeamIgnoresOrder(GameTestHelper helper) {
@@ -300,8 +281,6 @@ public final class TerrainCutTests {
             }
         });
     }
-
-    // ---- 开关：削高关掉、单个结构关掉都不削
 
     @GameTest(template = EMPTY)
     public static void cutFollowsSwitches(GameTestHelper helper) {
@@ -349,7 +328,6 @@ public final class TerrainCutTests {
         });
     }
 
-    // HOUSE 所在区块和四周一圈区块都跑一遍
     private static void runAround(Grid g, List<Fit> fits, List<BoundingBox> keep, List<BoundingBox> soft) {
         for (int cx = -1; cx <= 1; cx++) {
             for (int cz = -1; cz <= 1; cz++) {
@@ -358,7 +336,6 @@ public final class TerrainCutTests {
         }
     }
 
-    // 跑过的区块里每列和东、南邻列最多差 1 格（结构占地和高过 ceiling 的不算）
     private static void assertGentle(Grid g, int ceiling) {
         for (int x = -16; x < 32; x++) {
             for (int z = -16; z < 32; z++) {
@@ -376,7 +353,7 @@ public final class TerrainCutTests {
         }
     }
 
-    /** 测试用的一片地，按需建列；HOUSE 那块（x 0..15、z 0..15）当结构占地。 */
+    // HOUSE 那块（x 0..15、z 0..15）当结构占地
     static final class Grid implements CutField.Area {
         private final Map<Long, TerrainFitTests.Mem> cols = new HashMap<>();
         private final BiFunction<Integer, Integer, TerrainFitTests.Mem> make;

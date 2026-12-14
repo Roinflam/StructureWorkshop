@@ -18,10 +18,7 @@ import pers.roinflam.structworkshop.data.ContainerInfo;
 import pers.roinflam.structworkshop.net.s2c.S2CContainers;
 import pers.roinflam.structworkshop.template.SwTemplate;
 
-/**
- * 模板里哪些格子算容器（设计 15.3）：方块实体 NBT 带 Items（列表）或 LootTable（字符串）的，外加装着东西的装饰陶罐。
- * 纯看 NBT、不碰注册表，缺了那个模组也认得出；在 IO 线程上调用也安全（不新建方块实体）。
- */
+// 纯看 NBT、不碰注册表，缺了那个模组也认得出；IO 线程上调用也安全（不新建方块实体）
 public final class ContainerScan {
     private ContainerScan() {
     }
@@ -38,7 +35,7 @@ public final class ContainerScan {
                 ? nbt.getCompound("item") : null;
     }
 
-    /** 模板里的容器位置（模板坐标），先 y、再 z、再 x，和 template.containers 一致。 */
+    // 先 y、再 z、再 x，和 template.containers 的顺序一致
     public static List<BlockPos> positions(SwTemplate t) {
         int[] keys = t.blockEntities().keySet().toIntArray();
         Arrays.sort(keys);
@@ -52,16 +49,13 @@ public final class ContainerScan {
         return List.copyOf(out);
     }
 
-    /** 容器清单：total 是实际个数，items 只列前 {@link S2CContainers#MAX_ITEMS} 个（lootable 一律先填 false）。 */
+    // items 只列前 MAX_ITEMS 个，lootable 先填 false，由主线程补
     public record Listing(int total, List<ContainerInfo> items) {
         public static final Listing EMPTY = new Listing(0, List.of());
     }
 
-    /**
-     * 算容器清单（设计 15.3「容器清单」）。和 {@link #positions} 的区别：方块缺失（调色板认不出、放置时整格跳过）的格子
-     * 不列，方块 ID 不合 ResourceLocation 写法的也不列；所以 total 可以比 template.containers 少，差的就是缺失的。
-     * 只看 NBT，可以在 IO 线程上调；lootable 要新建方块实体，留给主线程按方块补（{@link #lootable}）。
-     */
+    // 方块缺失（调色板认不出、放置时整格跳过）和方块 ID 不合 ResourceLocation 写法的格子不列，所以 total 可以比 template.containers 少。
+    // 只看 NBT，IO 线程上可调；lootable 要新建方块实体，留给主线程按方块补。
     public static Listing list(SwTemplate t) {
         int[] keys = t.blockEntities().keySet().toIntArray();
         Arrays.sort(keys);
@@ -116,10 +110,8 @@ public final class ContainerScan {
         return new Listing(total, List.copyOf(out));
     }
 
-    /**
-     * 能不能用战利品表：方块的方块实体是不是 {@link RandomizableContainer}。要新建方块实体实例，
-     * 只能在主线程上调（别的线程上会触发 Forge 的能力附加事件）；方块不存在、不带方块实体、构造抛异常都当 false。
-     */
+    // 要新建方块实体实例，只能在主线程上调：别的线程上会触发 Forge 的能力附加事件。
+    // 方块不存在、不带方块实体、构造抛异常都当 false。
     public static boolean lootable(ResourceLocation id) {
         if (!BuiltInRegistries.BLOCK.containsKey(id)) {
             return false;

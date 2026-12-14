@@ -7,11 +7,6 @@ import it.unimi.dsi.fastutil.booleans.BooleanConsumer;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 
-/**
- * 开关（设计 10.5）：轨道 20×11（小号 16×9）胶囊，关是 SURFACE_3 + 暖白描边，开是铜色渐变；
- * 奶白滑块直径 8 带一点投影，BASE 时长 easeOutBack 滑过去，按住时拉宽到 10。
- * 有标签时标签在左、开关靠右，整行可点；Space / Enter 切换。
- */
 public class SwToggle extends SwWidget {
     private final BooleanConsumer onChange;
     private boolean value;
@@ -30,7 +25,7 @@ public class SwToggle extends SwWidget {
         return value;
     }
 
-    /** notify 为真时回调 onChange（值没变也回调，由调用方决定要不要先比较）。 */
+    // 值没变也回调，调用方自己决定要不要先比较。
     public void setValue(boolean v, boolean notify) {
         this.value = v;
         knob.animateTo(v ? 1f : 0f, Ui.motion().base(), Easing.OUT_BACK);
@@ -48,7 +43,6 @@ public class SwToggle extends SwWidget {
         return small;
     }
 
-    /** 大于 0 时画成这么大的方框（进度主题的标题条复选），不看主题的开关尺寸。 */
     public SwToggle square(float size) {
         this.square = size;
         return this;
@@ -56,7 +50,6 @@ public class SwToggle extends SwWidget {
 
     private boolean stateText;
 
-    /** 方框右边隔 6 写「开 / 关」（进度主题专业页的开关行），高度就是方框高。 */
     public SwToggle stateText(boolean v) {
         this.stateText = v;
         return this;
@@ -76,7 +69,6 @@ public class SwToggle extends SwWidget {
         return small ? 16f : 20f;
     }
 
-    /** 经典菜单画成原版复选框：20 见方的框在左、字在框右 4。 */
     private static final float CHECK = 20f, CHECK_GAP = 4f;
 
     private float trackH() {

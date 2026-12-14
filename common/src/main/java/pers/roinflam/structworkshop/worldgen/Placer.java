@@ -57,37 +57,25 @@ import pers.roinflam.structworkshop.template.EntityCoords;
 import pers.roinflam.structworkshop.template.EntityTimes;
 import pers.roinflam.structworkshop.template.SwTemplate;
 
-/**
- * 把一个 piece 落进一块区域（设计 5.6 第 2~8 步）。自然生成（postProcess，区域 = 本区块框）和试放（PlaceJob 按区块分片）
- * 用同一份代码，只有 flags 不同。
- * <p>
- * 只改传进来的区域，不改 piece 的任何字段（原版 TemplateStructurePiece 会改 placeSettings 和 boundingBox，并发放置时不安全）。
- * 所有随机都由 (placementSeed, 模板格子序号, 用途) 算出，和区块处理顺序无关：跨区块的结构分几次放和一次放完结果一样。
- * 完整度不用原版 BlockRotProcessor（它的随机取决于区块处理顺序，还每个方块分配一个对象）。
- */
+// 自然生成（postProcess，区域 = 本区块框）和试放（PlaceJob 按区块分片）用同一份代码，只有 flags 不同。
+// 只改传进来的区域，不改 piece 的任何字段（原版 TemplateStructurePiece 会改 placeSettings 和 boundingBox，并发放置时不安全）。
+// 所有随机都由 (placementSeed, 模板格子序号, 用途) 算出，和区块处理顺序无关；完整度不用原版 BlockRotProcessor（它的随机取决于区块处理顺序，还每个方块分配一个对象）
 public final class Placer {
-    /** 世界生成时的 flags。 */
     public static final int FLAGS_WORLDGEN = Block.UPDATE_CLIENTS;
-    /** 实时放置（试放、撤销）：通知客户端、不做邻居形状更新、不掉落。 */
     public static final int FLAGS_LIVE = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
     public static final int MAX_RIDER_DEPTH = 8;
 
     private Placer() {
     }
 
-    /** 这一次放了多少：结构方块、清掉的头顶方块、地基、实体。 */
     public record Stats(int blocks, int cleared, int foundation, int entities) {
         public static final Stats NONE = new Stats(0, 0, 0, 0);
     }
 
-    /**
-     * 撤销快照的记录点：每写一格之前调 before、写完调 after，两次和这次写入在同一个调用里，中间插不进别人的改动。
-     * 边缘形状更新改到的格也走这里。
-     */
+    // 每写一格之前调 before、写完调 after，两次和这次写入在同一个调用里，中间插不进别人的改动；边缘形状更新改到的格也走这里
     public interface Recorder {
         void before(BlockPos pos);
 
-        /** 边缘形状更新改这一格之前调，代替 before。 */
         default void beforeShape(BlockPos pos) {
             before(pos);
         }
@@ -95,10 +83,8 @@ public final class Placer {
         void after(BlockPos pos);
     }
 
-    /**
-     * 要被换掉的方块实体先清空：原版容器走 Clearable；没实现 Clearable 的（多是模组容器，东西放在物品能力里，
-     * onRemove 里自己掉出来）方块换掉时先把方块实体拿走，onRemove 就取不到它，不会掉一地再被快照还原一份。
-     */
+    // 原版容器走 Clearable；没实现 Clearable 的（多是模组容器，东西放在物品能力里，onRemove 里自己掉出来）方块换掉时先把方块实体拿走，
+    // onRemove 就取不到它，不会掉一地再被快照还原一份
     static void clearForReplace(WorldGenLevel level, BlockPos pos, BlockState cur, BlockState next) {
         if (!cur.hasBlockEntity()) {
             return;
@@ -116,10 +102,8 @@ public final class Placer {
         }
     }
 
-    /**
-     * 清空容器方块实体。1.21 起 clearContent 不再先抽战利品表，还没打开过的战利品箱清空后表还挂着，
-     * 方块一换掉 onRemove 取物品时才抽，抽出来的东西掉一地，所以先把表摘掉。
-     */
+    // 1.21 起 clearContent 不再先抽战利品表，还没打开过的战利品箱清空后表还挂着，
+    // 方块一换掉 onRemove 取物品时才抽，抽出来的东西掉一地，所以先把表摘掉
     public static void emptyContainer(@Nullable BlockEntity be) {
         if (be instanceof RandomizableContainer rc) {
             rc.setLootTable(null);
@@ -132,7 +116,6 @@ public final class Placer {
         return place(t, d, level, area, flags, spawned, null);
     }
 
-    /** piece 盒与区域的交集；不相交返回 null。 */
     @Nullable
     public static BoundingBox clip(BoundingBox a, BoundingBox b) {
         int minX = Math.max(a.minX(), b.minX());
@@ -147,7 +130,6 @@ public final class Placer {
         return new BoundingBox(minX, minY, minZ, maxX, maxY, maxZ);
     }
 
-    /** "minecraft:stone" 或 "#minecraft:logs"；认不出的永远不匹配。 */
     public static Predicate<BlockState> matcher(String spec) {
         boolean tag = spec.startsWith("#");
         ResourceLocation rl = ResourceLocation.tryParse(tag ? spec.substring(1) : spec);
@@ -165,25 +147,20 @@ public final class Placer {
         return s -> s.is(b);
     }
 
-    /**
-     * @param area    可以改的范围：自然生成是本区块框（Y 是整个可写高度），试放是一个区块柱
-     * @param spawned 新放下的实体（含乘客）回调，试放记撤销用；可为 null
-     */
+    // area 是可以改的范围：自然生成是本区块框（Y 是整个可写高度），试放是一个区块柱；
+    // spawned 是新放下的实体（含乘客）回调，试放记撤销用
     public static Stats place(SwTemplate t, PieceData d, WorldGenLevel level, BoundingBox area, int flags,
                               @Nullable Consumer<Entity> spawned, @Nullable Recorder rec) {
         return place(t, d, level, area, flags, spawned, rec, null);
     }
 
-    /** 这一列所在的区块那一趟是不是已经放过了。 */
     @FunctionalInterface
     public interface PlacedThere {
         boolean test(int x, int z);
     }
 
-    /**
-     * 自然生成：区块跑完 FEATURES 才会到这个状态，结构在那边那一趟早放过了。
-     * 生成区域按 FEATURES 取邻块会直接抛异常（不返回 null），整块区块就放不完；按 EMPTY 取一定拿得到，再看它实际到了哪一步。
-     */
+    // 区块跑完 FEATURES 才会到这个状态，结构在那边那一趟早放过了。
+    // 生成区域按 FEATURES 取邻块会直接抛异常（不返回 null），整块区块就放不完；按 EMPTY 取一定拿得到，再看它实际到了哪一步
     public static PlacedThere decorated(WorldGenLevel level) {
         return (x, z) -> {
             int cx = x >> 4;
@@ -193,11 +170,8 @@ public final class Placer {
         };
     }
 
-    /**
-     * @param placed 不为 null 时，对面区块已经放过、模板那格却成了空气或被树、草占了，就照模板补回去再更新。
-     *               两趟之间邻块的树叶长进后放那半的位置，按「依附的方块不在」把先放那半的床头、墙上火把、活塞头拆成了空气，
-     *               只靠形状更新配不回来。试放、撤销不传：那时各区块是挨着放的，中间没有地物插进来。
-     */
+    // placed 不为 null 时，对面区块已经放过、模板那格却成了空气或被树、草占了，就照模板补回去再更新。
+    // 两趟之间邻块的树叶长进后放那半的位置，按「依附的方块不在」把先放那半的床头、墙上火把、活塞头拆成了空气，只靠形状更新配不回来；试放、撤销不传，那时各区块是挨着放的
     public static Stats place(SwTemplate t, PieceData d, WorldGenLevel level, BoundingBox area, int flags,
                               @Nullable Consumer<Entity> spawned, @Nullable Recorder rec,
                               @Nullable PlacedThere placed) {
@@ -216,7 +190,6 @@ public final class Placer {
         StructureEntry.BlockRules rules = d.blocks();
         StructureEntry.TerrainRules terrain = d.terrain();
 
-        // ---- 调色板预处理（和事后清树共用一份判定）----
         PaletteRules pr = new PaletteRules(t, d);
         BlockState[] pal = pr.pal;
         Map<BlockPos, StructureEntry.LootOverride> overrides = d.loot().byPos();
@@ -227,7 +200,6 @@ public final class Placer {
         int founded = 0;
         int written = 0;
 
-        // ---- 3 清理头顶 ----
         ClearMode clearMode = terrain.clear().mode();
         int clearH = terrain.clear().height();
         if (clearMode != ClearMode.NONE && clearH > 0) {
@@ -263,7 +235,6 @@ public final class Placer {
             }
         }
 
-        // ---- 4 方块 ----
         boolean soft = rules.overwrite() == OverwriteMode.SOFT;
         PlaceAir airMode = rules.air();
         BitSetDiscreteVoxelShape shape = new BitSetDiscreteVoxelShape(clip.getXSpan(), clip.getYSpan(),
@@ -355,7 +326,6 @@ public final class Placer {
             }
         }
 
-        // ---- 5 地基 ----
         FoundationMode fmode = terrain.foundation().mode();
         if (fmode != FoundationMode.NONE) {
             int depth = Math.max(0, terrain.foundation().maxDepth());
@@ -417,7 +387,6 @@ public final class Placer {
             }
         }
 
-        // ---- 6 边缘形状 ----
         if (written > 0) {
             int[] nl = new int[2];
             Filled later = (bx, by, bz) -> {
@@ -464,14 +433,13 @@ public final class Placer {
             updateShapeAtEdge(level, flags, shape, clip, later, lost, rec);
         }
 
-        // ---- 7 实体 ----
         int entities = 0;
         EntityMode emode = d.entities().mode();
         if (emode != EntityMode.NONE && !t.entities().isEmpty()) {
             double[] v = new double[2];
             int[] rl = new int[2];
             String dim = level.getLevel().dimension().location().toString();
-            // 实体 NBT 里记成相对坐标的家 / 蜂巢等（6.2 第 5 步）：和方块同一套变换
+            // 实体 NBT 里记成相对坐标的家 / 蜂巢等：和方块同一套变换
             EntityCoords.Mapper toWorld = xyz -> {
                 Transforms.forward(xyz[0], xyz[2], sx, sz, rot, mir, rl);
                 xyz[0] = origin.getX() + rl[0];
@@ -506,11 +474,8 @@ public final class Placer {
         return new Stats(written, cleared, founded, entities);
     }
 
-    /**
-     * 原样摆出（编辑用，设计 17.6）：不跑完整度、老化、替换、忽略规则，不清头顶、不补地基，空气一律写成空气，
-     * 方块实体的 NBT 原样载入（不抽战利品），模板里的空位放结构空位方块，拼图方块和结构方块照放。
-     * 这样摆出来的东西再框选抓回去，和原模板逐格一样。实体照放，不重新初始化，标成不消失。
-     */
+    // 编辑用：不跑完整度、老化、替换、忽略规则，不清头顶、不补地基，空气一律写成空气，方块实体的 NBT 原样载入（不抽战利品），模板里的空位放结构空位方块，拼图方块和结构方块照放。
+    // 这样摆出来的东西再框选抓回去，和原模板逐格一样；实体照放，不重新初始化，标成不消失
     public static Stats placeRaw(SwTemplate t, PieceData d, WorldGenLevel level, BoundingBox area, int flags,
                                  @Nullable Consumer<Entity> spawned, @Nullable Recorder rec) {
         BoundingBox clip = clip(d.box(), area);
@@ -642,26 +607,19 @@ public final class Placer {
         return new Stats(written, 0, 0, entities);
     }
 
-    /** 世界坐标这一格由别的区块那一趟放下的方块；不归结构管的格返回 null。 */
     @FunctionalInterface
     interface Filled {
         @Nullable
         BlockState at(int x, int y, int z);
     }
 
-    /** 区域外那格该有却没了的模板方块：补回去了返回 true。 */
     @FunctionalInterface
     interface Lost {
         boolean restore(BlockPos b, BlockState cur);
     }
 
-    /**
-     * 照 StructureTemplate.updateShapeAtEdge，多两点：rec 不为 null 时每次改方块前后报给它；
-     * 对面那格在本次区域外、模板那一格还没由别的区块放下时跳过这一面。区域是按区块裁的，裁出来的边不是结构的外沿，
-     * 按邻块现在的样子更新，跨界的床、伸出的活塞头、墙上的火把就会被拆掉。
-     * 对面已经放过（先放的是那个区块）就照常两边都更新：先放那半在两趟之间可能被邻块的地物（树）按「这边还没东西」
-     * 改过，跨界的双箱会变成单箱，要靠后放的这一趟配回去；被拆成空气的交给 lost 补。
-     */
+    // 照 StructureTemplate.updateShapeAtEdge，多两点：rec 不为 null 时每次改方块前后报给它；对面那格在本次区域外、模板那一格还没由别的区块放下时跳过这一面（区域是按区块裁的，裁出来的边不是结构的外沿，按邻块现在的样子更新会拆掉跨界的床、活塞头、墙上的火把）。
+    // 对面已经放过就照常两边都更新：先放那半在两趟之间可能被邻块的地物（树）改过，跨界的双箱会变成单箱，要靠后放的这一趟配回去；被拆成空气的交给 lost 补
     static void updateShapeAtEdge(WorldGenLevel level, int flags, BitSetDiscreteVoxelShape shape, BoundingBox clip,
                                   Filled later, @Nullable Lost lost, @Nullable Recorder rec) {
         int x = clip.minX();
@@ -728,11 +686,8 @@ public final class Placer {
         level.setBlock(p, to, flags);
     }
 
-    /**
-     * 方块实体照原版：load 一份拷贝，load 之前按这个容器的有效模式改 NBT（设计 15.3）。有单设看单设，没有跟整体。
-     * 能用战利品表的容器：keep 保留原内容、有表的补一个确定性的种子；table 去掉物品改用战利品表；empty 去掉物品和表。
-     * 只有物品的容器（熔炉、书架、模组机器……）：整体设置管不到，只有单设成 empty 时去掉物品，别的都原样。
-     */
+    // load 一份拷贝，load 之前按这个容器的有效模式改 NBT，有单设看单设，没有跟整体。能用战利品表的容器：keep 保留原内容、有表的补一个确定性的种子；table 去掉物品改用战利品表；empty 去掉物品和表。
+    // 只有物品的容器（熔炉、书架、模组机器……）整体设置管不到，只有单设成 empty 时去掉物品，别的都原样
     static void loadBlockEntity(BlockEntity be, CompoundTag nbt, PieceData d,
                                 Map<BlockPos, StructureEntry.LootOverride> overrides, BlockPos local, long lootSeed,
                                 HolderLookup.Provider registries) {
@@ -793,7 +748,6 @@ public final class Placer {
         nbt.remove(RandomizableContainer.LOOT_TABLE_SEED_TAG);
     }
 
-    /** 地基取当地地面：草 / 灰化土 / 菌丝 / 土径 → 泥土，沙 → 砂岩，红沙 → 红砂岩，其它会下落的 → 石头，其余照原块。 */
     static BlockState terrainMaterial(BlockState ground) {
         Block b = ground.getBlock();
         if (b == Blocks.GRASS_BLOCK || b == Blocks.PODZOL || b == Blocks.MYCELIUM || b == Blocks.DIRT_PATH) {
@@ -812,7 +766,6 @@ public final class Placer {
         return s.hasBlockEntity() ? Blocks.STONE.defaultBlockState() : s;
     }
 
-    /** 地基用这一列最底下的结构方块；不是完整实心的（台阶、栅栏、空气……）换圆石。 */
     static BlockState structureMaterial(BlockState bottom, boolean missing) {
         if (missing || bottom.isAir() || bottom.hasBlockEntity() || bottom.is(Blocks.STRUCTURE_VOID)
                 || !bottom.isCollisionShapeFullBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO)) {
@@ -824,7 +777,7 @@ public final class Placer {
         return bottom;
     }
 
-    /** 照原版 StructureTemplate.addEntitiesToWorld：去掉 UUID、转朝向，refresh 时重新初始化。 */
+    // 照原版 StructureTemplate.addEntitiesToWorld
     @Nullable
     private static Entity spawnEntity(WorldGenLevel level, CompoundTag src, Vec3 at, Rotation rot, Mirror mir,
                                       boolean refresh, boolean persistent, EntityCoords.Mapper toWorld,

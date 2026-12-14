@@ -5,7 +5,7 @@ import pers.roinflam.structworkshop.core.SwClientServices;
 import pers.roinflam.structworkshop.data.TransferKind;
 import pers.roinflam.structworkshop.net.NetIo;
 
-/** 开始传一个文件：模板、只有轮廓的简化模板、或联机导出的文件。parts 为 0 表示不再有分片（OUTLINE_ONLY）。由预览模块的 TemplateClient 接收。 */
+// parts 为 0 表示不再有分片（OUTLINE_ONLY）。
 public record S2CTransferBegin(int transferId, int reqId, String hash, TransferKind kind, String fileName,
                                int totalBytes, int parts, int sizeX, int sizeY, int sizeZ) {
     public static final int MAX_HASH = 16, MAX_FILE_NAME = 128;
@@ -37,12 +37,8 @@ public record S2CTransferBegin(int transferId, int reqId, String hash, TransferK
                 buf.readVarInt());
     }
 
-    /**
-     * 客户端收到：一律交给模板接收方（预览模块），不经 ClientRequests。
-     * 传输的状态（后面的分片、中止）只有接收方知道；要是被发起请求的回调截走，接收方就收不到开头，
-     * 后面的分片全对不上。联机导出时 reqId 是 C2SEntryAction 的，那个回调还要等自己的结果包，也不能被它占掉。
-     * 发起方要知道「开始传了」，由接收方按 reqId 对上自己的请求。
-     */
+    // 一律交给模板接收方，不经 ClientRequests：后面的分片、中止只有接收方认，被发起请求的回调截走的话收不到开头。
+    // 联机导出时 reqId 是 C2SEntryAction 的，那个回调还要等自己的结果包，也不能被占掉。
     public void handle() {
         SwClientServices.templates().onBegin(this);
     }

@@ -32,6 +32,7 @@ import org.slf4j.Logger;
 import pers.roinflam.structworkshop.client.RemoteMod;
 import pers.roinflam.structworkshop.client.ui.kit.TextRole;
 import pers.roinflam.structworkshop.client.ui.kit.UiCanvas;
+import pers.roinflam.structworkshop.client.ui.kit.UiBatch;
 import pers.roinflam.structworkshop.client.ui.kit.UiDraw;
 import pers.roinflam.structworkshop.client.ui.kit.UiText;
 import pers.roinflam.structworkshop.client.ui.kit.UiTheme;
@@ -47,25 +48,19 @@ import pers.roinflam.structworkshop.net.c2s.C2STestPlace;
 import pers.roinflam.structworkshop.net.s2c.S2CPlaceResult;
 import pers.roinflam.structworkshop.net.s2c.S2CRequestFailed;
 import pers.roinflam.structworkshop.template.SwTemplate;
+import pers.roinflam.structworkshop.client.ui.theme.MoonlitChrome;
+import pers.roinflam.structworkshop.client.ui.theme.MoonlitKit;
 
-/**
- * 试放虚影（设计 10.3）：关掉界面后，模板半透明地跟着准星落点，滚轮转 90°、Ctrl + 滚轮换镜像，
- * 左键或 Enter 确认、Esc 取消；屏幕上方一行操作提示。落点按条目里的位置规则在客户端预估（{@link GhostMath}），
- * 估计放不下时虚影发红并写出原因。确认后经 ClientRequests 发 C2STestPlace（RULES），回包交给调用方的回调；
- * 成功与否怎么提示、要不要带 confirmNoUndo 重发，都由调用方决定。
- *
- * <p>不用 R / M 单字母键：输入法会吃字母键。所有事件处理都在客户端主线程。
- */
+// 不用 R / M 单字母键：输入法会吃字母键。所有事件处理都在客户端主线程。
+// 确认后经 ClientRequests 发 C2STestPlace；成功与否怎么提示、要不要带 confirmNoUndo 重发，都由调用方决定
 public final class GhostPlacement {
     private static final Logger LOGGER = LogUtils.getLogger();
-    /** 预估能放时的颜色（白、半透明）；放不下时偏红。 */
     private static final float[] OK_COLOR = {1f, 1f, 1f, 0.55f};
     private static final float[] BAD_COLOR = {1f, 0.45f, 0.45f, 0.55f};
 
     private GhostPlacement() {
     }
 
-    /** 确认后的结果：落点、朝向、镜像，以及服务端的放置结果。 */
     public record GhostResult(BlockPos pos, Rotation rotation, Mirror mirror, PlaceOutcome outcome) {
     }
 
@@ -100,11 +95,8 @@ public final class GhostPlacement {
     @Nullable
     private static Session session;
 
-    /**
-     * 开始虚影放置。entry 带位置规则、嵌入层数、垂直偏移、水的要求，客户端按「按规则」的落点算法预估；
-     * draftChanges 是界面里还没应用的修改（可为 null），会随试放请求一起发给服务端（template.* 开头的不发）。
-     * 调用方先关掉自己的界面。已经有一个虚影在跑时先取消旧的。
-     */
+    // draftChanges 是界面里还没应用的修改（可为 null），随试放请求一起发给服务端，template.* 开头的不发。
+    // 调用方先关掉自己的界面；已经有虚影在跑时先取消旧的
     public static void start(StructureEntry entry, @Nullable Map<String, JsonElement> draftChanges,
                              Consumer<GhostResult> onResult) {
         cancel();
@@ -137,8 +129,6 @@ public final class GhostPlacement {
         }
     }
 
-    // ---- 事件时机（SwClientEntry 转过来）----
-
     static void onClientTickEnd() {
         Session s = session;
         if (s == null) {
@@ -146,7 +136,6 @@ public final class GhostPlacement {
         }
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.level != s.level || mc.player == null) {
-            // 换了维度、退出了世界
             cancel();
             return;
         }
@@ -213,11 +202,8 @@ public final class GhostPlacement {
         PreviewMeshBuilder.submit(s.job);
     }
 
-    /**
-     * AFTER_LEVEL 事件给的 PoseStack 是拼投影用的（投影 + 受伤 / 视角摇晃），不带相机朝向；
-     * 所以在同一帧的 AFTER_SKY 把相机姿态拷下来再用（和选区框同一个做法），没拿到就用相机的俯仰 / 偏航自己拼。
-     * NeoForge 1.21.1 两个阶段都不给 PoseStack，入口直接走 {@link #onRenderLevel}。
-     */
+    // AFTER_LEVEL 给的 PoseStack 是拼投影用的（投影 + 受伤 / 视角摇晃），不带相机朝向；所以在同一帧的 AFTER_SKY 把相机姿态拷下来再用，
+    // 没拿到就用相机的俯仰 / 偏航自己拼。NeoForge 1.21.1 两个阶段都不给 PoseStack，入口直接走 onRenderLevel
     private static final Matrix4f VIEW = new Matrix4f();
     private static boolean viewValid;
 
@@ -238,7 +224,7 @@ public final class GhostPlacement {
         render(camera, haveView ? VIEW : null, projection);
     }
 
-    /** 视图矩阵由入口在同一个时机直接给，拿不到给 null。给只有一个「世界画完」时机的平台用。 */
+    // 给只有一个「世界画完」时机的平台用；拿不到视图矩阵给 null
     public static void onRenderLevel(Camera camera, @Nullable Matrix4f view, Matrix4f projection) {
         if (!RemoteMod.present()) {
             return;
@@ -297,7 +283,6 @@ public final class GhostPlacement {
         RenderSystem.defaultBlendFunc();
     }
 
-    /** 返回 true 表示这次滚轮归虚影，不再往下传。 */
     public static boolean onScroll(double delta) {
         Session s = session;
         if (s == null || Minecraft.getInstance().screen != null || delta == 0) {
@@ -311,7 +296,6 @@ public final class GhostPlacement {
         return true;
     }
 
-    /** 返回 true 表示拦下这次鼠标键。 */
     public static boolean onMouse(int button, int action) {
         Session s = session;
         if (s == null || Minecraft.getInstance().screen != null) {
@@ -337,7 +321,7 @@ public final class GhostPlacement {
         }
     }
 
-    /** Esc 在世界里会打开暂停菜单：虚影期间拦下来，当成取消。返回 true 表示不开这个界面。 */
+    // Esc 在世界里会打开暂停菜单：虚影期间拦下来，当成取消
     public static boolean onScreenOpening(@Nullable Screen current, @Nullable Screen next) {
         if (session != null && next instanceof PauseScreen && current == null) {
             cancel();
@@ -346,7 +330,6 @@ public final class GhostPlacement {
         return false;
     }
 
-    /** 提示条底板的不透明度。 */
     private static final int HINT_ALPHA = 0xD0;
 
     public static void onRenderGui(GuiGraphics g) {
@@ -368,8 +351,16 @@ public final class GhostPlacement {
                 h += UiTheme.S2 + UiText.lineHeight(TextRole.CAPTION);
             }
             float pad = UiTheme.S2;
-            UiDraw.roundRect(g, cx - w / 2f - pad * 2, y - pad, w + pad * 4, h + pad * 2, UiTheme.R_LG,
-                    (HINT_ALPHA << 24) | (UiTheme.SURFACE_1 & 0xFFFFFF));
+            if (MoonlitKit.on()) {
+                MoonlitChrome.settle();
+                try (UiBatch b = UiBatch.begin(g)) {
+                    MoonlitChrome.card(b, cx - w / 2f - pad * 2, y - pad,
+                            w + pad * 4, h + pad * 2);
+                }
+            } else {
+                UiDraw.roundRect(g, cx - w / 2f - pad * 2, y - pad, w + pad * 4, h + pad * 2, UiTheme.R_LG,
+                        (HINT_ALPHA << 24) | (UiTheme.SURFACE_1 & 0xFFFFFF));
+            }
             UiText.drawCentered(g, hint, cx, y, TextRole.BODY, UiTheme.TEXT_PRIMARY);
             y += UiText.lineHeight(TextRole.BODY) + UiTheme.S2;
             if (line != null) {
@@ -407,7 +398,6 @@ public final class GhostPlacement {
         return null;
     }
 
-    /** 确认：发 C2STestPlace（按规则、以准星为水平中心），然后结束虚影，回包交给调用方。 */
     private static void confirm(Session s) {
         if (s.landing == null || s.center == null || s.template == null) {
             return;
@@ -443,18 +433,13 @@ public final class GhostPlacement {
         }
     }
 
-    /** 请求没走到判定那一步（被限流、没权限、发不出去）：只有状态，没有逐条检查结果；原因记进日志。 */
     private static PlaceOutcome failed(PlaceStatus status, Component why) {
         LOGGER.info("test place from ghost ended with {}: {}", status, why.getString());
         return new PlaceOutcome(status, List.of(), null, false);
     }
 
-    // ---- 客户端地形取样（和服务端 LiveTerrainSampler 同一个口径）----
-
-    /**
-     * 从 WORLD_SURFACE 往下扫，跳过原木、树叶、可替换方块、花、树苗、竹子、雪层、蘑菇块、仙人掌、甘蔗和所有不 blocksMotion 的方块，
-     * 取第一块地形类实心方块当地面（floorY 是它上面那一格）；水深是地面上方连着的流体格数。
-     */
+    // 和服务端 LiveTerrainSampler 同一个口径：从 WORLD_SURFACE 往下扫，跳过原木、树叶、可替换方块、花、树苗、竹子、雪层、蘑菇块、仙人掌、甘蔗
+    // 和所有不 blocksMotion 的方块，取第一块地形类实心方块当地面
     static GhostMath.Columns columns(ClientLevel level) {
         return new GhostMath.Columns() {
             @Override

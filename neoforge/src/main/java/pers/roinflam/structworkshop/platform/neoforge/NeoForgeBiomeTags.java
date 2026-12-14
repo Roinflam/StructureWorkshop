@@ -10,10 +10,8 @@ import pers.roinflam.structworkshop.data.ConventionTags;
 import pers.roinflam.structworkshop.data.SimpleMappings;
 import pers.roinflam.structworkshop.platform.PlatformBiomeTags;
 
-/**
- * 1.20.1 存下的 #forge:X 换成 1.21 的写法：通用约定的部分查 {@link ConventionTags}（Fabric 1.21.1 共用那一份），
- * 只有 NeoForge 自己命名空间下的几个在这里补；两边都没有对应的原样保留，记一笔日志。
- */
+// 通用约定的部分查 ConventionTags（Fabric 1.21.1 共用那一份），只有 NeoForge 自己命名空间下的几个在这里补；
+// 两边都没有对应的原样保留，记一笔日志
 public final class NeoForgeBiomeTags implements PlatformBiomeTags {
     private static final Logger LOGGER = LogUtils.getLogger();
 

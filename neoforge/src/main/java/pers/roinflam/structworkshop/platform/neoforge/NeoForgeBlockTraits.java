@@ -18,7 +18,7 @@ final class NeoForgeBlockTraits {
         return state.is(Tags.Blocks.ORES);
     }
 
-    // NeoForge 删了 IPlantable。这里照 Forge 1.20.1 实现了它的那几类方块认（StemGrownBlock 在 1.21.1 拆成了南瓜和西瓜），
+    // NeoForge 删了 IPlantable，这里照 Forge 1.20.1 里实现它的那几类方块认（StemGrownBlock 在 1.21.1 拆成了南瓜和西瓜）；
     // 不用标签：别的模组的植物多半继承 BushBlock，却不一定进任何标签
     static boolean isPlantable(BlockState state) {
         Block b = state.getBlock();

@@ -35,11 +35,6 @@ import pers.roinflam.structworkshop.platform.Platform;
 import javax.annotation.Nullable;
 import net.minecraft.client.gui.GuiGraphics;
 
-/**
- * 维度选择器（设计 10.3）：数据取 {@code ClientPacketListener.levels()}，原版三个固定译名，别的试
- * {@code dimension.<ns>.<path>} 翻译，没有就显示 ID + 模组名；最后一张「自定义维度 ID…」，格式不对不收，
- * 服务端没有这个维度只在校验里警告。顶部「包含 | 排除」决定这次点选进哪边。
- */
 final class DimensionPicker extends SwModal {
     private final Set<ResourceLocation> include;
     private final Set<ResourceLocation> exclude;
@@ -75,7 +70,6 @@ final class DimensionPicker extends SwModal {
         return new ArrayList<>(out);
     }
 
-    /** 维度显示名；没有翻译时后面跟模组名。 */
     static Component label(ResourceLocation id) {
         Component name = Names.dim(id);
         if (!"minecraft".equals(id.getNamespace()) && name.getString().equals(id.toString())) {
@@ -110,12 +104,6 @@ final class DimensionPicker extends SwModal {
         refresh();
     }
 
-    // ================================================================ 图册
-
-    /**
-     * 图册照原型排：一行 16 是「包含 / 排除」圈字 + 右边褪色墨的说明，隔 2 一行一个维度（高 12：方框三态 + 名字），
-     * 下面一行汇总。左键按上面的模式选，右键放进另一边。
-     */
     private static final float BOOK_HEAD_H = 16f, BOOK_ROW = 12f, BOOK_LINE = 10f, BOOK_BOX_W = 11f,
             BOOK_LIST_MIN = 60f;
 
@@ -130,7 +118,7 @@ final class DimensionPicker extends SwModal {
         head.add(Paint.fixed(BOOK_HEAD_H, (g, x, y, w, h, mx, my, hov) -> {
             Component t = Names.t("dim.hint");
             try (UiBatch b = UiBatch.begin(g)) {
-                // 原型这一行在滚动区外面，右边比正文区多出滚动条那 6
+                // 这一行在滚动区外面，右边比正文区多出滚动条那 6
                 float right = x + w + 6f;
                 float tw = Math.min(w, UiText.width(t, TextRole.BODY));
                 b.textEllipsized(t, (float) Math.floor(right - tw), (float) Math.floor(y) + 4f, tw, TextRole.BODY,
@@ -139,7 +127,6 @@ final class DimensionPicker extends SwModal {
         }), 0f);
         body.add(Paint.fixed(2f, (g, x, y, w, h, mx, my, hov) -> {
         }));
-        // 原型的列表区至少 60 高，下面再空 6（收高时留的 4 + 2）；汇总字在它下面 5，书底离字顶 9.5
         body.add(new Paint(w -> Math.max(BOOK_LIST_MIN, known.size() * BOOK_ROW) + 6f, this::paintBookRows) {
             @Override
             protected boolean clickable() {
@@ -183,7 +170,6 @@ final class DimensionPicker extends SwModal {
         return new ArrayList<>(known).get(i);
     }
 
-    /** 方框在行顶下 1，名字紧跟方框（11 宽里已留出勾尖），字在行顶下 2；排除的名字褪色墨加一道红线。 */
     private void paintBookRows(GuiGraphics g, float x, float y, float w, float h, float mx, float my, boolean hov) {
         try (UiBatch b = UiBatch.begin(g)) {
             float x0 = (float) Math.floor(x);
@@ -270,7 +256,6 @@ final class DimensionPicker extends SwModal {
                 });
     }
 
-    /** 自定义维度 ID 必须写成 ns:path。 */
     static boolean validId(String v) {
         String s = v.trim();
         return s.indexOf(':') > 0 && !s.endsWith(":") && ResourceLocation.tryParse(s) != null;

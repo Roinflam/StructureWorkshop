@@ -12,10 +12,7 @@ import net.minecraft.world.level.levelgen.structure.placement.StructurePlacement
 import pers.roinflam.structworkshop.data.ContentClass;
 import pers.roinflam.structworkshop.data.PlacementKind;
 
-/**
- * 开服那一刻注册表里的原样（数据包、别的模组在开服前改过的都算进来），之后只读。
- * 不是随机分布的集 spacing / separation 记 0，不是环形的三个 ring* 记 0。
- */
+// 不是随机分布的集 spacing / separation 记 0，不是环形的三个 ring* 记 0。
 public record BaselineData(Map<ResourceLocation, SetBase> sets, Map<ResourceLocation, StructureBase> structures) {
     public static final BaselineData EMPTY = new BaselineData(Map.of(), Map.of());
 

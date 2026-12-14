@@ -21,26 +21,17 @@ import pers.roinflam.structworkshop.client.ui.theme.PartState;
 import pers.roinflam.structworkshop.client.ui.theme.Tone;
 import pers.roinflam.structworkshop.client.ui.theme.Ui;
 
-/**
- * 虚拟化的可滚动列表（设计 10.5）：可分组（组标题可折叠，后面接图纸蓝虚线和条数）、可多选。
- * 只画可见行；滚动手感同 SwScrollView（平滑滚轮、拖动超过 4 px 进入拖动并吞掉点击、惯性、过界回弹、会淡出的滚动条）。
- *
- * <p>行底由列表统一画：悬停 SURFACE_2，选中铜色 16% 底 + 左侧一条铜条；行里的内容交给 {@link RowRenderer}。
- * 选择集由调用方管：点击时回调 onClick(条目, GLFW 修饰键)，调用方算好再 {@link #setSelection}。
- * 键盘：↑↓ 移动并当作一次单击，Home / End，Enter 当作双击。
- */
+// 选择集由调用方管：点击只回调 onClick，调用方算好再 setSelection。
 public class SwList<T> extends SwWidget {
     public interface RowRenderer<T> {
         float height(T item, boolean compact);
 
         void render(GuiGraphics g, T item, float x, float y, float w, float h, RowState state, float mx, float my);
 
-        /** 行的底由 render 自己画（进度主题的进度树行），列表不再垫 LIST_ROW。 */
         default boolean paintsOwnRows() {
             return false;
         }
 
-        /** 行与行之间空几像素；经典菜单的结构行照选择世界一行挨一行。 */
         default float rowGap() {
             return ROW_GAP;
         }
@@ -71,9 +62,7 @@ public class SwList<T> extends SwWidget {
     @Nullable
     private Component emptyState;
 
-    /** 收起的组（按组标题文字记，换数据后照样收着）。 */
     private final Set<String> collapsed = new HashSet<>();
-    /** 展平后的行：组标题（Integer 组下标）或条目。 */
     private final List<Object> rows = new ArrayList<>();
     private float[] tops = new float[0];
     private float[] heights = new float[0];
@@ -103,14 +92,12 @@ public class SwList<T> extends SwWidget {
         this.renderer = renderer;
     }
 
-    /** 平铺条目；会清掉之前设的分组。 */
     public void setItems(List<T> items) {
         this.items = new ArrayList<>(items);
         this.groups = null;
         dirty = true;
     }
 
-    /** 分组条目；组内顺序即显示顺序。 */
     public void setGroups(List<Group<T>> groups) {
         this.groups = new ArrayList<>(groups);
         List<T> flat = new ArrayList<>();
@@ -130,7 +117,6 @@ public class SwList<T> extends SwWidget {
         return Collections.unmodifiableSet(selection);
     }
 
-    /** 点击回调；第二个参数是 GLFW 修饰键。 */
     public SwList<T> onClick(BiConsumer<T, Integer> onClick) {
         this.onClick = onClick;
         return this;
@@ -141,7 +127,6 @@ public class SwList<T> extends SwWidget {
         return this;
     }
 
-    /** 右键 / 长按菜单回调；Vector2f 是点击位置（界面像素）。 */
     public SwList<T> onContextMenu(BiConsumer<T, Vector2f> onContext) {
         this.onContext = onContext;
         return this;
@@ -151,7 +136,6 @@ public class SwList<T> extends SwWidget {
     private T pendingReveal;
     private boolean drawn;
 
-    /** 把某个条目滚进可视范围（它所在的组收着时先展开）。 */
     public void ensureVisible(T item, boolean animate) {
         // 第一次绘制前的尺寸还不是最终的（高 0，或弹窗先按内容高排一遍再压到屏高），
         // 这时算的滚动位置会把条目留在视口外，等第一次绘制时再滚
@@ -184,7 +168,6 @@ public class SwList<T> extends SwWidget {
         }
     }
 
-    /** 滚动条离列表顶、右、底的距离（默认 2 / 1 / 2）。 */
     public SwList<T> barInsets(float top, float right, float bottom) {
         barTop = top;
         barRight = right;
@@ -192,7 +175,6 @@ public class SwList<T> extends SwWidget {
         return this;
     }
 
-    /** 行离列表左边、顶边的距离，和右边再让出的宽（默认 3 / 3 / 0）。 */
     public SwList<T> rowInsets(float left, float top, float right) {
         if (left != rowLeft || top != rowTop || right != rowRight) {
             dirty = true;
@@ -216,25 +198,18 @@ public class SwList<T> extends SwWidget {
         return this;
     }
 
-    /** 当前展平后的条目（分组时按组顺序拼接）。 */
     public List<T> items() {
         return Collections.unmodifiableList(items);
     }
 
-    /** 行高或分组变了（条目没换）时手动通知重排。 */
     public void invalidate() {
         dirty = true;
     }
 
-    /** 当前滚动位置。 */
     public float scroll() {
         return st.target();
     }
 
-    /**
-     * 重建控件（换主题、改窗口大小）前记下的位置：滚动位置所在的那一行（条目或组标题）、在行里走了几成、
-     * 当时的像素位置，以及收起了哪些组。
-     */
     public record Anchor(@Nullable Object row, float frac, float pixels, Set<String> collapsed) {
     }
 
@@ -245,10 +220,7 @@ public class SwList<T> extends SwWidget {
         return new Anchor(row, a[1], st.target(), Set.copyOf(collapsed));
     }
 
-    /**
-     * 新建的列表放回 {@link #anchor()} 记下的位置：先恢复收起的组，再按「那一行 + 几成」换算（行高变了也对得上），
-     * 夹到新范围；那一行没了就照搬像素。要在 {@link #setItems} / {@link #setGroups} 和定好大小之后调。
-     */
+    // 要在 setItems / setGroups 和定好大小之后调。
     public void restore(Anchor a) {
         collapsed.clear();
         collapsed.addAll(a.collapsed());
@@ -258,8 +230,6 @@ public class SwList<T> extends SwWidget {
         st.setMax(max);
         st.scrollTo(LayoutMath.restoreScroll(rows, tops, heights, a.row(), a.frac(), a.pixels(), max), false);
     }
-
-    // ================================================================ 排版
 
     private float headerH() {
         return compact ? 14f : 16f;
@@ -328,8 +298,6 @@ public class SwList<T> extends SwWidget {
     protected Cursor hoverCursor(float mx, float my) {
         return null;
     }
-
-    // ================================================================ 鼠标
 
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
@@ -430,7 +398,6 @@ public class SwList<T> extends SwWidget {
         return true;
     }
 
-    /** 现在按着的修饰键，拼成 GLFW 的位掩码。 */
     static int currentMods() {
         int m = 0;
         if (Screen.hasShiftDown()) {
@@ -461,8 +428,6 @@ public class SwList<T> extends SwWidget {
         st.wheel((float) (-delta * ScrollState.wheelStep(rowH)));
         return true;
     }
-
-    // ================================================================ 键盘
 
     @Override
     public boolean keyPressed(int key, int scan, int mods) {
@@ -515,8 +480,6 @@ public class SwList<T> extends SwWidget {
         return true;
     }
 
-    // ================================================================ 绘制
-
     @Override
     protected void draw(GuiGraphics g, float mx, float my, float pt) {
         rebuild();
@@ -555,7 +518,6 @@ public class SwList<T> extends SwWidget {
             float scroll = st.pos();
             int first = Math.max(0, LayoutMath.rowAt(tops, rows.size(), scroll) - 1);
             float bottom = scroll + fh();
-            // 先一批画所有可见行的底和组标题，再逐行交给 renderer 画内容
             int last = first;
             try (UiBatch b = UiBatch.begin(g)) {
                 for (int i = first; i < rows.size() && tops[i] < bottom; i++) {

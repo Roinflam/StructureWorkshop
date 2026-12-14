@@ -4,7 +4,6 @@ import com.mojang.serialization.Codec;
 import java.util.Locale;
 import net.minecraft.util.StringRepresentable;
 
-/** 抓取时带哪些实体。序列化名是小写下划线。 */
 public enum EntityFilter implements StringRepresentable {
     NONE, DECOR, NAMED_OR_LEASHED, ALL_NON_PLAYER;
 

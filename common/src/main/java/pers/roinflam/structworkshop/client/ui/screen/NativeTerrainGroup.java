@@ -19,10 +19,8 @@ import pers.roinflam.structworkshop.core.Perm;
 import pers.roinflam.structworkshop.net.SwNetwork;
 import pers.roinflam.structworkshop.net.c2s.C2STerrainFitSet;
 
-/**
- * 统一设置页的「地形贴合」一组。总开关是服务端配置，点了直接发 57，不进应用条；显示的值只认服务端回的 58，
- * 被拒时 58 带回旧值，开关跟着弹回去。
- */
+// 总开关是服务端配置，点了直接发 57，不进应用条
+// 显示的值只认服务端回的 58，被拒时 58 带回旧值，开关跟着弹回去
 final class NativeTerrainGroup {
     private final NativeDetailPanel detail;
     private SwWidget control;
@@ -52,7 +50,6 @@ final class NativeTerrainGroup {
             control = t;
             setControl = v -> t.setValue(v, false);
         }
-        // 版式参数和 NativeParamRows.row 一样，跟倍率卡那几行的控件列对齐
         FieldRow head = new FieldRow(Component.translatable("terrainfit.settings.enabled"), control) {
             @Override
             public void tickSw() {

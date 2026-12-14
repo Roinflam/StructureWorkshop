@@ -8,7 +8,7 @@ import pers.roinflam.structworkshop.data.NativeStructureSummary;
 import pers.roinflam.structworkshop.data.OrphanInfo;
 import pers.roinflam.structworkshop.data.Wire;
 
-/** 推给订阅者：只带变了的几条摘要，不带 reqId；超过上限由发送方拆成几个包。 */
+// 超过上限由发送方拆成几个包。
 public record S2CNativeChanged(long revision, List<NativeSetSummary> sets, List<NativeStructureSummary> structures,
                                List<OrphanInfo> orphansRemoved) {
     public static final int MAX_SETS = 200, MAX_STRUCTURES = 400, MAX_ORPHANS = 256;

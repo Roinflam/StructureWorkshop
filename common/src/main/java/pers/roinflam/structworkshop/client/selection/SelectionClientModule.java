@@ -16,10 +16,7 @@ import pers.roinflam.structworkshop.core.SwRegistries;
 import pers.roinflam.structworkshop.data.SelectionBox;
 import pers.roinflam.structworkshop.platform.ClientPlatform;
 
-/**
- * 选区杖客户端的模块入口：登记选区服务；按键、HUD、世界里的选区渲染、输入拦截和物品的「选区完整」属性
- * 由 SwClientEntry 在各自的时机调下面的静态方法。只登记，不调别的模块的服务（这时它们可能还没设好）。
- */
+// 只登记，不调别的模块的服务（这时它们可能还没设好）
 public final class SelectionClientModule {
     private SelectionClientModule() {
     }
@@ -70,10 +67,7 @@ public final class SelectionClientModule {
         WandInput.reset();
     }
 
-    /**
-     * 物品模型的 structworkshop:complete 属性：自己手里的杖、选区两个点都设好时为 1，模型据此换成线框发光的贴图。
-     * 只看本机玩家，掉在地上、挂在展示框里的杖一律按 0。
-     */
+    // 只看本机玩家，掉在地上、挂在展示框里的杖一律按 0
     public static void registerItemProperties() {
         ClampedItemPropertyFunction complete = (stack, level, entity, seed) -> {
             if (!(entity instanceof LocalPlayer) || entity != Minecraft.getInstance().player) {

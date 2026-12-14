@@ -33,10 +33,7 @@ import pers.roinflam.structworkshop.overrides.OverridesSnapshot.SetRecord;
 import pers.roinflam.structworkshop.overrides.OverridesSnapshot.StructureRecord;
 import pers.roinflam.structworkshop.overrides.OverridesSnapshot.TemplateRecord;
 
-/**
- * overrides.json 的读写。只写和默认不同的项，空记录整条不写；修订号不落盘，读出来是 0。
- * 记录 ID 在注册表里找不到（模组没装）照样读进来，由套用的一方跳过。
- */
+// 记录 ID 在注册表里找不到（模组没装）照样读进来，由套用的一方跳过；修订号不落盘，读出来是 0。
 public final class OverrideCodec {
     public static final int FORMAT = 1;
 
@@ -55,8 +52,6 @@ public final class OverrideCodec {
 
     private OverrideCodec() {
     }
-
-    // ---- 读 ----
 
     public static ReadResult read(String text) {
         JsonElement rootEl;
@@ -114,7 +109,7 @@ public final class OverrideCodec {
                 readCarriers(root, warn)), warn, false);
     }
 
-    // 早先的文件没有这一节，读出来是空表，由 OverridesStore 按当时的顺序补分
+    // 旧文件没有这一节，读出来是空表，由 OverridesStore 按当时的顺序补上
     private static Map<ResourceLocation, ResourceLocation> readCarriers(JsonObject root, List<String> warn) {
         Map<ResourceLocation, ResourceLocation> out = new LinkedHashMap<>();
         JsonObject s = object(root, "carriers", "carriers", warn);
@@ -409,7 +404,6 @@ public final class OverrideCodec {
         return new PoolRecord(weights, remove, add);
     }
 
-    /** 按白名单查一个值；不合规记警告返回 null，null 值也当没写。 */
     private static @Nullable JsonElement value(NativeKind owner, String key, String path, JsonElement v,
                                                List<String> warn) {
         OverridePaths.PathInfo info = OverridePaths.find(owner, key);
@@ -463,8 +457,6 @@ public final class OverrideCodec {
             default -> FitChoice.DEFAULT;
         };
     }
-
-    // ---- 写 ----
 
     public static String write(OverridesSnapshot s) {
         JsonObject root = new JsonObject();

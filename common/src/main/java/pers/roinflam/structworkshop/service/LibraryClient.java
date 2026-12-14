@@ -25,10 +25,7 @@ import pers.roinflam.structworkshop.net.s2c.S2CRequestFailed;
 import pers.roinflam.structworkshop.net.s2c.S2CSaveResult;
 import pers.roinflam.structworkshop.net.s2c.S2CTerrainFitState;
 
-/**
- * 客户端接收库相关回包的接口（结构库界面实现）。带 reqId 的回包先经 ClientRequests.dispatch，
- * 没有人登记回调的才到这里。
- */
+// 带 reqId 的回包先经 ClientRequests.dispatch，没有人登记回调的才到这里。
 public interface LibraryClient {
     void onList(S2CLibraryList m);
 
@@ -52,15 +49,13 @@ public interface LibraryClient {
 
     void onRequestFailed(S2CRequestFailed m);
 
-    /** 分类表（订阅时、表变了、配置热改后推来）。 */
     default void onCategories(S2CCategories m) {
     }
 
-    /** 没有发起方认领的分类操作回包。 */
     default void onCategoryResult(S2CCategoryResult m) {
     }
 
-    /** 容器清单（设计 15.3）没有发起方认领时（发起方已经关了）收到，默认丢掉。 */
+    // 容器清单没有发起方认领时（发起方已经关了）收到，默认丢掉。
     default void onContainers(S2CContainers m) {
     }
 
@@ -71,7 +66,6 @@ public interface LibraryClient {
     default void onRemapResult(S2CRemapResult m) {
     }
 
-    // 游戏内结构（设计 17.7）和地形贴合（第十九节）
     default void onNativeList(S2CNativeList m) {
     }
 

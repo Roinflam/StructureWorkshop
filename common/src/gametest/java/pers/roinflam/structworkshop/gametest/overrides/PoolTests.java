@@ -29,7 +29,6 @@ import pers.roinflam.structworkshop.overrides.access.VanillaAccess;
 import pers.roinflam.structworkshop.overrides.content.PoolEditor;
 import pers.roinflam.structworkshop.overrides.content.TemplateIndex;
 
-/** 设计 17.15 第 13b 条：模板池改权重、拿掉、新加之后展开的列表对得上；拿空被拒。 */
 public final class PoolTests {
     private static final String EMPTY = "empty";
     private static final ResourceLocation A = ResourceLocation.fromNamespaceAndPath("structworkshop", "ptest/a");
@@ -50,7 +49,6 @@ public final class PoolTests {
         return RegistryOps.create(JsonOps.INSTANCE, h.getLevel().getServer().registryAccess());
     }
 
-    // 不进注册表的一个池，改它不影响别的测试
     private static StructureTemplatePool scratchPool(GameTestHelper h) {
         Registry<StructureTemplatePool> reg = h.getLevel().getServer().registryAccess()
                 .registryOrThrow(Registries.TEMPLATE_POOL);
@@ -92,10 +90,8 @@ public final class PoolTests {
         check(!n.containsKey(C.toString()), "C still there " + n);
         check(n.getOrDefault(D.toString(), 0) == 5, "D " + n);
         check(n.values().stream().mapToInt(Integer::intValue).sum() == 14, "total " + n);
-        // 新加的照 A 的投影（贴地）
         check("terrain_matching".equals(proj.get(D.toString())), "D projection " + proj.get(D.toString()));
 
-        // 重建后再编码一遍，元素表本身也是新的（存档重开时 DIRECT_CODEC 看到的一样）
         List<PoolEditor.BaseEntry> after = PoolEditor.entries(pool, ops);
         List<String> seen = new ArrayList<>();
         for (PoolEditor.BaseEntry e : after) {
@@ -105,7 +101,6 @@ public final class PoolTests {
         h.succeed();
     }
 
-    // 池详情的 default 是池原来的权重（客户端「↺」后显示它），路径和池记录一样
     @GameTest(template = EMPTY)
     public static void poolDetailDefaultsAreOriginalWeights(GameTestHelper h) {
         List<PoolEditor.BaseEntry> base = PoolEditor.entries(scratchPool(h), ops(h));
@@ -117,7 +112,6 @@ public final class PoolTests {
         h.succeed();
     }
 
-    // 「服务器重启后」那行：和现在在用的不一样的才报，算法和开服重建一致
     @GameTest(template = EMPTY)
     public static void poolAfterRestartListsOnlyChangedWeights(GameTestHelper h) {
         RegistryOps<JsonElement> ops = ops(h);
@@ -137,7 +131,6 @@ public final class PoolTests {
         h.succeed();
     }
 
-    // 改过的池要能反查到用它的结构，清单的「已修改」才算得上
     @GameTest(template = EMPTY, timeoutTicks = 1200)
     public static void structurePoolsReachChildPools(GameTestHelper h) {
         var server = h.getLevel().getServer();
@@ -167,7 +160,6 @@ public final class PoolTests {
         PoolEditor.Built built = PoolEditor.build(base, new PoolRecord(Map.of(), List.of(A, B, C), List.of()), ops);
         check(built.raw().isEmpty(), "everything removed should leave nothing, got " + built.raw().size());
 
-        // 真池子走提交前的校验：池里的模板全拿掉被拒，留一个就过
         var server = h.getLevel().getServer();
         ResourceLocation real = ResourceLocation.fromNamespaceAndPath("minecraft", "village/plains/town_centers");
         StructureTemplatePool rp = server.registryAccess().registryOrThrow(Registries.TEMPLATE_POOL).get(real);

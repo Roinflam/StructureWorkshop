@@ -1,10 +1,7 @@
 package pers.roinflam.structworkshop.client.ui.screen.logic;
 
-/**
- * 「按维度自动定区间」在界面上的预览（设计 3.3「按维度的区间」）：m = 最低高度、L = 逻辑高度、sl = 海平面。
- * 无顶棚：地下 [m + 16, sl − 32]、洞穴 [m + 16, sl − 16]；有顶棚：地下 [m + 8, m + L − 40]、洞穴 [sl, m + L − 28]；
- * 算出空区间时用 [m + 16, m + 64]。
- */
+// m = 最低高度、L = 逻辑高度、sl = 海平面。无顶棚：地下 [m + 16, sl − 32]、洞穴 [m + 16, sl − 16]；
+// 有顶棚：地下 [m + 8, m + L − 40]、洞穴 [sl, m + L − 28]；算出空区间时用 [m + 16, m + 64]
 public final class HeightRanges {
     private HeightRanges() {
     }

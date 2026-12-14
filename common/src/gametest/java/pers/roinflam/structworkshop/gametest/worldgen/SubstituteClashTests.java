@@ -36,7 +36,6 @@ import pers.roinflam.structworkshop.worldgen.WgSettings;
 import pers.roinflam.structworkshop.worldgen.WorkshopPiece;
 import pers.roinflam.structworkshop.worldgen.WorldgenServiceImpl;
 
-/** 整座顶替不压邻近结构（设计 17.6「顶替出来的建筑和邻近结构」）。 */
 public final class SubstituteClashTests {
     private static final String EMPTY = "empty";
     private static final ResourceLocation PYRAMID = ResourceLocation.fromNamespaceAndPath("minecraft", "desert_pyramid");
@@ -55,7 +54,6 @@ public final class SubstituteClashTests {
                 .getHolderOrThrow(ResourceKey.create(Registries.STRUCTURE, SwIds.id(path)));
     }
 
-    /** 结果写成一行字：没有起点 / 顶替者 + 盒子 / 别的 piece 类名。 */
     private static String outcome(Holder<Structure> carrier, Structure.GenerationContext c) {
         Optional<Structure.GenerationStub> p = carrier.value().findValidGenerationPoint(c);
         if (p.isEmpty()) {
@@ -72,7 +70,7 @@ public final class SubstituteClashTests {
         void run(ServerLevel level, WgTestWorld w) throws Exception;
     }
 
-    /** 装好库和假的顶替规则：substitute_normal_00 → rules 里第一个，依次往后。 */
+    // substitute_normal_00 对应 rules 里第一个，依次往后
     private static void with(GameTestHelper helper, List<StructureEntry> lib, List<String> subs, Body body) {
         TestWorldgen.run(helper, () -> {
             ServerLevel level = helper.getLevel();
@@ -99,7 +97,6 @@ public final class SubstituteClashTests {
         });
     }
 
-    /** 自存结构铺得很密（高处），大的顶替放在同一高度一定会压到，小的放在更高处碰不到。 */
     @GameTest(template = EMPTY, timeoutTicks = 600)
     public static void bigSubstituteYieldsToOwnNeighbours(GameTestHelper helper) {
         StructureEntry nb = WgTestWorld.height(WgTestWorld.grid(WgTestWorld.entry("nb", 9, 5, 9), 2, 1, 5101, 1f),
@@ -131,7 +128,6 @@ public final class SubstituteClashTests {
         });
     }
 
-    /** 大的顶替紧挨一座原版村庄：压上去就让开；同一处换成小的、碰不到村庄的照常放。 */
     @GameTest(template = EMPTY, timeoutTicks = 1200)
     public static void bigSubstituteYieldsToVillage(GameTestHelper helper) {
         WgTestWorld probe = WgTestWorld.overworld(helper.getLevel().getServer(), WgTestWorld.SEED);
@@ -159,7 +155,6 @@ public final class SubstituteClashTests {
         });
     }
 
-    /** 同种子同配置：换个线程、倒着问一遍，每个区块的结果都一样。 */
     @GameTest(template = EMPTY, timeoutTicks = 1200)
     public static void sameSeedSameAnswer(GameTestHelper helper) {
         StructureEntry nb = WgTestWorld.height(WgTestWorld.grid(WgTestWorld.entry("nb2", 9, 5, 9), 7, 3, 5102, 1f),
@@ -198,7 +193,7 @@ public final class SubstituteClashTests {
         });
     }
 
-    /** 查邻居时按拼图结构的范围筛起点：原版每种拼图结构在一片区块里整套生成，所有 piece 都落在估出的范围里。 */
+    // 原版每种拼图结构在一片区块里整套生成，所有 piece 都应落在估出的范围里
     @GameTest(template = EMPTY, timeoutTicks = 2400)
     public static void jigsawReachCoversPieces(GameTestHelper helper) {
         TestWorldgen.run(helper, () -> {
@@ -214,7 +209,7 @@ public final class SubstituteClashTests {
                     continue;
                 }
                 JigsawReach.Reach r = JigsawReach.of(s, mgr, pools);
-                // 带池别名的（试炼密室）照设计不估、退回整套推算
+                // 带池别名的（试炼密室）不估范围，退回整套推算
                 if (!((pers.roinflam.structworkshop.overrides.access.mixin.JigsawStructureAccessor) s)
                         .structworkshop$poolAliases().isEmpty()) {
                     check(r == null, "带池别名的 " + e.getKey().location() + " 应退回整套推算");
@@ -224,7 +219,6 @@ public final class SubstituteClashTests {
                 kinds++;
                 for (int i = 0; i < 12; i++) {
                     ChunkPos cp = new ChunkPos(i * 37 - 200, 150 - i * 29);
-                    // 群系一律放行，多出几座
                     StructureStart st = s.generate(w.access, w.generator, w.generator.getBiomeSource(), w.rs, mgr,
                             w.seed, cp, 0, w.heights, h -> true);
                     if (!st.isValid()) {

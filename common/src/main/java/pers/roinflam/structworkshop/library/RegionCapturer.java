@@ -61,27 +61,19 @@ import pers.roinflam.structworkshop.template.SwTemplate;
 import pers.roinflam.structworkshop.template.TemplateMeta;
 import pers.roinflam.structworkshop.platform.Platform;
 
-/**
- * 从世界里读出一块选区（设计 6.2）。原版 fillFromWorld 一口气同步读完、碰到没加载的区块当场加载，实体也不挑，
- * 所以自己写：先给每个区块挂一张不过期的票，等全部就绪；再在 tick 末尾按预算一片一片读（Y → Z → X）；
- * 读完收实体；最后在 IO 线程上做空气处理、数嵌入层数、拼模板。票在任何结束方式下都撤掉。
- *
- * <p>读取跨很多 tick，期间别人改了方块以读到时为准，不做原子快照。
- */
+// 原版 fillFromWorld 一口气同步读完、碰到没加载的区块当场加载，实体也不挑，所以自己写：先给每个区块挂一张不过期的票，等全部就绪，再在 tick 末尾按预算一片一片读。
+// 读取跨很多 tick，期间别人改了方块以读到时为准，不做原子快照；票在任何结束方式下都撤掉。
 public final class RegionCapturer {
     private static final Logger LOGGER = LogUtils.getLogger();
-    /** 不带超时的票：带超时的票过了寿命会被清掉，大选区永远凑不齐（设计 6.2 第 2 步）。 */
+    // 不带超时的票：带超时的票过了寿命会被清掉，大选区永远凑不齐
     public static final TicketType<ChunkPos> TICKET = TicketType.create("structworkshop",
             Comparator.comparingLong(ChunkPos::toLong));
-    /** 全服同时进行的抓取上限；每人另限 1 个。 */
     public static final int MAX_GLOBAL = 2;
     private static final int CHECK_EVERY = 4096;
 
-    /** 一次抓取的选项。ignore 是方块 ID 或 #标签；remap 是「源方块 → 目标方块」。 */
     public record Options(CaptureAir air, EntityFilter entities, List<String> ignore, boolean stripStructureBlocks,
                           boolean stripCommandBlocks, Map<Block, Block> remap, int maxEntities, long budgetNanos,
                           int chunkWaitTicks, String author) {
-        /** 表单给的几项 + 配置里的其余项。 */
         public static Options of(CaptureAir air, EntityFilter entities, List<String> ignore, boolean stripStructure,
                                  String author) {
             return new Options(air, entities, ignore, stripStructure, SwConfig.CAPTURE_STRIP_COMMAND_BLOCKS.get(),
@@ -101,7 +93,7 @@ public final class RegionCapturer {
         }
     }
 
-    /** "源=目标" 列表解析成方块映射；两边有一个不认识的那条跳过（Lootr 没装时整组都不生效）。 */
+    // 两边有一个不认识的那条跳过（Lootr 没装时整组都不生效）
     public static Map<Block, Block> parseRemap(List<? extends String> lines) {
         Map<Block, Block> out = new HashMap<>();
         for (String line : lines) {
@@ -120,14 +112,12 @@ public final class RegionCapturer {
         return out;
     }
 
-    /** 抓取结果。 */
     public record Result(SwTemplate template, int strippedCommandBlocks, int strippedStructureBlocks, int groundLayer,
                          int entities) {
     }
 
     public enum Failure { UNLOADED, CANCELLED, ERROR }
 
-    /** 抓取结束的回调：成功时 r 非空；失败时 f 非空，ERROR 时 cause 是抛出来的异常。 */
     @FunctionalInterface
     public interface Done {
         void accept(@Nullable Result r, @Nullable Failure f, @Nullable Throwable cause);
@@ -135,7 +125,6 @@ public final class RegionCapturer {
 
     private enum Stage { WAIT, READ, DONE }
 
-    /** 一个进行中的抓取。 */
     public final class Job {
         final @Nullable UUID owner;
         final ServerLevel level;
@@ -203,7 +192,6 @@ public final class RegionCapturer {
         }
     }
 
-    /** 盒子横跨多少个区块（抓取时要挂票的个数）。 */
     public static int chunkCount(BoundingBox box) {
         long n = (long) ((box.maxX() >> 4) - (box.minX() >> 4) + 1) * ((box.maxZ() >> 4) - (box.minZ() >> 4) + 1);
         return (int) Math.min(Integer.MAX_VALUE, n);
@@ -213,7 +201,6 @@ public final class RegionCapturer {
     private final Executor main;
     private final List<Job> jobs = new ArrayList<>();
 
-    /** io：拼模板的线程；main：回调回到的线程（服务端主线程）。 */
     public RegionCapturer(Executor io, Executor main) {
         this.io = io;
         this.main = main;
@@ -237,10 +224,8 @@ public final class RegionCapturer {
         return false;
     }
 
-    /**
-     * 开始抓取；全服已有 2 个或这个人已有 1 个时返回 null（调用方回 BUSY）。主线程调用。
-     * done 在主线程回调，结果和失败原因二选一非空。
-     */
+    // 全服已有 2 个或这个人已有 1 个时返回 null（调用方回 BUSY）；主线程调用。
+    // done 在主线程回调，结果和失败原因二选一非空。
     public @Nullable Job start(@Nullable UUID owner, ServerLevel level, BoundingBox box, Options opts,
                                DoubleConsumer progress, Done done) {
         if (busyFor(owner)) {
@@ -256,7 +241,6 @@ public final class RegionCapturer {
         return j;
     }
 
-    /** 取消某人的抓取（退出、失去权限、点了取消）。 */
     public void cancel(UUID owner) {
         for (Job j : new ArrayList<>(jobs)) {
             if (owner.equals(j.owner)) {
@@ -265,14 +249,13 @@ public final class RegionCapturer {
         }
     }
 
-    /** 关服：全部取消、撤票。 */
     public void cancelAll() {
         for (Job j : new ArrayList<>(jobs)) {
             finish(j, null, Failure.CANCELLED);
         }
     }
 
-    /** 服务端 tick 末尾调用。等区块的任务各自查一遍；读方块的只做队首那个，整个队列共享一份预算。 */
+    // 等区块的任务各自查一遍；读方块的只做队首那个，整个队列共享一份预算
     public void tick() {
         if (jobs.isEmpty()) {
             return;
@@ -362,7 +345,6 @@ public final class RegionCapturer {
         captureEntities(j);
     }
 
-    /** 一格方块按 6.2 第 3 步分类，返回调色板下标（0 = 空位）。 */
     private int classify(Job j, LevelChunk chunk, BlockPos pos, BlockState state, int linear) {
         if (state.is(Blocks.STRUCTURE_VOID) || j.ignoreBlocks.contains(state.getBlock())) {
             return SwTemplate.VOID;
@@ -420,7 +402,7 @@ public final class RegionCapturer {
         return p;
     }
 
-    /** 换了方块的方块实体：id 换成目标方块的，只留战利品表和种子（Lootr 自己的那套数据原版不认）。 */
+    // 只留战利品表和种子：Lootr 自己的那套数据原版不认
     private static @Nullable CompoundTag remappedTag(Job j, CompoundTag src, BlockState target) {
         ResourceLocation id = j.remapBeIds.computeIfAbsent(target.getBlock(), b -> {
             if (b instanceof EntityBlock eb) {
@@ -445,7 +427,6 @@ public final class RegionCapturer {
         return out;
     }
 
-    /** 同名、取值合法的属性照抄过去（朝向、半边、含水这些），其余用目标方块的默认值。 */
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static BlockState copyProperties(BlockState from, BlockState to) {
         BlockState out = to;
@@ -515,16 +496,13 @@ public final class RegionCapturer {
         });
     }
 
-    /** Forge 上实体持久数据里这个键为 true = 刷怪笼刷出来的（{@link LibraryModule} 在刷出时记）。 */
+    // Forge 上实体持久数据里这个键为 true 表示刷怪笼刷出来的（LibraryModule 在刷出时记）
     public static final String FROM_SPAWNER = SwIds.FROM_SPAWNER;
-    /** 同上，刷出它的刷怪笼方块坐标（BlockPos.asLong）；刷怪笼是实体（刷怪笼矿车）时没有。 */
+    // 刷出它的刷怪笼方块坐标（BlockPos.asLong）；刷怪笼是实体（刷怪笼矿车）时没有
     public static final String SPAWNER_POS = SwIds.SPAWNER_POS;
 
-    /**
-     * 实体过滤（6.2 第 5 步）：玩家、掉落物、经验球、投射物、乘客永远不收；正在死的不收（/kill 之后还要躺 20 tick）；
-     * 刷怪笼刷出来的怪不收（加载器记的刷出方式，或刷出时自己记的标记，见 Platform.isSpawnerMob），
-     * 刷怪笼生成后自己会再刷，收进去就多一份。
-     */
+    // 玩家、掉落物、经验球、投射物、乘客永远不收；正在死的不收（/kill 之后还要躺 20 tick）。
+    // 刷怪笼刷出来的怪不收（加载器记的刷出方式，或刷出时自己记的标记，见 Platform.isSpawnerMob）：刷怪笼生成后自己会再刷，收进去就多一份。
     public static boolean accept(Entity e, EntityFilter f) {
         if (e.isPassenger() || !acceptRider(e)) {
             return false;
@@ -538,7 +516,7 @@ public final class RegionCapturer {
         };
     }
 
-    /** 骑着的乘客跟载具走、不看过滤档，其余规则和 {@link #accept} 一样。 */
+    // 骑着的乘客跟载具走、不看过滤档
     public static boolean acceptRider(Entity e) {
         if (e instanceof Player || e instanceof ItemEntity || e instanceof ExperienceOrb || e instanceof Projectile
                 || e.isRemoved()) {
@@ -555,7 +533,6 @@ public final class RegionCapturer {
                             ResourceLocation dim, BlockPos min, int strippedCmd, int strippedStructure) {
     }
 
-    /** IO 线程：空气处理、嵌入层数、拼模板。 */
     private static Result assemble(Snapshot s) {
         int n = s.states().size();
         boolean[] air = new boolean[n];

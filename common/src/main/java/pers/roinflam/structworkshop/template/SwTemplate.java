@@ -23,13 +23,9 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * 内存里的结构模板：调色板 + 位压缩的方块索引（0 号固定是 structure_void，表示空位），
- * 方块实体、实体按位置挂在旁边。不可变，可以在任意线程共享。
- * 索引顺序 (y * sizeZ + z) * sizeX + x；文件格式见 {@link SwTemplateIO}。
- */
+// 调色板 + 位压缩的方块索引（0 号固定是 structure_void，表示空位），不可变，可以在任意线程共享。
+// 索引顺序 (y * sizeZ + z) * sizeX + x。
 public final class SwTemplate {
-    /** 调色板 0 号 = structure_void（空位，放置时跳过）。 */
     public static final int VOID = 0;
 
     private final Vec3i size;
@@ -49,7 +45,6 @@ public final class SwTemplate {
     private final long estimatedBytes;
     private final ConcurrentHashMap<Integer, BlockState[]> paletteCache;
 
-    /** 模板里的一个实体：精确坐标、所在方块坐标（都相对模板最小角）和完整 NBT。 */
     public record EntityInfo(Vec3 pos, BlockPos blockPos, CompoundTag nbt) {
     }
 
@@ -79,10 +74,6 @@ public final class SwTemplate {
         this.paletteCache = paletteCache;
     }
 
-    /**
-     * 由已经拼好的各部分组装模板，同时预算每列的最低 / 最高非空位和方块计数。
-     * 索引超出调色板就抛 IllegalArgumentException。（给 {@link Builder} 和 {@link SwTemplateIO} 用）
-     */
     static SwTemplate assemble(Vec3i size, BlockState[] states, String[] rawNames, CompoundTag[] missingEntries,
                                boolean[] missing, SimpleBitStorage blocks, Int2ObjectMap<CompoundTag> blockEntities,
                                List<EntityInfo> entities, TemplateMeta meta, String hash) {
@@ -154,7 +145,6 @@ public final class SwTemplate {
         return (long) sx * sy * sz;
     }
 
-    /** (y * sz + z) * sx + x */
     public int linear(int x, int y, int z) {
         return (y * sz + z) * sx + x;
     }
@@ -168,17 +158,14 @@ public final class SwTemplate {
         return states[paletteIndex];
     }
 
-    /** 模板里写的方块名（认不出的也能拿到原名）。 */
     public String rawName(int paletteIndex) {
         return rawNames[paletteIndex];
     }
 
-    /** 这一项是不是当前游戏里不存在的方块。 */
     public boolean missing(int paletteIndex) {
         return missing[paletteIndex];
     }
 
-    /** 缺失方块在模板里原来的调色板条目（Name + Properties）的副本；认得的方块返回 null。 */
     public @Nullable CompoundTag missingEntry(int paletteIndex) {
         return missing[paletteIndex] ? missingEntries[paletteIndex].copy() : null;
     }
@@ -200,7 +187,6 @@ public final class SwTemplate {
         return blockEntities.get(linear);
     }
 
-    /** 线性索引 → 方块实体 NBT（saveWithId 去掉坐标），只读视图。 */
     public Int2ObjectMap<CompoundTag> blockEntities() {
         return Int2ObjectMaps.unmodifiable(blockEntities);
     }
@@ -209,22 +195,18 @@ public final class SwTemplate {
         return entities;
     }
 
-    /** 这一列（x, z）最低的非空位 y，没有方块为 -1。 */
     public int colMin(int x, int z) {
         return colMin[x + z * sx];
     }
 
-    /** 这一列最高的非空位 y，没有方块为 -1。 */
     public int colMax(int x, int z) {
         return colMax[x + z * sx];
     }
 
-    /** 非空位（不是 structure_void）的格数，含存下来的空气。 */
     public long nonVoidCount() {
         return nonVoid;
     }
 
-    /** 非空气方块的格数（界面上的「方块数」）。 */
     public long nonAirCount() {
         return nonAir;
     }
@@ -233,12 +215,10 @@ public final class SwTemplate {
         return meta;
     }
 
-    /** 文件哈希（16 位小写十六进制）；还没写出过的模板是空串。 */
     public String hash() {
         return hash;
     }
 
-    /** 估算占用的内存字节数，给缓存按字节淘汰用。 */
     public long estimatedBytes() {
         return estimatedBytes;
     }
@@ -254,15 +234,11 @@ public final class SwTemplate {
         });
     }
 
-    /** 同一份数据换一个哈希（写出后把算出的哈希挂上去）。 */
     public SwTemplate withHash(String hash) {
         return new SwTemplate(size, states, rawNames, missingEntries, missing, blocks, blockEntities, entities, meta,
                 hash, colMin, colMax, nonVoid, nonAir, estimatedBytes, paletteCache);
     }
 
-    // ---- 给 SwTemplateIO 写文件用 ----
-
-    /** 调色板项在文件里的写法：认得的方块用 NbtUtils 写，认不出的原样带回去。 */
     CompoundTag paletteEntry(int paletteIndex) {
         if (missing[paletteIndex]) {
             return missingEntries[paletteIndex].copy();
@@ -282,7 +258,6 @@ public final class SwTemplate {
         return new Builder(size);
     }
 
-    /** 逐格拼模板：不调用 set 的格子就是空位。 */
     public static final class Builder {
         private final Vec3i size;
         private final int sx, sy, sz;
@@ -346,7 +321,6 @@ public final class SwTemplate {
             return this;
         }
 
-        /** 放一个当前游戏里不存在的方块：entry 是模板里原来的调色板条目（Name + Properties）。 */
         public Builder setMissing(int x, int y, int z, CompoundTag entry) {
             int at = lin(x, y, z);
             String key = entry.toString();
@@ -364,7 +338,6 @@ public final class SwTemplate {
             return this;
         }
 
-        /** 已经设过的方块；空位和缺失方块都返回结构空位。 */
         public BlockState stateAt(int x, int y, int z) {
             int p = idx[lin(x, y, z)];
             return missingFlags.get(p) ? Blocks.STRUCTURE_VOID.defaultBlockState() : states.get(p);
@@ -374,7 +347,6 @@ public final class SwTemplate {
             return blockEntities.get(lin(x, y, z));
         }
 
-        /** 改回空位，连方块实体一起去掉。 */
         public Builder clear(int x, int y, int z) {
             int at = lin(x, y, z);
             idx[at] = VOID;

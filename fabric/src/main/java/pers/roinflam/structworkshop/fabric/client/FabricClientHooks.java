@@ -8,7 +8,6 @@ import pers.roinflam.structworkshop.client.SwClientEntry;
 
 import javax.annotation.Nullable;
 
-/** 客户端 mixin 的落脚点：把参数整理成和 Forge 输入、界面事件一样的含义，再交给 {@link SwClientEntry}。 */
 public final class FabricClientHooks {
     private FabricClientHooks() {
     }

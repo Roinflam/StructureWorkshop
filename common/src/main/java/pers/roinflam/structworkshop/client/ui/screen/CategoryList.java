@@ -29,39 +29,25 @@ import pers.roinflam.structworkshop.client.ui.theme.PartState;
 import pers.roinflam.structworkshop.client.ui.theme.TabColumn;
 import pers.roinflam.structworkshop.client.ui.theme.Tone;
 import pers.roinflam.structworkshop.client.ui.theme.Ui;
+import pers.roinflam.structworkshop.client.ui.theme.Variant;
 
-/**
- * 一列分类（规格 7.1）：结构库的分类栏，以及分类下拉、「移动到分类…」两种弹层的内容。排法见 {@link CategoryRows}。
- *
- * <p>一项：底由主题画（{@link Part#CATEGORY_ROW}），左 6 起 10 的记号（全部是网格、未分类是文件夹、自带是锁、
- * 自建是标签），记号右 6 起名字，个数靠右、离右边 6；名字放不下时截短，悬停显示全名。组头左 6、字落在顶下 4 起的
- * 8 高一行里。选中、点击、右键都交给 {@link Host}，这里不存筛选状态。
- *
- * <p>scrolls 为真时自己滚（分类栏）；为假时高度就是整列的高，放在弹层里由弹层滚。
- */
+// 选中、点击、右键都交给 Host，这里不存筛选状态。
+// scrolls 为真时自己滚（分类栏）；为假时高度就是整列的高，放在弹层里由弹层滚。
 class CategoryList extends SwWidget {
-    /** 分类列表的使用方：分类栏、分类下拉、「移动到分类…」各给一个。 */
     interface Host {
-        /** 这一项画不画成选中。 */
         boolean selected(String key);
 
-        /** 左键点了一项；ctrl 为真表示按着 Ctrl。 */
         void pick(String key, boolean ctrl);
 
-        /** 右键点了一项；row 是那一行（界面像素），菜单挂在它下面。 */
         void context(Category c, Rect row);
 
-        /** 点了末尾的「新建分类…」。 */
         void create();
     }
 
-    /** 记号离左边、名字离记号、个数离右边。 */
     private static final float PAD = UiTheme.S3;
     private static final float PLAIN_PAD = 4f, PLAIN_SCROLL = 8f;
-    /** 组头的字从顶下多少开始，占多高的一行。 */
     private static final float HEADER_TOP = UiTheme.S2;
     private static final float HEADER_LINE = 8f;
-    /** 分隔线离左右两边、离这一行的顶。 */
     private static final float SEP_INSET = UiTheme.S2;
     private static final float SEP_TOP = UiTheme.S1;
 
@@ -88,7 +74,7 @@ class CategoryList extends SwWidget {
         this.scrolls = scrolls;
     }
 
-    /** 不是分类的一列（游戏内结构的来源模组）：名字由调用方按键给，也没有「新建分类」那一行。 */
+    // 不是分类时用（游戏内结构的来源模组）：名字由调用方按键给，也没有「新建分类」那一行
     @Nullable
     private java.util.function.Function<String, Component> names;
 
@@ -109,13 +95,11 @@ class CategoryList extends SwWidget {
         return new CategoryRows.Metrics(m.categoryRowH(), m.groupHeaderH(), 5f, 1f);
     }
 
-    /** 分类栏画成贴窗口边的一列标签（进度主题）时的画法；弹层里的分类列表不换。 */
     @Nullable
     private TabColumn column() {
         return scrolls ? Ui.skin().tabColumn() : null;
     }
 
-    /** 标签列一张挨一张、分组之间隔 groupGap（组头和分隔线只占这道缝、不写字），「新建分类」是最后一张。 */
     private CategoryRows.Metrics rowMetrics() {
         TabColumn col = column();
         return col == null ? metrics() : new CategoryRows.Metrics(col.tabH(), col.groupGap(), col.groupGap(), 0f);
@@ -133,9 +117,6 @@ class CategoryList extends SwWidget {
         return Ui.skin() instanceof pers.roinflam.structworkshop.client.ui.theme.BookSkin;
     }
 
-    /**
-     * 图册（原型 .cat / .cath / .catn）：行 14、组头 12、行间不留缝；「未分类」前空 4，「新建分类…」一行 13 紧跟在后面。
-     */
     private static List<Row> bookRows(List<Row> in) {
         List<Row> out = new java.util.ArrayList<>(in.size());
         float y = 0f;
@@ -169,7 +150,6 @@ class CategoryList extends SwWidget {
         st.scrollTo(y, false);
     }
 
-    /** 把某个分类滚进可视范围。 */
     void reveal(String key) {
         int i = CategoryRows.indexOf(rows, key);
         if (i < 0 || !scrolls) {
@@ -202,8 +182,6 @@ class CategoryList extends SwWidget {
     public boolean capturesDrag() {
         return scrolls;
     }
-
-    // ================================================================ 鼠标
 
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
@@ -306,8 +284,6 @@ class CategoryList extends SwWidget {
         return fy() + r.y() - (scrolls ? st.pos() : 0f);
     }
 
-    // ================================================================ 绘制
-
     @Override
     protected void draw(GuiGraphics g, float mx, float my, float pt) {
         if (scrolls) {
@@ -363,7 +339,6 @@ class CategoryList extends SwWidget {
                                 ? "category.group.preset" : "category.group.custom");
                         float hx = fx() + PAD;
                         if (Ui.skin().plainControls()) {
-                            // 经典菜单的段头在行宽里居中（行宽让出右边的滚动条位）
                             hx = (float) Math.floor(fx() + Math.max(0f, (rowW() - UiText.width(t, TextRole.BODY)) / 2f));
                         }
                         b.textEllipsized(t, hx, UiText.centerY(y + HEADER_TOP, HEADER_LINE, TextRole.BODY),
@@ -377,7 +352,7 @@ class CategoryList extends SwWidget {
                     }
                     case NEW -> {
                         boolean hov = i == hover;
-                        Ui.paint(b, Part.CATEGORY_ROW, rowState(hov, false), fx(), y, fw(), r.h());
+                        Ui.paint(b, Part.CATEGORY_ROW, rowVariant(), rowState(hov, false), fx(), y, fw(), r.h());
                         float iconY = y + (r.h() - UiTheme.ICON) / 2f;
                         b.icon(UiIcon.PLUS, fx() + PAD, iconY, UiTheme.ICON, Ui.text(Tone.SECONDARY));
                         float tx = fx() + PAD + UiTheme.ICON + PAD;
@@ -399,7 +374,6 @@ class CategoryList extends SwWidget {
         }
     }
 
-    /** 标签列：先画没选中的，再画选中的那张（压在邻近的标签和窗口框上）；组头和分隔线只是缝。 */
     private void drawTabs(GuiGraphics g, TabColumn col, int hover) {
         Rect area = new Rect(fx(), fy(), fw(), fh());
         boolean left = col.left(area);
@@ -444,7 +418,6 @@ class CategoryList extends SwWidget {
         }
     }
 
-    /** 只放图标的标签、名字放不下的标签：悬停时提示全名。 */
     private void offerTabTip(boolean hov, Component name, Rect row, String key) {
         SwScreen s = screen();
         if (!hov || s == null) {
@@ -455,6 +428,15 @@ class CategoryList extends SwWidget {
         if (UiText.width(name, TextRole.BODY) > room + 0.01f) {
             s.offerTooltip(java.util.List.of(this, key), SwTooltip.of(name));
         }
+    }
+
+    // 弹层里的列表（分类下拉）：行贴着弹层边，月夜像素不在选中行左边伸书签
+    protected boolean inPopover() {
+        return false;
+    }
+
+    private Variant rowVariant() {
+        return inPopover() ? Variant.SECONDARY : Variant.DEFAULT;
     }
 
     private static PartState rowState(boolean hov, boolean sel) {
@@ -472,10 +454,9 @@ class CategoryList extends SwWidget {
             drawPlainItem(b, c, sel, hov, y, h);
             return;
         }
-        Ui.paint(b, Part.CATEGORY_ROW, rowState(hov, sel), fx(), y, fw(), h);
+        Ui.paint(b, Part.CATEGORY_ROW, rowVariant(), rowState(hov, sel), fx(), y, fw(), h);
         UiIcon icon = CategoryModel.ALL.equals(c.key()) ? UiIcon.GRID : c.key().isEmpty() ? UiIcon.FOLDER
                 : c.kind() == Kind.PRESET ? UiIcon.LOCK : UiIcon.TAG;
-        // 记号：选中是强调色，自建分类是强调色的浅字，其余弱字
         int iconColor = Ui.text(sel ? Tone.LINK : c.kind() == Kind.CUSTOM ? Tone.ACCENT : Tone.HINT);
         b.icon(icon, fx() + PAD, y + (h - UiTheme.ICON) / 2f, UiTheme.ICON, iconColor);
         float ty = UiText.centerY(y, h, TextRole.BODY);
@@ -499,11 +480,6 @@ class CategoryList extends SwWidget {
     private static final String[] BOOK_PRESET = {".....", ".....", ".###.", ".###.", ".###.", ".....", "....."};
     private static final String[] BOOK_MINE = {"....#", "...##", "..##.", ".##..", "##...", "#....", "....."};
 
-    /**
-     * 图册的一行。分类项：左 4 一个 5×7 记号（全部 / 未分类是小圈、自带是方点、自建是蓝笔尖），隔 3 写名字，
-     * 名字后隔 2 一条点线到个数前 2，个数右对齐、离右边 4（个数位至少 12 宽）；字顶都在行顶下 3。
-     * 组头：字在行顶下 4，后面隔 4 一条淡线拉到离右边 5。
-     */
     private void drawBookRow(UiBatch b, Row r, float y, boolean hov, float mx, float my) {
         float x = (float) Math.floor(fx());
         float right = (float) Math.floor(fx() + fw());
@@ -526,7 +502,7 @@ class CategoryList extends SwWidget {
                     return;
                 }
                 boolean sel = host.selected(c.key());
-                Ui.paint(b, Part.CATEGORY_ROW, rowState(hov, sel), x, y, right - x, r.h());
+                Ui.paint(b, Part.CATEGORY_ROW, rowVariant(), rowState(hov, sel), x, y, right - x, r.h());
                 boolean sys = CategoryModel.ALL.equals(c.key()) || c.key().isEmpty();
                 String[] mark = sys ? BOOK_SYS : c.kind() == Kind.CUSTOM ? BOOK_MINE : BOOK_PRESET;
                 int mc = c.kind() == Kind.CUSTOM && !sys ? Ui.text(Tone.LINK) : sepia;
@@ -547,7 +523,7 @@ class CategoryList extends SwWidget {
                 float room = Math.max(0f, leadEnd - 4f - 2f - nx);
                 FormattedCharSequence shown = UiText.ellipsize(name, room, TextRole.BODY);
                 b.text(shown, nx, y + 3f, TextRole.BODY, Ui.text(Tone.PRIMARY));
-                // 点线的点从右往左每 2 一个（原型 dots.png 靠右平铺）
+                // 点线的点从右往左每 2 一个，靠右平铺
                 float ls = nx + (float) Math.ceil(UiText.width(shown, TextRole.BODY)) + 2f;
                 for (float dx = leadEnd - 2f; dx >= ls; dx -= 2f) {
                     b.quad(dx, y + 9f, dx + 1f, y + 10f, pers.roinflam.structworkshop.client.ui.theme.BookSkin.PALE);
@@ -562,15 +538,13 @@ class CategoryList extends SwWidget {
         }
     }
 
-    /** 行宽：经典菜单照选择世界给滚动条让出右边 8，别的主题占满。 */
     private float rowW() {
         return Ui.skin().plainControls() ? fw() - PLAIN_SCROLL : fw();
     }
 
-    /** 经典菜单：只写名字和个数，左右各空 4，名字一律白字，选中靠行框。 */
     private void drawPlainItem(UiBatch b, Category c, boolean sel, boolean hov, float y, float h) {
         float w = rowW();
-        Ui.paint(b, Part.CATEGORY_ROW, rowState(hov, sel), fx(), y, w, h);
+        Ui.paint(b, Part.CATEGORY_ROW, rowVariant(), rowState(hov, sel), fx(), y, w, h);
         float ty = UiText.centerY(y, h, TextRole.BODY);
         Component count = Component.literal(Integer.toString(c.count()));
         float cx = fx() + w - PLAIN_PAD - UiText.width(count, TextRole.BODY);
@@ -585,7 +559,6 @@ class CategoryList extends SwWidget {
         }
     }
 
-    /** 列在界面上的某一行（弹层里定位用）；没有这一项时为 null。 */
     @Nullable
     Rect rowRect(String key) {
         int i = CategoryRows.indexOf(rows, key);

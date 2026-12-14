@@ -6,13 +6,8 @@ import java.util.OptionalDouble;
 import net.minecraft.client.renderer.RenderType;
 import pers.roinflam.structworkshop.platform.ClientPlatform;
 
-/**
- * 选区框用的四种 RenderType（设计 10.7）：面 / 棱各两遍，一遍不做深度测试（被挡住的部分也看得见，画得淡），
- * 一遍 LEQUAL（露出来的部分画得亮）。都只写颜色不写深度，输出到主目标（不照抄原版 LINES 的 ITEM_ENTITY_TARGET，
- * Fabulous 下那个目标这时已经合成完了，画上去看不见）。
- *
- * <p>继承 RenderType 只是为了拿到受保护的状态片段，构造器从不调用。
- */
+// 不照抄原版 LINES 的 ITEM_ENTITY_TARGET：Fabulous 下那个目标这时已经合成完了，画上去看不见，所以输出到主目标；都只写颜色不写深度。
+// 继承 RenderType 只是为了拿到受保护的状态片段，构造器从不调用
 final class SwRenderTypes extends RenderType {
     static final RenderType SEL_FACES_XRAY = faces("structworkshop_sel_faces_xray", false);
     static final RenderType SEL_FACES = faces("structworkshop_sel_faces", true);

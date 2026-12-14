@@ -6,7 +6,6 @@ import pers.roinflam.structworkshop.core.SwServices;
 import pers.roinflam.structworkshop.data.TemplatePurpose;
 import pers.roinflam.structworkshop.net.NetIo;
 
-/** 请求一个结构的模板（预览或下载）；hash 是客户端已有的版本，一致就不用重传。 */
 public record C2STemplateRequest(int reqId, String id, String hash, TemplatePurpose purpose) {
     public static final int MAX_ID = 64, MAX_HASH = 16;
 
@@ -24,7 +23,6 @@ public record C2STemplateRequest(int reqId, String id, String hash, TemplatePurp
         return new C2STemplateRequest(reqId, id, hash, NetIo.readEnum(buf, TemplatePurpose.class));
     }
 
-    /** 服务端收到：交给 library 模块的处理器，权限、限流这些检查都在那边统一做。 */
     public void handle(ServerPlayer sender) {
         SwServices.serverNet().handle(sender, this);
     }

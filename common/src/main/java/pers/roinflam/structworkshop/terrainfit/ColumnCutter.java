@@ -6,20 +6,15 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import pers.roinflam.structworkshop.platform.Platform;
 
-/**
- * 削高的逐列部分（DESIGN 19.5「削高」）：扫出一列的地面、判断能不能削、照给定高度削。
- * 削到哪由 CutField 按一片区域定，这里只管这一列自己；只读邻格有没有流体。
- */
+// 削到哪由 CutField 按一片区域定，这里只管这一列自己；只读邻格有没有流体。
 public final class ColumnCutter {
     public static final int NONE = Integer.MIN_VALUE;
 
     private ColumnCutter() {
     }
 
-    /**
-     * ground 是最高的天然地面（没扫到是 NONE，碰到流体时是流体那一格）；run 是贴着地面往上连续那一段非空气的顶，
-     * 中间隔着空气的树冠不算；blocked 表示那一段里有清不掉的东西（树干、贴地的树叶、方块实体、别的结构的方块）。
-     */
+    // ground 是最高的天然地面（没扫到是 NONE，碰到流体时是流体那一格）；run 是贴着地面往上连续那一段非空气的顶，中间隔着空气的树冠不算；
+    // blocked 表示那一段里有清不掉的东西（树干、贴地的树叶、方块实体、别的结构的方块）。
     public record Scan(int ground, int run, boolean blocked, boolean snow, boolean fluid) {
         public boolean found() {
             return ground != NONE;
@@ -56,7 +51,6 @@ public final class ColumnCutter {
         return new Scan(NONE, NONE, false, false, false);
     }
 
-    /** 这一列能不能一直削到 low：最多削 depth 格，要去掉的和新地面都是天然地面，削开的口子不挨流体。 */
     public static boolean cuttable(ColumnAccess col, Scan s, int low, int depth) {
         int g = s.ground();
         if (!s.found() || s.fluid() || s.blocked() || low >= g || g - low > depth) {
@@ -75,10 +69,7 @@ public final class ColumnCutter {
         return true;
     }
 
-    /**
-     * 能削的列，包括已经不高于 low 的。CutField 拿它分类：一列削完以后再看还是同一类，
-     * 邻区块先削还是后削，读到的结果一样。
-     */
+    // CutField 拿它分类：一列削完以后再看还是同一类，邻区块先削还是后削，读到的结果一样。
     public static boolean eligible(ColumnAccess col, Scan s, int low, int depth) {
         if (!s.found() || s.fluid() || s.blocked()) {
             return false;
@@ -86,7 +77,6 @@ public final class ColumnCutter {
         return low >= s.ground() || cuttable(col, s, low, depth);
     }
 
-    /** 单独削一列到目标（测试和排查用）：放弃返回 -1，本来就不高返回 0，否则返回改了几格。 */
     public static int cut(ColumnAccess col, CutTarget t, int depth) {
         int low = t.floorY();
         Scan s = scan(col, Math.max(low, t.base()) + depth + FitParams.CUT_CLEAR, low);
@@ -99,7 +89,7 @@ public final class ColumnCutter {
         return apply(col, s, low);
     }
 
-    /** 削到 newTop，原来的表层整体往下挪；调用前要先确认 cuttable(col, s, ≤ newTop, …)。 */
+    // 调用前要先确认 cuttable(col, s, ≤ newTop, …)。
     public static int apply(ColumnAccess col, Scan s, int newTop) {
         int ground = s.ground();
         if (newTop >= ground) {
@@ -153,7 +143,6 @@ public final class ColumnCutter {
         return ColumnFiller.ground(col, y, s) || Platform.get().isOre(s);
     }
 
-    /** 地面上能跟着清掉的：草、花、树苗、雪层、仙人掌、甘蔗、竹子这类。树干、树叶、方块实体都不算。 */
     public static boolean clearable(BlockState s) {
         if (s.hasBlockEntity() || s.is(BlockTags.LOGS) || s.is(BlockTags.LEAVES)) {
             return false;

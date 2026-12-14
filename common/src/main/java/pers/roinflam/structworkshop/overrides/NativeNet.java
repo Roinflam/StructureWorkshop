@@ -41,15 +41,11 @@ import pers.roinflam.structworkshop.net.s2c.S2CNativeState;
 import pers.roinflam.structworkshop.net.s2c.S2CRequestFailed;
 import pers.roinflam.structworkshop.overrides.content.NativeContentNet;
 
-/**
- * 游戏内结构相关的 C2S 包在服务端的落脚处。发包走 lib.out()，测试能换成记录器。
- * 动作的参数约定：RESET 的 arg 是路径（空 = 整条），SET_ENABLED 的 arg 是 true / false，
- * RESET_ALL 不带 confirm 时只回 NEED_CONFIRM 和要恢复几条，LOCATE 只看 ids 的第一个。
- */
+// 动作的参数约定：RESET 的 arg 是路径（空 = 整条），SET_ENABLED 的 arg 是 true / false，
+// RESET_ALL 不带 confirm 时只回 NEED_CONFIRM 和要恢复几条，LOCATE 只看 ids 的第一个。
 public final class NativeNet {
     private static final int MAX_DETAIL_CHARS = S2CNativeDetail.MAX_JSON_CHARS;
 
-    // 上一次推给订阅者的摘要；改动后只推变了的那几条
     private static @Nullable Pushed pushed;
 
     private record Pushed(OverridesModule.Runtime rt, Map<ResourceLocation, NativeSetSummary> sets,
@@ -165,10 +161,8 @@ public final class NativeNet {
                 fitPaths(r.restartPaths(), S2CNativeEditResult.MAX_RESTART_CHARS), by, at);
     }
 
-    /**
-     * 回包里每条路径有长度上限，超了编码时直接抛异常（原版僵尸村庄的模板 ID 加上 "weights." 就有 77 字符）。
-     * 超长的折成第一段（weights.xxx → weights），不去重：客户端拿 restartPaths 只数个数。
-     */
+    // 回包里每条路径有长度上限，超了编码时直接抛异常（原版僵尸村庄的模板 ID 加上 weights. 就有 77 字符）。
+    // 超长的折成第一段（weights.xxx → weights），不去重：客户端拿 restartPaths 只数个数。
     static List<String> fitPaths(List<String> paths, int maxChars) {
         if (paths.stream().allMatch(p -> p.length() <= maxChars)) {
             return paths;
@@ -334,7 +328,6 @@ public final class NativeNet {
                 cat.editedCount(), cat.disabledCount());
     }
 
-    /** 开服完成时记下第一份摘要，之后的推送拿它比。 */
     static void prime(OverridesModule.Runtime rt) {
         NativeCatalog cat = new NativeCatalog(rt);
         pushed = new Pushed(rt, cat.setSummaryMap(), cat.structureSummaryMap(), cat.orphans(), state(rt));
@@ -344,7 +337,6 @@ public final class NativeNet {
         pushed = null;
     }
 
-    /** 改动表变了（编辑、重读、库变了）：给开着结构库的人推变了的摘要，状态变了再推状态。 */
     static void pushChanges(OverridesModule.Runtime rt) {
         Pushed old = pushed;
         if (old == null || old.rt != rt) {

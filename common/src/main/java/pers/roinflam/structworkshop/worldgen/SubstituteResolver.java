@@ -23,15 +23,11 @@ import pers.roinflam.structworkshop.platform.PlatformWorldgen;
 import pers.roinflam.structworkshop.service.LibrarySnapshot;
 import pers.roinflam.structworkshop.worldgen.LevelRegistry.LevelInfo;
 
-/**
- * 整座顶替（设计 17.6）：承载结构被原来的结构集选中后，按自己查顶替规则，对顶替者跑判定的旋转、水平位置、高度和出界。
- * 位置由原来的集决定，群系由原版按承载结构的群系判，所以顶替者自己的间距、概率、出生点距离、avoid、overlap、
- * 维度和群系条件都不看。顶替者自己的「在世界中生成」开关也不看，一般是关着的。
- * 顶替者会压到邻近结构时照 worldgen.substituteOverlap 退回原结构或者留空（SubstituteClash）。
- */
+// 位置由原来的集决定，群系由原版按承载结构的群系判，所以顶替者自己的间距、概率、出生点距离、avoid、overlap、维度和群系条件都不看；它自己的「在世界中生成」开关也不看，一般是关着的。
+// 顶替者会压到邻近结构时照 worldgen.substituteOverlap 退回原结构或者留空（SubstituteClash）
 public final class SubstituteResolver {
     private static final Logger LOGGER = LogUtils.getLogger();
-    /** 顶替者编译好的样子，按条目 ID 存；库里的条目对象换了（改过参数）就重编。 */
+    // 库里的条目对象换了（改过参数）就重编
     private static final Map<String, GenEntry> COMPILED = new ConcurrentHashMap<>();
 
     private SubstituteResolver() {
@@ -45,7 +41,6 @@ public final class SubstituteResolver {
     @SuppressWarnings("unchecked")
     private static final Holder<StructureSet>[] NO_SETS = new Holder[0];
 
-    /** 这条规则现在能不能生成：顶替者在库里、有模板、宽度一个起点管得下。 */
     @Nullable
     static GenEntry target(@Nullable SubRule rule, LibrarySnapshot lib) {
         if (rule == null) {
@@ -64,7 +59,7 @@ public final class SubstituteResolver {
         return g.maxHorizontal > SwIds.SINGLE_START_MAX ? null : g;
     }
 
-    /** 生成线程调。carrier 是带键的承载结构 Holder。 */
+    // carrier 是带键的承载结构 Holder
     static Optional<Structure.GenerationStub> find(Holder<Structure> carrier, Structure.GenerationContext ctx) {
         GenSnapshot snap = GenSnapshot.current();
         if (!snap.ready()) {
@@ -126,7 +121,6 @@ public final class SubstituteResolver {
                 ctx.chunkPos(), ctx.heightAccessor(), ctx.validBiome()));
     }
 
-    /** 被顶替的原结构；找不到或者原结构本身就是结构工坊的承载结构时为 null。 */
     @Nullable
     static Structure original(@Nullable SubRule rule, RegistryAccess access) {
         if (rule == null) {

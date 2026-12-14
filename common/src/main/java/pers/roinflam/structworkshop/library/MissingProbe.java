@@ -21,12 +21,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import pers.roinflam.structworkshop.core.SwIds;
 import pers.roinflam.structworkshop.template.SwTemplateIO;
 
-/**
- * 探测用的数数（设计 15.4「网络流程」第 1 步、15.9 的 3-14）：只看调色板和方块数据，数每种缺失方块几格、
- * 非空气几格，不建模板、不升级方块实体和实体、不进模板缓存。认不认得一个方块、命令方块剥不剥，和导入器的判法一致。
- */
+// 只看调色板和方块数据，不建模板、不升级方块实体和实体、不进模板缓存。
+// 认不认得一个方块、命令方块剥不剥，和导入器的判法一致。
 final class MissingProbe {
-    /** 尺寸、非空气格数（缺失方块也算）、每种缺失方块的格数（按调色板里第一次出现的顺序）。 */
     record Count(int sizeX, int sizeY, int sizeZ, long nonAir, Map<String, Long> missing) {
     }
 
@@ -184,7 +181,7 @@ final class MissingProbe {
         return tally(w, h, l, slots, names, perSlot);
     }
 
-    /** 和 {@link NbtImporter#slot}、{@link NbtImporter#place} 一样判：认不得的是缺失，空气、结构空位、被剥的命令方块是空。 */
+    // 判法要和 NbtImporter.slot、place 一致
     private static Slot classify(CompoundTag entry, boolean strip) {
         ResourceLocation id = ResourceLocation.tryParse(entry.getString("Name"));
         if (id == null || !BuiltInRegistries.BLOCK.containsKey(id)) {

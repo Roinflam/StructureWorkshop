@@ -35,27 +35,18 @@ import pers.roinflam.structworkshop.service.TemplateClient;
 import pers.roinflam.structworkshop.template.SwTemplate;
 import pers.roinflam.structworkshop.template.SwTemplateIO;
 
-/**
- * 客户端模板缓存（设计 10.6「数据」、6.6 联机导出）：内存 LRU（按字节，preview.cacheMB）→ 磁盘
- * &lt;游戏目录&gt;/structworkshop/cache（preview.diskCacheMB）→ 向服务端发 C2STemplateRequest。
- * 同时是 {@link TemplateClient}：接收服务端分片发来的模板、只发外框的 OUTLINE_ONLY 和联机导出的文件。
- *
- * <p>网络包的 handle 在客户端主线程调进来；解析和磁盘读写放到后台 / IO 线程，结果再交回主线程，
- * 所以 future 的回调都在主线程上跑。本类不引用 net.minecraft.client.*（主线程执行器由 PreviewModule 设进来），
- * GameTest 服上也能直接测接收流程。
- */
+// 网络包的 handle 在客户端主线程调进来，解析和磁盘读写在后台线程，所以 future 的回调都在主线程上。
+// 不引用 net.minecraft.client.*（主线程执行器由 PreviewModule 设进来），GameTest 服上也能直接测接收流程
 public final class ClientTemplateCache implements TemplateClient {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final ClientTemplateCache INSTANCE = new ClientTemplateCache();
 
-    /** 服务端说这个结构太大、只发了外框时，request 返回的 future 以它结束；尺寸见 {@link #outlineSize}。 */
     public static final class OutlineOnlyException extends RuntimeException {
         public OutlineOnlyException(String hash) {
             super("template " + hash + " is too large to preview, outline only", null, false, false);
         }
     }
 
-    /** 请求失败（服务端拒绝、传输中止、文件坏了）；message 是给玩家看的原因。 */
     public static final class TemplateUnavailableException extends RuntimeException {
         private final Component reason;
 
@@ -76,7 +67,6 @@ public final class ClientTemplateCache implements TemplateClient {
     private final LinkedHashMap<String, SwTemplate> memory = new LinkedHashMap<>(16, 0.75f, true);
     private long memoryBytes;
     private final Map<String, CompletableFuture<SwTemplate>> pending = new HashMap<>();
-    /** 发出去的 C2STemplateRequest：reqId → 请求的哈希。 */
     private final Map<Integer, String> requests = new HashMap<>();
     private final Map<Integer, Incoming> transfers = new HashMap<>();
     private final Map<String, Float> progress = new HashMap<>();
@@ -89,7 +79,6 @@ public final class ClientTemplateCache implements TemplateClient {
     private volatile Path rootOverride;
     @Nullable
     private volatile Consumer<Path> exportListener;
-    /** 测试用：不往服务端发请求，磁盘里没有就直接失败。 */
     private volatile boolean offline;
 
     private ClientTemplateCache() {
@@ -99,13 +88,8 @@ public final class ClientTemplateCache implements TemplateClient {
         return INSTANCE;
     }
 
-    // ---- 公开查询 ----
-
-    /**
-     * 要一份模板：内存有就立即完成；否则查磁盘，再没有就向服务端请求。同一个哈希的并发请求合并成一个。
-     * 太大只发外框的以 {@link OutlineOnlyException} 结束，其余失败以 {@link TemplateUnavailableException} 结束。
-     * 回调在客户端主线程。
-     */
+    // 同一个哈希的并发请求合并成一个；回调在客户端主线程。
+    // 太大只发外框的以 OutlineOnlyException 结束，其余失败以 TemplateUnavailableException 结束
     public CompletableFuture<SwTemplate> request(String entryId, String hash) {
         CompletableFuture<SwTemplate> f;
         synchronized (this) {
@@ -153,10 +137,8 @@ public final class ClientTemplateCache implements TemplateClient {
         return f;
     }
 
-    /**
-     * 游戏内结构的预览（{@link PreviewSource#ofNative}）：不查磁盘（服务端现算，键不是内容哈希），
-     * 收到的模板按实际哈希进内存和磁盘缓存，另按键记一份，同一个键再要直接命中。失败和只发外框同 {@link #request}。
-     */
+    // 不查磁盘（服务端现算，键不是内容哈希）；收到的模板按实际哈希进内存和磁盘缓存，
+    // 另按键记一份，同一个键再要直接命中
     public CompletableFuture<SwTemplate> requestNative(PreviewSource src) {
         String key = src.hash() == null ? "" : src.hash();
         CompletableFuture<SwTemplate> f;
@@ -206,13 +188,11 @@ public final class ClientTemplateCache implements TemplateClient {
         return f;
     }
 
-    /** 内存里已有就返回，没有返回 null；不触发请求。 */
     @Nullable
     public synchronized SwTemplate getNow(String hash) {
         return memory.get(hash);
     }
 
-    /** 这份模板的接收进度 0..1（磁盘读取算 0，传输按字节）；已在内存里为 1。 */
     public synchronized float progress(String hash) {
         if (memory.containsKey(hash)) {
             return 1f;
@@ -221,23 +201,19 @@ public final class ClientTemplateCache implements TemplateClient {
         return p == null ? 0f : p;
     }
 
-    /** 太大、服务端只发了外框时为真。 */
     public synchronized boolean outlineOnly(String hash) {
         return outlines.containsKey(hash);
     }
 
-    /** 只发外框时的尺寸。 */
     @Nullable
     public synchronized Vec3i outlineSize(String hash) {
         return outlines.get(hash);
     }
 
-    /** 这个哈希是不是正在取（读盘或传输中）。 */
     public synchronized boolean loading(String hash) {
         return pending.containsKey(hash);
     }
 
-    /** 清空内存缓存和外框记录（磁盘缓存不动）。 */
     public void clear() {
         synchronized (this) {
             memory.clear();
@@ -245,8 +221,6 @@ public final class ClientTemplateCache implements TemplateClient {
             outlines.clear();
         }
     }
-
-    // ---- TemplateClient ----
 
     @Override
     public void onBegin(S2CTransferBegin m) {
@@ -349,8 +323,6 @@ public final class ClientTemplateCache implements TemplateClient {
         }
     }
 
-    // ---- 内部 ----
-
     private void sendRequest(String entryId, String hash) {
         if (offline) {
             failLater(hash, new TemplateUnavailableException(
@@ -406,7 +378,6 @@ public final class ClientTemplateCache implements TemplateClient {
         }, mainThread);
     }
 
-    /** 拿到模板：进内存缓存，完成等着它的所有 future（按实际哈希、通告的哈希、请求的哈希）。 */
     private void loaded(SwTemplate t, String announced, @Nullable String requested) {
         List<CompletableFuture<SwTemplate>> done = new ArrayList<>();
         synchronized (this) {
@@ -474,8 +445,6 @@ public final class ClientTemplateCache implements TemplateClient {
         };
     }
 
-    // ---- 联机导出 ----
-
     private void saveExport(Incoming in) {
         String name = safeExportName(in.fileName());
         if (name == null) {
@@ -514,10 +483,6 @@ public final class ClientTemplateCache implements TemplateClient {
                 Component.translatable("structworkshop.preview.export.failed", fileName), true);
     }
 
-    /**
-     * 导出文件名只留最后一段，字母数字（含中文）、下划线、点、减号、空格以外的字符换成下划线；
-     * 只收 .nbt / .schem，不许以点开头。不合格返回 null。
-     */
     @Nullable
     public static String safeExportName(String raw) {
         if (raw == null) {
@@ -547,8 +512,6 @@ public final class ClientTemplateCache implements TemplateClient {
         return out;
     }
 
-    // ---- 配置与目录 ----
-
     private Path root() {
         Path r = rootOverride;
         return r != null ? r : Platform.get().gameDir().resolve("structworkshop");
@@ -574,19 +537,15 @@ public final class ClientTemplateCache implements TemplateClient {
         }
     }
 
-    // ---- 由 PreviewModule 设置 / 测试用 ----
-
-    /** 回调交回哪个线程（客户端设成 Minecraft 主线程）。 */
     void setMainThread(Executor executor) {
         this.mainThread = executor;
     }
 
-    /** 联机导出存好以后再做点什么（客户端用来在聊天栏放一条能点开文件夹的消息）。 */
     void setExportListener(@Nullable Consumer<Path> listener) {
         this.exportListener = listener;
     }
 
-    /** 测试用（GameTest 在别的包里）：换缓存根目录、执行器，以及是否假装没连服务器。传 null、false 还原。 */
+    // public 是因为 GameTest 在别的包里；传 null、false 还原
     public void configureForTest(@Nullable Path root, @Nullable Executor sameThread, boolean offline) {
         this.rootOverride = root;
         this.offline = offline;
@@ -601,7 +560,7 @@ public final class ClientTemplateCache implements TemplateClient {
         }
     }
 
-    /** 登出：正在收的传输作废，等着的请求全部以失败结束（内存和磁盘缓存保留，哈希是内容寻址的，换服也能用）。 */
+    // 内存和磁盘缓存保留：哈希是内容寻址的，换服也能用
     void onLogout() {
         List<CompletableFuture<SwTemplate>> waiting;
         synchronized (this) {

@@ -43,7 +43,6 @@ import pers.roinflam.structworkshop.overrides.content.TemplateSubstitution;
 import pers.roinflam.structworkshop.template.SwTemplate;
 import pers.roinflam.structworkshop.template.SwTemplateIO;
 
-/** 设计 17.15 第 11～13a 条：列模板、比对、存档同步、取样。 */
 public final class ContentTests {
     private static final String EMPTY = "empty";
     private static final Path BASE = Path.of("structworkshop-ctest");
@@ -88,7 +87,6 @@ public final class ContentTests {
         return TemplateReader.upgrade(t);
     }
 
-    /** 往调色板末尾加一项，把第一个不是拼图方块的格子换成它。 */
     private static CompoundTag withOneBlock(CompoundTag orig, String block) {
         CompoundTag c = orig.copy();
         ListTag palette = TemplateReader.palette(c);
@@ -107,8 +105,6 @@ public final class ContentTests {
         throw new GameTestAssertException("模板里找不到可以换的格子");
     }
 
-    // ---- 11 ----
-
     @GameTest(template = EMPTY, timeoutTicks = 400)
     public static void jigsawListing(GameTestHelper helper) {
         run(helper, () -> {
@@ -124,7 +120,6 @@ public final class ContentTests {
                 check(server.getResourceManager().getResource(TemplateReader.resourcePath(r.id())).isPresent(),
                         "清单里的模板在数据里找不到：" + r.id());
             }
-            // jar 里平原村庄 104 个、common 21 个、decays 3 个，别的群系的不该被带进来
             check(ids.size() >= 100, "平原村庄只列出 " + ids.size() + " 个模板");
             check(ids.contains(SMALL_HOUSE), "应列出 plains_small_house_1");
             check(ids.stream().noneMatch(id -> id.getPath().startsWith("village/desert/")), "混进了沙漠村庄的模板");
@@ -168,7 +163,7 @@ public final class ContentTests {
         });
     }
 
-    // 莫氏修道院的池里有 location 写成 minecraft:empty 的元素，它不是模板，不能出现在模板清单里
+    // 有的模组的池里有 location 写成 minecraft:empty 的元素，它不是模板，不能出现在模板清单里。
     @GameTest(template = EMPTY)
     public static void emptyLocationIsNotTemplate(GameTestHelper helper) {
         run(helper, () -> {
@@ -224,8 +219,6 @@ public final class ContentTests {
         });
     }
 
-    // ---- 11a：列清单、比对都不经过模板管理器的缓存 ----
-
     @GameTest(template = EMPTY, timeoutTicks = 400)
     public static void listingLeavesManagerCacheAlone(GameTestHelper helper) {
         run(helper, () -> {
@@ -259,8 +252,6 @@ public final class ContentTests {
         }
         return b.build();
     }
-
-    // ---- 12：比对和顶替生效 ----
 
     @GameTest(template = EMPTY, timeoutTicks = 200)
     public static void compareRules(GameTestHelper helper) {
@@ -351,8 +342,6 @@ public final class ContentTests {
         return !t.filterBlocks(BlockPos.ZERO, new StructurePlaceSettings(), Blocks.GOLD_BLOCK).isEmpty();
     }
 
-    // ---- 13：开服同步 ----
-
     @GameTest(template = EMPTY)
     public static void syncRules(GameTestHelper helper) {
         run(helper, () -> {
@@ -368,7 +357,6 @@ public final class ContentTests {
                 String hash = SwTemplateIO.hashOf(bytes);
                 IoExecutor.writeAtomic(layout.nativeTemplate(hash), bytes);
 
-                // 表里有 a；b 在存档里已经有同名文件（玩家自己存的）；c 的字节文件不在
                 Path fb = TemplateReader.generatedFile(gen1, b);
                 IoExecutor.writeAtomic(fb, new byte[]{1, 2, 3});
                 Map<ResourceLocation, TemplateRecord> table = Map.of(a, new TemplateRecord("e", hash),
@@ -381,13 +369,11 @@ public final class ContentTests {
                 check(Files.readAllBytes(fb).length == 3, "玩家的同名文件不该被覆盖");
                 check(TemplateSubstitution.readManifest(m1).keySet().equals(Set.of(a)), "清单里只该有 a");
 
-                // 换一个存档：拿到的是同一份字节，不管库里现在是什么
                 Path m2 = root.resolve("w2/structworkshop/generated-owned.json");
                 TemplateSubstitution.syncFiles(gen2, layout, m2, Map.of(a, new TemplateRecord("e", hash)), false);
                 check(java.util.Arrays.equals(Files.readAllBytes(TemplateReader.generatedFile(gen2, a)), bytes),
                         "新存档里同步进去的应是顶替时那份字节");
 
-                // 表里没有了：清单里记着的文件删掉，玩家的照留
                 r = TemplateSubstitution.syncFiles(gen1, layout, m1, Map.of(), true);
                 check(!Files.exists(TemplateReader.generatedFile(gen1, a)), "表里没有的文件应删掉");
                 check(Files.exists(fb), "不在清单里的文件不该删");
@@ -397,8 +383,6 @@ public final class ContentTests {
             }
         });
     }
-
-    // ---- 13a：取样只存变了的格子 ----
 
     @GameTest(template = EMPTY, timeoutTicks = 400)
     public static void sampleKeepsOnlyChangedCells(GameTestHelper helper) {

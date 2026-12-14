@@ -5,11 +5,7 @@ import java.util.List;
 import pers.roinflam.structworkshop.client.ui.kit.SwWidget;
 import pers.roinflam.structworkshop.client.ui.kit.UiTheme;
 
-/**
- * 横排容器：每个子控件给一个宽度，正数是固定宽，0 或负数按比例分剩下的（-2 拿两份）。
- * 子控件竖直居中，整行高 = 最高的那个。放不下时调用方自己换成上下排（10.1：不允许横向溢出），
- * 或者开 {@link #wrap}：全是固定宽、加起来超出时按顺序折到下一行，行距同 gap。
- */
+// 子控件宽度：正数固定，0 或负数按比例分剩下的（-2 拿两份）；放不下时调用方自己换成上下排，不允许横向溢出
 public class HRow extends Box {
     private final List<Float> widths = new ArrayList<>();
     private float gap = UiTheme.S3;
@@ -21,7 +17,6 @@ public class HRow extends Box {
         return this;
     }
 
-    /** 放不下时折行（只在每个可见子控件都是固定宽时生效）。 */
     public HRow wrap(boolean w) {
         this.wrap = w;
         return this;
@@ -74,10 +69,7 @@ public class HRow extends Box {
         return out;
     }
 
-    /**
-     * 折行时每个子控件落在第几行；不用折（没开 wrap、有按比例分的、或者放得下）返回 null。
-     * 一行至少放一个，单个比整行还宽的就独占一行、宽度不改（由它自己省略）。
-     */
+    // 一行至少放一个，单个比整行还宽的独占一行、宽度不改，由它自己省略
     private int[] lineOf(float total) {
         if (!wrap) {
             return null;

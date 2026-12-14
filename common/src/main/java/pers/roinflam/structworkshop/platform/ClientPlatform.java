@@ -31,8 +31,6 @@ public interface ClientPlatform {
         return Services.ClientHolder.INSTANCE;
     }
 
-    // ---- 登记：模组初始化时调，Forge 系攒到各自的注册事件里再交出去 ----
-
     /** 按键只在游戏里（没开界面时）生效。 */
     KeyMapping newKeyMapping(String name, InputConstants.Type type, int keyCode, String category);
 
@@ -50,19 +48,13 @@ public interface ClientPlatform {
     RenderType createRenderType(String name, VertexFormat format, VertexFormat.Mode mode, int bufferSize,
                                 boolean affectsCrumbling, boolean sortOnUpload, Object compositeState);
 
-    // ---- 预览网格 ----
-
-    /**
-     * 画一个 MODEL 形状的方块：逐个渲染层先调 layer 拿到这一层的顶点去处，再把这一层画进去。
-     * 位置由调用方在 pose 里平移好；ambientOcclusion 为假时不做平滑光照。
-     */
+    // 位置由调用方在 pose 里平移好；ambientOcclusion 为假时不做平滑光照。
     void tesselateBlock(BlockState state, BlockPos pos, BlockAndTintGetter level, BakedModel model, PoseStack pose,
                         RandomSource random, boolean ambientOcclusion, Function<RenderType, VertexConsumer> layer);
 
     /** side 为 null 取不朝向的面。没有世界时取，带不了方块的模型数据。 */
     List<BakedQuad> modelQuads(BakedModel model, BlockState state, @Nullable Direction side, RandomSource random);
 
-    /** [静止, 流动]，有的还有第三张（水下看到的）。 */
     TextureAtlasSprite[] fluidSprites(BlockAndTintGetter level, BlockPos pos, FluidState fluid);
 
     /** 装了 Sodium 一类「只动画可见贴图」的渲染模组：预览用到的流动贴图要每帧标记成可见。 */

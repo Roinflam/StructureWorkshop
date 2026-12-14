@@ -4,15 +4,12 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
-/**
- * 哪些方块算「植被」：清理头顶（设计 5.6 第 3 步）要清掉的，以及试放取地面时要跳过的（6.4）。
- * 两边口径一样，所以森林里试放的基准高度是地面而不是树冠，和自然生成基本一致。
- */
+// 两边口径一样，所以森林里试放的基准高度是地面而不是树冠，和自然生成基本一致
 public final class VegetationRules {
     private VegetationRules() {
     }
 
-    /** 清理头顶 vegetation 档清掉的方块。流体不算（替换类标签里带着水、熔岩）。 */
+    // 流体不算（替换类标签里带着水、熔岩）
     public static boolean isVegetation(BlockState s) {
         if (s.isAir()) {
             return false;
@@ -27,7 +24,7 @@ public final class VegetationRules {
         return isPlantBlock(s);
     }
 
-    /** 试放取地面时当成地面的方块：挡路、又不是树和植物。人造建筑也算地面（结果卡片里注明）。 */
+    // 人造建筑也算地面（结果卡片里注明）
     public static boolean isGround(BlockState s) {
         if (!s.blocksMotion()) {
             return false;

@@ -10,7 +10,6 @@ import pers.roinflam.structworkshop.data.ContentClass;
 import pers.roinflam.structworkshop.data.NativeTemplateInfo;
 import pers.roinflam.structworkshop.data.Wire;
 
-/** 回 C2SNativeTemplates，一页最多 200 条；total 是全部页加起来的条数。 */
 public record S2CNativeTemplates(int reqId, @Nullable ResourceLocation structure, ContentClass klass, int page,
                                  int pages, int total, List<NativeTemplateInfo> items) {
     public static final int MAX_ITEMS = 200;

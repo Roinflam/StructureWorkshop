@@ -32,11 +32,8 @@ import pers.roinflam.structworkshop.core.SwServices;
 import pers.roinflam.structworkshop.overrides.OverridesSnapshot.StructureRecord;
 import pers.roinflam.structworkshop.overrides.access.VanillaAccess;
 
-/**
- * 每个世界各一份的两张表：可能出现的集、定位表（17.5）。只在主线程上整张换新，旧表不动，生成线程读到的要么旧要么新。
- * 「可能出现的集」只加不减：从世界第一次被碰到时的列表起，运行中群系放宽了就补上新交上的集（跳过环形摆放），
- * 再按这个世界的维度排除算出实际放进去的列表；部分排除的集换成不进注册表的 Holder。定位表照原版同样的条件从列表推出来。
- */
+// 只在主线程上整张换新，旧表不动，生成线程读到的要么旧要么新。
+// 「可能出现的集」只加不减：运行中群系放宽了就补上新交上的集（跳过环形摆放），部分排除的集换成不进注册表的 Holder。
 public final class LevelTables {
     private static final Logger LOGGER = LoggerFactory.getLogger("structworkshop");
     private final VanillaAccess va;
@@ -48,9 +45,7 @@ public final class LevelTables {
         final ChunkGeneratorStructureState state;
         final BiomeSource biomes;
         final List<Holder<StructureSet>> base;
-        // 没有键的 Holder 认出来的集 ID；认不出的不在表里
         final Map<Holder<StructureSet>, ResourceLocation> ids = new IdentityHashMap<>();
-        // 上一次放进去的排除表；变了才重建
         Map<ResourceLocation, Set<ResourceLocation>> excluded = Map.of();
         boolean touched;
 
@@ -78,10 +73,8 @@ public final class LevelTables {
         return check.dimensionExclude();
     }
 
-    /**
-     * 摆放参数由别的模组接管的集：世界列表里放的是没有键的新集对象，摆放对象也换了（Create: Structures Arise、
-     * 带 injectSpigot 的混合端），注册表里那个集的摆放和权重改了也到不了生成。
-     */
+    // 摆放参数由别的模组接管的集（Create: Structures Arise、带 injectSpigot 的混合端）：世界列表里放的是没有键的新集对象，摆放对象也换了，
+    // 注册表里那个集的摆放和权重改了也到不了生成。
     public boolean takenOver(ResourceLocation setId) {
         return takenOver.contains(setId);
     }
@@ -94,7 +87,6 @@ public final class LevelTables {
         server = s;
     }
 
-    /** 世界加载：记下这个世界原来的列表，按维度排除改一遍。超平坦的世界不动。返回这次有没有改表。 */
     public boolean onLevelLoad(ServerLevel level, OverridesSnapshot snap) {
         if (level.getChunkSource().getGenerator() instanceof FlatLevelSource) {
             return false;
@@ -124,7 +116,6 @@ public final class LevelTables {
         serverLevels.remove(st);
     }
 
-    /** 测试用：不经过 ServerLevel 登记一个世界的生成状态。 */
     public boolean trackForTest(ResourceLocation dim, ChunkGeneratorStructureState st, BiomeSource biomes) {
         return track(dim, st, biomes) != null;
     }
@@ -143,10 +134,8 @@ public final class LevelTables {
         return ls;
     }
 
-    /**
-     * 别的模组换进来的没键 Holder 先认键：摆放对象和注册表里某个集是同一个，就是那个集；
-     * 摆放换了就按成员结构认，认出来的记成接管。集对象换了但摆放、成员都没动的换回注册表的 Holder，改权重才到得了生成。
-     */
+    // 别的模组换进来的没键 Holder 先认键：摆放对象和注册表里某个集是同一个就是那个集；摆放换了按成员结构认，认出来的记成接管。
+    // 集对象换了但摆放、成员都没动的换回注册表的 Holder，改权重才到得了生成。
     private void identify(LevelState ls) {
         List<String> taken = new ArrayList<>();
         List<String> unknown = new ArrayList<>();
@@ -232,7 +221,6 @@ public final class LevelTables {
         return k.isPresent() ? k.get().location() : ls.ids.get(h);
     }
 
-    /** 运行中改了群系、换了结构集对象：每个世界补表、重建排除用的 Holder、清定位缓存。 */
     public void refreshAll(OverridesSnapshot snap, boolean widen) {
         if (!usable()) {
             clearAllChecks();
@@ -245,7 +233,6 @@ public final class LevelTables {
         }
     }
 
-    /** 只有维度排除变了的那几个世界重建。 */
     public void refreshExclusions(OverridesSnapshot snap) {
         if (!usable()) {
             return;
@@ -285,7 +272,6 @@ public final class LevelTables {
         return false;
     }
 
-    /** 测试用：按 state 重建一次（不调 refreshLevel、不清缓存）。 */
     public void rebuildForTest(ChunkGeneratorStructureState st, OverridesSnapshot snap, boolean widen) {
         LevelState ls = levels.get(st);
         if (ls != null) {
@@ -376,7 +362,6 @@ public final class LevelTables {
         return false;
     }
 
-    /** 这个世界里被排除的结构：结构 ID → 排除它的维度（只有这一个）。 */
     private static Map<ResourceLocation, Set<ResourceLocation>> excludedFor(ResourceLocation dim,
                                                                            OverridesSnapshot snap) {
         Map<ResourceLocation, Set<ResourceLocation>> out = new LinkedHashMap<>();

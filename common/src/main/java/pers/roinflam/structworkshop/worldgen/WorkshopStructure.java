@@ -26,11 +26,8 @@ import pers.roinflam.structworkshop.core.SwRegistries;
 import pers.roinflam.structworkshop.core.SwServices;
 import pers.roinflam.structworkshop.data.WorkshopStage;
 
-/**
- * 承载结构：jar 里只有两个（normal / late），保存的结构不进注册表，
- * 起点判定时从结构库快照里挑，逻辑全部委托给 WorldgenService。
- * 另有 64 个 substitute 为真的，不进任何结构集，留给顶替游戏内结构时借用。
- */
+// jar 里只有两个（normal / late），保存的结构不进注册表，起点判定时从结构库快照里挑；
+// 另有 64 个 substitute 为真的，不进任何结构集，留给顶替游戏内结构时借用
 public final class WorkshopStructure extends Structure {
     public static final MapCodec<WorkshopStructure> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
             settingsCodec(i),
@@ -52,7 +49,7 @@ public final class WorkshopStructure extends Structure {
         this.substitute = substitute;
     }
 
-    /** 这个承载结构负责的生成时机；显式存成字段，不从 step() 反推（Forge 的结构修改器能改 step）。 */
+    // 显式存成字段，不从 step() 反推（NeoForge 的结构修改器能改 step）
     public WorkshopStage stage() {
         return stage;
     }
@@ -70,7 +67,7 @@ public final class WorkshopStructure extends Structure {
         return SwServices.worldgen().findGenerationPoint(stage, ctx);
     }
 
-    /** 顶替规则按承载结构的键查，要带键的 Holder；查到一次就记住（同一个服务端里这个对象一直在注册表里）。 */
+    // 查到一次就记住（同一个服务端里这个对象一直在注册表里）
     Holder<Structure> holder(RegistryAccess access) {
         Holder<Structure> h = self;
         if (h == null) {
@@ -82,7 +79,7 @@ public final class WorkshopStructure extends Structure {
         return h;
     }
 
-    /** 顶替让开、退回原结构时起点里是原结构的 piece，原结构放完之后的那一步（神殿的可疑的沙子、府邸的圆石底座）照它自己的做。 */
+    // 顶替让开、退回原结构时起点里是原结构的 piece，原结构放完之后的那一步（神殿的可疑的沙子、府邸的圆石底座）照它自己的做
     @Override
     public void afterPlace(WorldGenLevel level, StructureManager manager, ChunkGenerator generator, RandomSource random,
                            BoundingBox box, ChunkPos chunk, PiecesContainer pieces) {

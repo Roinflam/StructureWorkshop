@@ -210,6 +210,8 @@
   "structworkshop.ui.theme.advancement.desc": "Advancement window frames",
   "structworkshop.ui.theme.workshop": "Workshop",
   "structworkshop.ui.theme.workshop.desc": "Charcoal with copper trim",
+  "structworkshop.ui.theme.moonlit": "Moonlit Pixels",
+  "structworkshop.ui.theme.moonlit.desc": "Pixel window view that shifts between dusk and moonlight",
   "structworkshop.ui.theme.current": "In use",
   "structworkshop.ui.theme.not_ready": "Not ready",
   "structworkshop.ui.theme.not_ready_tip": "This theme is not finished yet. Only Workshop is available for now.",

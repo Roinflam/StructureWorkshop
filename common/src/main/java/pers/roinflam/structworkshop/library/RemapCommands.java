@@ -15,13 +15,8 @@ import pers.roinflam.structworkshop.data.RemapAction;
 import pers.roinflam.structworkshop.data.RemapRule;
 import pers.roinflam.structworkshop.template.SwTemplate;
 
-/**
- * 缺失方块相关的命令（设计 15.4「命令」）：{@code /sw import} 的处理结果一行、{@code /sw missing <id> [apply]}、
- * {@code /sw importrule list|set|remove}。只接一个结构库实例、返回要发的几行话，命令注册在 {@link SwCommands}，
- * 测试里直接拿临时库调。
- *
- * <p>缺失方块原名可能带 {@code §}，显示时换成 {@code ?}，免得被当成格式码。
- */
+// 缺失方块原名可能带 §，显示时换成 ?，免得被当成格式码。
+// 命令注册在 SwCommands，这里只接一个结构库实例、返回要发的几行话。
 public final class RemapCommands {
     private RemapCommands() {
     }
@@ -30,7 +25,6 @@ public final class RemapCommands {
         return Component.translatable("structworkshop." + key, args);
     }
 
-    /** 缺失方块原名的显示：去掉格式码符号。 */
     static String shown(String name) {
         return name.replace('§', '?');
     }
@@ -39,9 +33,7 @@ public final class RemapCommands {
         return SwConfig.CAPTURE_STRIP_COMMAND_BLOCKS.get();
     }
 
-    // ---- /sw import ----
-
-    /** {@code /sw import <file>}：按记住的规则导入（只套现在能用的那几条），不改记忆表。 */
+    // 按记住的规则导入（只套现在能用的那几条），不改记忆表
     public static CompletableFuture<CategoryCommands.Reply> importFile(Library lib, String file, String by) {
         Map<String, RemapRule> rules = lib.importRules().effective(strip());
         return lib.importExport().importFile(file, null, rules, by).thenApply(r -> {
@@ -63,13 +55,9 @@ public final class RemapCommands {
         });
     }
 
-    // ---- /sw missing ----
-
-    /** 一种缺失方块：原名和格数。 */
     public record Kind(String name, long blocks) {
     }
 
-    /** 数模板里每种缺失方块有多少格，按格数从多到少排，格数相同按名字排。 */
     public static List<Kind> count(SwTemplate t) {
         long[] per = new long[t.paletteSize()];
         int volume = (int) t.volume();
@@ -89,7 +77,6 @@ public final class RemapCommands {
         return out;
     }
 
-    /** {@code /sw missing <id>}：列出这个结构里每种缺失方块和格数，以及记住的规则会怎么处理。 */
     public static CompletableFuture<CategoryCommands.Reply> missing(Library lib, String id) {
         LibraryStore.StoredItem it = lib.store().get(id);
         if (it == null || it.entry() == null) {
@@ -150,13 +137,12 @@ public final class RemapCommands {
         return new CategoryCommands.Reply(true, List.copyOf(lines));
     }
 
-    /** 一条规则的说明：「换成 X」或「清空」。 */
     static MutableComponent describe(RemapRule r) {
         return r.action() == RemapAction.VOID ? tr("cmd.importrule.void")
                 : tr("cmd.importrule.replace", String.valueOf(r.to()));
     }
 
-    /** {@code /sw missing <id> apply}：按记住的规则（只套现在能用的那几条）处理这个结构，不改记忆表。 */
+    // 按记住的规则（只套现在能用的那几条）处理这个结构，不改记忆表
     public static CompletableFuture<CategoryCommands.Reply> missingApply(Library lib, String id, String by) {
         Map<String, RemapRule> rules = lib.importRules().effective(strip());
         return lib.importExport().remapEntry(id, rules, by).thenApply(r -> {
@@ -176,7 +162,6 @@ public final class RemapCommands {
         });
     }
 
-    /** 失败结果的一行；目标不合规时把原因的语言键翻成文字。 */
     static Component error(EntryOps.Result r) {
         if ("msg.remap_bad_target".equals(r.error()) && r.args().size() >= 3) {
             return tr("msg.remap_bad_target", shown(r.args().get(0)), r.args().get(1), tr(r.args().get(2)));
@@ -184,9 +169,6 @@ public final class RemapCommands {
         return tr(String.valueOf(r.error()), r.args().toArray());
     }
 
-    // ---- /sw importrule ----
-
-    /** {@code /sw importrule list}：按记下的先后列出，目标现在不能用的标出来。 */
     public static CategoryCommands.Reply ruleList(Library lib) {
         Map<String, RemapRule> all = lib.importRules().all();
         if (all.isEmpty()) {
@@ -206,10 +188,7 @@ public final class RemapCommands {
         return new CategoryCommands.Reply(true, List.copyOf(lines));
     }
 
-    /**
-     * {@code /sw importrule set <缺失方块 ID> <目标方块 ID | void>}：参数按空格切成两个词（带空格的原名用英文双引号括起来）。
-     * 目标走和请求里一样的校验（设计 15.4），不过就不记。
-     */
+    // 参数按空格切成两个词（带空格的原名用英文双引号括起来）；目标走和请求里一样的校验，不过就不记
     public static CategoryCommands.Reply ruleSet(Library lib, String args) {
         List<String> w = CategoryCommands.words(args.trim());
         if (w.size() != 2) {
@@ -238,7 +217,6 @@ public final class RemapCommands {
         return CategoryCommands.Reply.ok(tr("cmd.importrule.set", shown(name), describe(rule)));
     }
 
-    /** {@code /sw importrule remove <缺失方块 ID>}。 */
     public static CategoryCommands.Reply ruleRemove(Library lib, String args) {
         List<String> w = CategoryCommands.words(args.trim());
         if (w.size() != 1) {

@@ -78,18 +78,11 @@ import pers.roinflam.structworkshop.net.s2c.S2CTerrainFitState;
 import pers.roinflam.structworkshop.net.SwNetwork;
 import pers.roinflam.structworkshop.service.LibraryClient;
 
-/**
- * 客户端这边结构库的全部状态：列表摘要、详情缓存、各结构的草稿、选择器候选项、面板订阅。
- * 界面关了草稿也留着（再打开接着改），登出时清空。
- *
- * <p>也是 {@link LibraryClient} 的实现：没人认领的回包（界面已经关了、列表的后续分页、别人推来的变更）都落到这里。
- * 只在客户端主线程用；不引用 net.minecraft.client.*，GameTest 里能直接喂包测。
- */
+// 只在客户端主线程用；不引用 net.minecraft.client.*，GameTest 里能直接喂包测
 public final class LibraryClientState implements LibraryClient {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final LibraryClientState INSTANCE = new LibraryClientState();
 
-    /** 一个结构的完整参数（详情回包解析后的样子）。 */
     public record Detail(String id, int revision, StructureEntry entry, int flags, List<FieldError> errors,
                          @Nullable String parseError) {
     }
@@ -98,11 +91,9 @@ public final class LibraryClientState implements LibraryClient {
     private long revision = -1;
     private boolean loaded;
     private boolean loading;
-    /** 收齐过几份完整列表；界面用它判断「打开以后有没有拿到过一份新的」。 */
     private int listGen;
     @Nullable
     private Component listError;
-    // 分页拼装
     private final Map<Integer, List<EntrySummary>> pageBuffer = new HashMap<>();
     private int pagesExpected;
     private long pagesRevision;
@@ -116,16 +107,16 @@ public final class LibraryClientState implements LibraryClient {
 
     private int panelOpen;
 
-    // 容器清单（设计 15.3「容器清单」）：每个结构记最近收到的一份，用的时候和详情里的 template.hash 比
+    // 每个结构记最近收到的一份，用的时候和详情里的 template.hash 比
     private final Map<String, S2CContainers> containerLists = new HashMap<>();
     private final Map<String, List<Consumer<ContainersReply>>> containerWaiters = new HashMap<>();
 
-    // 分类表（设计 15.2「客户端」）：服务端推来的整张表；没收到过时按「自带分类开、自建为空」算
+    // 服务端推来的整张表；没收到过时按「自带分类开、自建为空」算
     private boolean categoryPresets = true;
     private List<String> categoryCustom = List.of();
-    /** 这次打开结构库以来收到过表 / 收齐过列表。两样都到了才清「没有结构在用」的筛选键。 */
+    // 两样都到了才清「没有结构在用」的筛选键
     private boolean tableFresh, listFresh;
-    /** 记着分类键的地方（筛选、保存框的上次分类）登记在这里，收到表和列表时统一换键、清理；登出也不清。 */
+    // 登记在这里的回调在收到表和列表时统一换键、清理；登出也不清
     private final List<Consumer<CategoryModel.Fix>> keyFixers = new CopyOnWriteArrayList<>();
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
     private final List<Consumer<RenamePair>> renameListeners = new CopyOnWriteArrayList<>();
@@ -140,14 +131,11 @@ public final class LibraryClientState implements LibraryClient {
         return INSTANCE;
     }
 
-    /** 新建一个不发包的独立实例（测试用）。 */
     public static LibraryClientState offlineForTest() {
         LibraryClientState s = new LibraryClientState();
         s.offline = true;
         return s;
     }
-
-    // ================================================================ 监听
 
     public void addListener(Runnable r) {
         listeners.add(r);
@@ -175,8 +163,6 @@ public final class LibraryClientState implements LibraryClient {
         }
     }
 
-    // ================================================================ 读
-
     public Collection<EntrySummary> summaries() {
         return Collections.unmodifiableCollection(summaries.values());
     }
@@ -194,20 +180,17 @@ public final class LibraryClientState implements LibraryClient {
         return loading;
     }
 
-    /** 收齐过几份完整列表（每次 onList 拼完一份加一）。 */
     public int listGen() {
         return listGen;
     }
 
-    /** 结构库开着、在收变更推送：手里的摘要是最新的。没开时摘要可能是上次留下的旧数据。 */
+    // 没开时摘要可能是上次留下的旧数据
     public boolean subscribed() {
         return panelOpen > 0;
     }
 
-    /**
-     * 列表还没到：从没拿到过，或者手里是空的旧列表、新的一份还在路上（只在保存框里取过一次、之后没订阅，
-     * 结构库一打开就显示「还没有结构」是错的）。这时结构库显示骨架。
-     */
+    // 只在保存框里取过一次、之后没订阅时，结构库一打开就显示「还没有结构」是错的，
+    // 所以这种情况也算还没到
     public boolean listPending() {
         return !loaded || (loading && summaries.isEmpty());
     }
@@ -226,12 +209,10 @@ public final class LibraryClientState implements LibraryClient {
         return detailLoading.contains(id);
     }
 
-    /** 列表里的版本号比详情新：别人改过，要重新取。 */
     public boolean detailStale(String id) {
         return detailStale.contains(id);
     }
 
-    /** 已缓存的完整参数（校验「和别的结构参数全一样」用）。 */
     public List<StructureEntry> cachedEntries() {
         List<StructureEntry> out = new ArrayList<>();
         for (Detail d : details.values()) {
@@ -245,7 +226,6 @@ public final class LibraryClientState implements LibraryClient {
         return drafts.get(id);
     }
 
-    /** 取草稿，没有就按当前详情建一个；详情还没到返回 null。 */
     @Nullable
     public Draft draftOrCreate(String id) {
         Draft d = drafts.get(id);
@@ -260,7 +240,6 @@ public final class LibraryClientState implements LibraryClient {
         return d;
     }
 
-    /** 有未应用改动的结构。 */
     public List<String> dirtyIds() {
         List<String> out = new ArrayList<>();
         for (Map.Entry<String, Draft> e : drafts.entrySet()) {
@@ -281,8 +260,6 @@ public final class LibraryClientState implements LibraryClient {
         return lookups.get(kind);
     }
 
-    // ================================================================ 发请求
-
     private int send(java.util.function.IntFunction<Object> msg, Consumer<Object> reply) {
         if (offline) {
             return 0;
@@ -290,7 +267,7 @@ public final class LibraryClientState implements LibraryClient {
         return ClientRequests.send(msg, reply);
     }
 
-    /** 结构库界面打开：订阅变更推送，并取一次列表。可以嵌套（保存框叠在结构库上）。 */
+    // 可以嵌套，保存框叠在结构库上
     public void openPanel() {
         if (panelOpen++ == 0) {
             tableFresh = false;
@@ -319,7 +296,6 @@ public final class LibraryClientState implements LibraryClient {
         fire();
     }
 
-    /** 取一个结构的完整参数；同一个结构同时只发一个。 */
     public void requestDetail(String id) {
         if (!detailLoading.add(id)) {
             return;
@@ -328,7 +304,6 @@ public final class LibraryClientState implements LibraryClient {
         fire();
     }
 
-    /** 取选择器候选项；有缓存且不要求刷新时直接回调缓存。 */
     public void lookup(LookupKind kind, boolean refresh, Consumer<List<LookupEntry>> onResult) {
         List<LookupEntry> cached = lookups.get(kind);
         if (cached != null && !refresh) {
@@ -342,7 +317,6 @@ public final class LibraryClientState implements LibraryClient {
         }
     }
 
-    /** 这些请求的回包统一交回自己的接收方法。 */
     private void onReply(Object reply) {
         if (reply instanceof S2CLibraryList m) {
             onList(m);
@@ -356,7 +330,6 @@ public final class LibraryClientState implements LibraryClient {
     }
 
     private void onRequestFailedInternal(S2CRequestFailed m) {
-        // 列表 / 详情 / 候选项请求失败：停止转圈，列表出错时界面显示「载入失败」
         if (loading) {
             loading = false;
             listError = m.message();
@@ -371,8 +344,6 @@ public final class LibraryClientState implements LibraryClient {
         lookupWaiters.clear();
         fire();
     }
-
-    // ================================================================ 回包（LibraryClient）
 
     @Override
     public void onList(S2CLibraryList m) {
@@ -397,7 +368,6 @@ public final class LibraryClientState implements LibraryClient {
         loaded = true;
         loading = false;
         listError = null;
-        // 详情里版本落后的标成过期；列表里没有了的详情丢掉
         details.keySet().removeIf(id -> !summaries.containsKey(id));
         for (EntrySummary s : summaries.values()) {
             Detail d = details.get(s.id());
@@ -432,7 +402,6 @@ public final class LibraryClientState implements LibraryClient {
         fire();
     }
 
-    /** 旧 ID → 新 ID：摘要、详情、草稿都挂到新 ID 上，正在看它的界面跟着换选中项。 */
     void rename(RenamePair r) {
         EntrySummary s = summaries.remove(r.from());
         if (s != null && !summaries.containsKey(r.to())) {
@@ -465,7 +434,6 @@ public final class LibraryClientState implements LibraryClient {
         fire();
     }
 
-    /** 收到一份完整参数（详情回包，或修改回包里的 currentJson）。解析失败时记下原因，草稿不动。 */
     @Nullable
     public Detail acceptDetailJson(String id, int rev, String json, int flags, List<FieldError> errors) {
         StructureEntry entry;
@@ -508,7 +476,6 @@ public final class LibraryClientState implements LibraryClient {
 
     @Override
     public void onSaveResult(S2CSaveResult m) {
-        // 保存框已经关了才会到这里；结果照样告诉玩家
         ToastKind kind = m.status() == pers.roinflam.structworkshop.data.SaveStatus.OK ? ToastKind.OK : ToastKind.WARN;
         if (m.status() == pers.roinflam.structworkshop.data.SaveStatus.OK) {
             SwClientServices.selection().onSaveSucceeded();
@@ -529,7 +496,6 @@ public final class LibraryClientState implements LibraryClient {
 
     @Override
     public void onEstimate(S2CEstimateResult m) {
-        // 同上
     }
 
     @Override
@@ -553,8 +519,6 @@ public final class LibraryClientState implements LibraryClient {
         SwClientServices.toasts().show(ToastKind.WARN, m.message(), false);
     }
 
-    // ================================================================ 分类表
-
     @Override
     public void onCategories(S2CCategories m) {
         categoryPresets = m.presets();
@@ -568,40 +532,31 @@ public final class LibraryClientState implements LibraryClient {
         fire();
     }
 
-    /** 收到表时服务端的「自带分类」开关（没收到过时为真）。 */
     public boolean categoryPresets() {
         return categoryPresets;
     }
 
-    /** 表里的自建分类，按表的顺序。 */
     public List<String> categoryCustom() {
         return categoryCustom;
     }
 
-    /** 这次打开以来表和列表都收到了：此时摘要里没有、表里也没有的键才算失效。 */
     public boolean categoriesReady() {
         return tableFresh && listFresh;
     }
 
-    /** 界面用的分类列表（全部 → 自带 → 自建 → 未分类），见 {@link CategoryModel#build}。 */
     public List<CategoryModel.Category> categories() {
         return CategoryModel.build(categoryPresets, categoryCustom, summaries.values());
     }
 
-    /** 分组标题、下拉框用的键顺序（不含「全部」）。 */
     public List<String> categoryOrder() {
         return CategoryModel.order(categoryPresets, categoryCustom, summaries.values());
     }
 
-    /** 当前的清理条件（不带改名），界面自己记着的键要现查时用。 */
     public CategoryModel.Fix categoryFix() {
         return CategoryModel.Fix.of(List.of(), categoryCustom, summaries.values(), categoriesReady());
     }
 
-    /**
-     * 登记一处记着分类键的地方。收到表（带改名时先换键）、收齐列表、收到列表变动时都会调一次，
-     * 由它把自己记着的键换掉、清掉失效的。
-     */
+    // 收到表（带改名时先换键）、收齐列表、收到列表变动时都会调一次
     public void addKeyFixer(Consumer<CategoryModel.Fix> fixer) {
         keyFixers.add(fixer);
     }
@@ -617,11 +572,8 @@ public final class LibraryClientState implements LibraryClient {
         }
     }
 
-    /**
-     * 发一个分类操作（设计 15.2「操作」）。回包到了调 done；请求失败（被限流、服务端出错）时 done 收到
-     * 状态为 {@code DENIED} 的结果，同时照常弹失败提示。键或参数超过包的上限时不发，当场回 {@code INVALID}。
-     * 表的推送排在回包之前，收到 {@code OK} / {@code EXISTS} 时 {@link #categoryCustom()} 里已经有结果键。
-     */
+    // 失败（限流、服务端出错）时 done 收到 DENIED，同时照常弹提示；超过包上限的键或参数不发，当场回 INVALID
+    // 表的推送排在回包之前，OK / EXISTS 时 categoryCustom() 里已经有结果键
     public void categoryOp(CategoryOp op, String key, String arg, Consumer<S2CCategoryResult> done) {
         String k = key == null ? "" : key;
         String a = arg == null ? "" : arg;
@@ -639,7 +591,6 @@ public final class LibraryClientState implements LibraryClient {
         });
     }
 
-    /** 新建一个空的自建分类（规格 3.3 的「新建分类…」），回 {@code OK} / {@code EXISTS} 时结果键就是要选中的。 */
     public void createCategory(String name, Consumer<S2CCategoryResult> done) {
         categoryOp(CategoryOp.CREATE, "", name, done);
     }
@@ -648,22 +599,15 @@ public final class LibraryClientState implements LibraryClient {
         return s.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
     }
 
-    // ================================================================ 容器清单
-
-    /** 要容器清单的结果：成功时 list 非空；失败时 error 是原因（DENIED 没权限、ERROR 模板读不出、BUSY 正忙）。 */
     public record ContainersReply(@Nullable S2CContainers list, @Nullable ReqError error) {
     }
 
-    /** 已经收到过、并且对应的是 hash 这个模板的清单；没有返回 null。 */
     public @Nullable S2CContainers containers(String id, String hash) {
         S2CContainers c = containerLists.get(id);
         return c != null && c.hash().equals(hash) ? c : null;
     }
 
-    /**
-     * 要某个结构的容器清单。手上已有对应 hash 的当场回调；同一个结构已经在问的，排在那次后面一起回调，不重复发包。
-     * 详情里 template.hash 变了（更新过模板）再调一次就会重新问。
-     */
+    // 同一个结构已经在问的，排在那次后面一起回调，不重复发包；详情里 template.hash 变了再调才会重新问
     public void requestContainers(String id, String hash, Consumer<ContainersReply> done) {
         S2CContainers have = containers(id, hash);
         if (have != null) {
@@ -754,19 +698,14 @@ public final class LibraryClientState implements LibraryClient {
         TerrainFitClientState.accept(m);
     }
 
-    // ================================================================ 缺失方块（设计 15.4「网络流程」）
-
-    /** 探测的结果：成功时 result 非空；失败时 error 是原因（DENIED 没权限、BUSY 上一个还没完、ERROR 其余），message 是给人看的话。 */
     public record ProbeReply(@Nullable S2CRemapProbe result, @Nullable ReqError error, @Nullable Component message) {
     }
 
-    /** 应用的结果：result 非空时看它的 status 和 items；失败同 {@link ProbeReply}。 */
     public record ApplyReply(@Nullable S2CRemapResult result, @Nullable ReqError error, @Nullable Component message) {
     }
 
     private static final Component SEND_FAILED = Component.translatable("structworkshop.msg.error");
 
-    /** 去重、查条数和长度；不合格返回 null。 */
     private static @Nullable List<String> remapNames(List<String> names) {
         List<String> out = List.copyOf(new java.util.LinkedHashSet<>(names));
         if (out.size() > C2SRemapProbe.MAX_NAMES) {
@@ -780,11 +719,7 @@ public final class LibraryClientState implements LibraryClient {
         return out;
     }
 
-    /**
-     * 探测一批文件（导入框里勾的，最多 32 个）或结构里的缺失方块。服务端每读一个回一次 {@link S2CProgress}（交给 progress，
-     * 可为 null），最后回 {@link S2CRemapProbe}；回包的 items 和去重后的 names 顺序相同。
-     * 返回 reqId，取消时交给 {@link #cancelRemap}；没发出去返回 0，done 已当场收到 ERROR。
-     */
+    // 回包的 items 和去重后的 names 顺序相同；没发出去返回 0，done 已当场收到 ERROR
     public int probeRemap(RemapSource source, List<String> names, @Nullable Consumer<S2CProgress> progress,
                           Consumer<ProbeReply> done) {
         List<String> list = remapNames(names);
@@ -815,11 +750,7 @@ public final class LibraryClientState implements LibraryClient {
         return req;
     }
 
-    /**
-     * 按 draft 里的选择导入这批文件或处理这批结构（names 和探测时的一样）。规则表连同名字超过单包上限时自动先分片上传。
-     * 进度、返回值、取消同 {@link #probeRemap}。draft 为 null 等于不带规则（探测出来没有缺失方块时）。
-     * 回 INVALID_RULE 时已经调过 {@link RemapDraft#markInvalid}。
-     */
+    // 规则表连同名字超过单包上限时自动先分片上传；回 INVALID_RULE 时已经调过 RemapDraft.markInvalid
     public int applyRemap(RemapSource source, List<String> names, @Nullable RemapDraft draft,
                           @Nullable Consumer<S2CProgress> progress, Consumer<ApplyReply> done) {
         List<String> list = remapNames(names);
@@ -862,7 +793,6 @@ public final class LibraryClientState implements LibraryClient {
         return req;
     }
 
-    /** 不再等这次探测 / 应用，并让服务端跳过还没轮到的部分（应用时已经做完的不会撤回）。 */
     public void cancelRemap(int reqId) {
         if (reqId == 0) {
             return;
@@ -873,7 +803,6 @@ public final class LibraryClientState implements LibraryClient {
         }
     }
 
-    /** 分片上传一段文本，返回上传号；之后发的包按上传号取。和详情页上传大补丁同一个做法。 */
     private static int uploadText(String text) {
         byte[] bytes = text.getBytes(java.nio.charset.StandardCharsets.UTF_8);
         int uploadId = ClientSession.nextReqId();
@@ -895,12 +824,10 @@ public final class LibraryClientState implements LibraryClient {
         return uploadId;
     }
 
-    /** 测试用：直接放一份清单进来。 */
     public void putContainersForTest(S2CContainers c) {
         containerLists.put(c.id(), c);
     }
 
-    /** 测试用：直接喂一张表。 */
     public void putCategoriesForTest(boolean presets, List<String> custom, boolean listFresh) {
         this.categoryPresets = presets;
         this.categoryCustom = List.copyOf(custom);
@@ -908,7 +835,6 @@ public final class LibraryClientState implements LibraryClient {
         this.listFresh = listFresh;
     }
 
-    /** 登出：全部清空。 */
     public void reset() {
         summaries.clear();
         revision = -1;
@@ -932,12 +858,10 @@ public final class LibraryClientState implements LibraryClient {
         NativeClientState.get().reset();
     }
 
-    /** 测试用：把一份草稿直接放进来。 */
     public void putDraftForTest(String id, Draft d) {
         drafts.put(id, d);
     }
 
-    /** 测试和界面用：把一份摘要直接放进来。 */
     public void putSummaryForTest(EntrySummary s) {
         summaries.put(s.id(), s);
     }

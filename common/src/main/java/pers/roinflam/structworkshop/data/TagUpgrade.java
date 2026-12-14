@@ -13,11 +13,7 @@ import pers.roinflam.structworkshop.data.StructureEntry.TerrainRules;
 import pers.roinflam.structworkshop.data.StructureEntry.Where;
 import pers.roinflam.structworkshop.platform.PlatformBiomeTags;
 
-/**
- * 读进来的旧参数换成当前环境的写法，没有要换的原样返回同一个对象：
- * 别的加载器存下的群系、方块标签（如 #forge:is_hot）换成当前加载器的写法；
- * 游戏版本升级时原版改了名的方块（参数 json 不经 DataFixer）换成新名字。
- */
+// 游戏版本升级时原版改了名的方块要在这里换，参数 json 不经 DataFixer
 public final class TagUpgrade {
     // 只在旧名已经不存在、新名存在时才换，所以老版本上照常是原样
     private static final Map<String, String> RENAMED_BLOCKS = Map.of("minecraft:grass", "minecraft:short_grass");

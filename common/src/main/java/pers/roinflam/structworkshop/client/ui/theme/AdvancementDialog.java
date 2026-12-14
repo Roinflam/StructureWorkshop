@@ -6,25 +6,18 @@ import pers.roinflam.structworkshop.client.ui.kit.Rect;
 import java.util.Arrays;
 import java.util.List;
 
-/**
- * 进度主题的弹窗版式：一个进度窗口外框，标题写在 (8, 6)，凹槽从顶下 18 起（里面铺方块背景、放一块说明框），
- * 底下一排按钮在 h − 26（每个至少 72 宽，字长了按字宽撑开，隔 4，靠右；前 leftCount 个按字宽靠左另成一组）。没有按钮的弹窗在标题栏右端给一个 14 的关闭钮。
- * 按钮一排放不下时竖着排满宽、主操作在最上面。正文高跟内容走，放不下才在正文里滚动。
- *
- * <p>{@link DialogStrategy.Box#header()} 给的是凹槽（DIALOG_HEADER 在这套里画凹槽，不画标题栏的底）。
- */
+// DialogStrategy.Box#header() 给的是凹槽：这套里 DIALOG_HEADER 画凹槽，不画标题栏的底
 public final class AdvancementDialog implements DialogStrategy {
     public static final AdvancementDialog INSTANCE = new AdvancementDialog();
 
     public static final float TITLE_TOP = 18f, SIDE = 8f, WELL_PAD = 7f, BUTTON_MIN_W = 72f, BUTTON_H = 20f,
             BUTTON_GAP = 4f, FOOTER = 30f, BOTTOM = 8f, CLOSE = 14f;
-    /** 正文滚动区比内容宽多 4 给滚动条（和工坊的弹窗同一个约定，SwModal 照这个减）。 */
+    // 正文滚动区比内容宽多 4 给滚动条，SwModal 照这个减
     private static final float SCROLL_RESERVE = 4f;
 
     private AdvancementDialog() {
     }
 
-    /** 确认框、输入框的正文离凹槽边：说明框缩进 7，字在框里再空 6。 */
     static final float CENTERED_PAD = WELL_PAD + 6f;
 
     @Override
@@ -44,7 +37,6 @@ public final class AdvancementDialog implements DialogStrategy {
             total += Math.max(BUTTON_MIN_W, bw);
         }
         total += BUTTON_GAP * Math.max(0, n - 1);
-        // 原型窄窗口里弹窗左右各让 16（427 宽时最宽 395），高只让 4
         float w = Math.min(Math.max(in.preferredW(), total + 2 * SIDE), in.uiW() - 32f);
         float rowW = w - 2 * SIDE;
         boolean stacked = n > 0 && total > rowW;
@@ -73,7 +65,6 @@ public final class AdvancementDialog implements DialogStrategy {
             int left = Math.max(0, Math.min(n, in.leftCount()));
             float lx = px + SIDE;
             for (int i = 0; i < left; i++) {
-                // 靠左那组按字宽（原型 btn），不撑到 72
                 float bw = in.buttonWs()[i];
                 buttons[i] = new Rect(lx, by, bw, BUTTON_H);
                 lx += bw + BUTTON_GAP;

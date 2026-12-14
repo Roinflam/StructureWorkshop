@@ -5,7 +5,7 @@ import javax.annotation.Nullable;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import pers.roinflam.structworkshop.core.SwConfig;
 
-/** structworkshop-common.toml 的 terrainFit 段（DESIGN 19.10）。由 SwConfig 的静态块调 define。 */
+// 由 SwConfig 的静态块调 define
 public final class TerrainFitConfig {
     public static final List<String> DEFAULT_DIMENSION_BLACKLIST = List.of(
             "minecraft:the_nether", "minecraft:the_end", "aether:the_aether");
@@ -22,8 +22,8 @@ public final class TerrainFitConfig {
     public static ModConfigSpec.IntValue CUT_MAX_DEPTH;
     public static ModConfigSpec.BooleanValue LOG_STATS;
 
-    // 开关对照看过：多数地方削了看不出差别，个别地方反倒多出一条窄沟，所以默认关、留给服主自己开。
-    // FitParams.DEFAULT.cut() 还是 true，那是测试削高本身用的参数，不是配置默认值
+    // 开关对照看过：多数地方削了看不出差别，个别地方反倒多出一条窄沟，所以默认关。
+    // FitParams.DEFAULT.cut() 仍是 true，那是测试削高用的参数，不是配置默认值
     public static final boolean CUT_DEFAULT = false;
 
     private TerrainFitConfig() {
@@ -72,7 +72,6 @@ public final class TerrainFitConfig {
         b.pop();
     }
 
-    /** 没挂进主配置、或文件还没读进来时取默认值。 */
     static <T> T read(@Nullable ModConfigSpec.ConfigValue<T> v, T def) {
         if (v == null || !SwConfig.SPEC.isLoaded()) {
             return def;

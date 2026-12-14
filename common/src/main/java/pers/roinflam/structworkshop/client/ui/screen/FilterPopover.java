@@ -31,10 +31,6 @@ import pers.roinflam.structworkshop.data.Rarity;
 import pers.roinflam.structworkshop.client.ui.theme.BookSkin;
 import pers.roinflam.structworkshop.client.ui.theme.Ui;
 
-/**
- * 顶栏「筛选」弹层：分类、状态（全部 / 生成中 / 已停用）、维度、稀有度、尺寸，底部「只看有问题的」和「清除筛选」。
- * 改了立即生效。
- */
 final class FilterPopover extends SwPopover {
     private Filter filter;
     private final Consumer<Filter> onChange;
@@ -58,14 +54,13 @@ final class FilterPopover extends SwPopover {
     @Override
     protected void buildBody(SwPanel body) {
         if (Ui.skin() instanceof BookSkin) {
-            // 图册整张纸条自己画，正文不留内边距
             body.padding(0f).gap(0f);
             sheet = body.add(new BookFilterSheet());
             refreshChips();
             return;
         }
         body.gap(classic() ? 4f : adv() ? 0f : 4f);
-        // 和分类栏共用同一个集合：这里的多选就是分类栏上的 Ctrl 点（设计 15.2「客户端」）
+        // 和分类栏共用同一个集合：这里的多选就是分类栏上的 Ctrl 点
         cats = section(body, "library.filter.category").add(new SwChipGroup<>(v -> update(filter.withCategories(CategoryModel.toggle(filter.categories(), v))),
                 null, null));
         cats.maxRows(4);
@@ -100,7 +95,6 @@ final class FilterPopover extends SwPopover {
             dims.buttons(true);
             tiers.buttons(true);
             sizes.buttons(true);
-            // 原型 .hr（上下各空 5 的 2 高凹线），下面一行是 14 的复选框 + 白字，「清除筛选」小按钮靠右
             body.add(Paint.fixed(12f, (g, x, y, w, h, mx, my, hov) -> {
                 try (pers.roinflam.structworkshop.client.ui.kit.UiBatch b = pers.roinflam.structworkshop.client.ui.kit.UiBatch.begin(g)) {
                     float lx = (float) Math.floor(x), rx = (float) Math.floor(x + w), ly = (float) Math.floor(y) + 5f;
@@ -122,7 +116,6 @@ final class FilterPopover extends SwPopover {
             return;
         }
         if (classic()) {
-            // 原型：「只看有问题的」和靠右的「清除筛选」小按钮一行，离上面 6
             body.add(Paint.fixed(2f, (g, x, y, w, h, mx, my, hov) -> {
             }));
             HRow pr = body.add(new HRow().gap(4f));
@@ -134,7 +127,7 @@ final class FilterPopover extends SwPopover {
             refreshChips();
             return;
         }
-        // 工坊：「只看有问题的」和「清除筛选」并成一行，427×240 下少滚一行
+        // 「只看有问题的」和「清除筛选」并成一行，427×240 下少滚一行
         HRow pr = body.add(new HRow().gap(UiTheme.S3));
         problems = pr.add(new SwToggle(Names.t("library.filter.problems"), filter.problemsOnly(),
                 v -> update(filter.withProblemsOnly(v))).small(true), -1f);
@@ -147,7 +140,7 @@ final class FilterPopover extends SwPopover {
     @Override
     protected void onOpened() {
         // 工坊的细滚动条闲置会淡出，矮窗口下弹层放不下时看不出下面还有内容
-        if (Ui.skin().id() == pers.roinflam.structworkshop.client.ui.theme.UiThemeId.WORKSHOP) {
+        if (Ui.skin().id().codeDrawn()) {
             scrollView().alwaysShowBar(true);
         }
     }
@@ -160,7 +153,6 @@ final class FilterPopover extends SwPopover {
         return Ui.skin().sectionBars();
     }
 
-    /** 每节的标题和控件：经典菜单是 10 高的灰标签紧贴控件（节之间空 4），别的主题是段头。 */
     private static SwPanel section(SwPanel body, String key) {
         if (classic()) {
             SwPanel p = body.add(new SwPanel().gap(0f).padding(0f));
@@ -168,7 +160,6 @@ final class FilterPopover extends SwPopover {
             return p;
         }
         if (adv()) {
-            // 原型 .ft：8 高灰字，上空 6（第一节不空）、下空 4
             boolean first = body.children().isEmpty();
             Component t = Names.t(key);
             body.add(Paint.fixed(first ? 12f : 18f, (g, x, y, w, h, mx, my, hov) -> UiText.draw(g, t, x,
@@ -184,8 +175,6 @@ final class FilterPopover extends SwPopover {
         });
     }
 
-    /** 图册的纸条贴着搜索行底边（字下 1 像素的下划线再隔 1）。 */
-    // 图册的纸条照原型离界面左边至少 2、右边至少 3
     @Override
     protected float edgeLeft() {
         return Ui.skin() instanceof BookSkin ? 2f : super.edgeLeft();
@@ -196,7 +185,6 @@ final class FilterPopover extends SwPopover {
         return Ui.skin() instanceof BookSkin ? 3f : super.edgeRight();
     }
 
-    // 经典菜单照原型：弹层右边和筛选钮右边对齐，内容离外框 5（边 1 + 空 4）
     @Override
     protected boolean alignRight() {
         return classic() || super.alignRight();

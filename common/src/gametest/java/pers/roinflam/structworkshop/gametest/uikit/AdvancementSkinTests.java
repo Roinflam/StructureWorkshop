@@ -24,13 +24,7 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 
-/**
- * 进度主题的纯逻辑：结构库版式等于原型笔记 §5 的区域尺寸表；换色派生的图集和原型 make_sprites.py 出的小图逐像素相同；
- * 原版图缺了、尺寸不对或颜色对不上时不崩、退回代码画法。
- *
- * <p>对照图在仓库的 common/src/gametest/fixtures/skin-advancement（原型切出来的小图，不进 jar；跑测试前拷进运行目录的 tools/fixtures）。测试只有这些小图，没有原版整图：
- * 先按切块表把小图倒贴回四张 256 × 256 的空图，再正着拼一遍图集，和小图逐块比。
- */
+// 对照用的小图不进 jar，测试没有原版整图：先按切块表把小图倒贴回四张 256 × 256 的空图，再正着拼一遍图集，和小图逐块比
 public final class AdvancementSkinTests {
     private static final String EMPTY = "empty";
 
@@ -72,7 +66,6 @@ public final class AdvancementSkinTests {
     @GameTest(template = EMPTY)
     public static void layoutMatchesNotesTable(GameTestHelper helper) {
         run(helper, () -> {
-            // 427×240：单栏
             LibraryLayout list = layout(427, 240, false, false);
             rect(list.win(), 31, 3, 393, 234, "427 窗口外框");
             rect(list.topBar(), 39, 9, 377, 20, "427 工具条");
@@ -94,7 +87,6 @@ public final class AdvancementSkinTests {
             rect(pro.params(), 46, 40, 363, 140, "427 专业页滚动区（含滚动条 8）");
             rect(pro.applyBar(), 46, 184, 363, 28, "427 专业页应用条");
 
-            // 960×540：预览和页并排
             LibraryLayout l = layout(960, 540, false, true);
             rect(l.win(), 127, 6, 774, 528, "960 窗口外框");
             rect(l.topBar(), 135, 12, 758, 20, "960 工具条");
@@ -112,7 +104,6 @@ public final class AdvancementSkinTests {
                     "960 左标签从 10, 10 起、带名字 118 宽：" + cats);
             check(AdvancementLayout.tabH(540) == 28f && AdvancementLayout.tabH(240) == 20f, "标签高");
             check(cats.right() == l.win().x() + 1f, "左标签压住窗口框 1");
-            // 结构库把分类列表放在 categories 四边各缩 4、底下再让 18 的地方，反算回来正好是那一列
             Rect cr = l.categories();
             rect(new Rect(cr.x() + 4f, cr.y() + 4f, cr.w() - 8f, cr.h() - 26f), cats.x(), cats.y(), cats.w(),
                     cats.h(), "960 分类列表落点");
@@ -124,7 +115,6 @@ public final class AdvancementSkinTests {
             check(list.tabs().isEmpty() && AdvancementLayout.categoryColumn(list).w() == 25f
                     && !list.has(Slot.CATEGORY_DROPDOWN), "427 列表左边是只放图标的分类标签");
 
-            // 1280×720：窗口到上限 1060×660 居中，预览 340 见方，预览下放「概况」
             LibraryLayout big = layout(1280, 720, false, false);
             rect(big.preview(), 497, 97, 340, 340, "1280 预览");
             Rect bp = new Rect(big.params().x(), big.params().y(), big.params().w(),
@@ -132,13 +122,11 @@ public final class AdvancementSkinTests {
             rect(bp, 845, 97, 344, 566, "1280 页");
             check(!big.summary().isEmpty() && big.summary().x() == 497f, "1280 预览下放概况");
 
-            // 860×480（< 940）：预览在上；< 880 分类标签只放图标，右标签仍带名字
             LibraryLayout mid = layout(860, 480, false, false);
             check(!mid.sideBySide() && mid.preview().w() == mid.detail().w(), "860 预览在上");
             check(AdvancementLayout.categoryColumn(mid).w() == 25f && !mid.has(Slot.CATEGORY_DROPDOWN)
                     && mid.tabs().w() == 50f, "860 分类只放图标、右标签带名字");
 
-            // 各尺寸下工具条的槽都在工具条里、互不重叠
             for (int w = 427; w <= 1920; w += 50) {
                 for (int h = 240; h <= 1080; h += 120) {
                     for (boolean det : new boolean[]{false, true}) {
@@ -167,8 +155,6 @@ public final class AdvancementSkinTests {
             }
         });
     }
-
-    // ------------------------------------------------------------------ 贴图
 
     private static Map<String, Cell> named() {
         Map<String, Cell> m = new LinkedHashMap<>();
@@ -228,7 +214,6 @@ public final class AdvancementSkinTests {
                 AdvancementSprites.paste(expected, AdvancementSprites.ATLAS_W, read(dir, e.getKey(), c), c.x(), c.y(),
                         c.w(), c.h());
             }
-            // 按切块表倒贴回四张原图
             int n = AdvancementSprites.SOURCE_SIZE;
             Map<AdvancementSprites.Source, int[]> src = new EnumMap<>(AdvancementSprites.Source.class);
             for (AdvancementSprites.Source s : AdvancementSprites.Source.values()) {
@@ -251,7 +236,6 @@ public final class AdvancementSkinTests {
                             + " 像素：期望 " + Integer.toHexString(want[i]) + "，实际 " + Integer.toHexString(got[i]));
                 }
             }
-            // 换色本身：只换完全相等的 RGB，alpha 照留，全透明的不动，对调按原图查表
             int[] px = {0xFF0489C1, 0x80012E40, 0x000489C1, 0xFF0489C2};
             int[] out = AdvancementSprites.recolor(px, 0x0489C1, 0x012E40, 0x012E40, 0x0489C1);
             check(out[0] == 0xFF012E40 && out[1] == 0x800489C1 && out[2] == 0x000489C1 && out[3] == 0xFF0489C2

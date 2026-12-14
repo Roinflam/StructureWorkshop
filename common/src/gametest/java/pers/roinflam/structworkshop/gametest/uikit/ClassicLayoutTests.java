@@ -11,10 +11,6 @@ import pers.roinflam.structworkshop.client.ui.theme.LibraryLayout.Slot;
 
 import java.util.Arrays;
 
-/**
- * 经典菜单的结构库版式：960×540、1280×720、640×360、427×240 下各区域等于原型 6 notes 第 8 节的尺寸表，
- * 一排等宽按钮的均分规则，各尺寸下区域不出屏、顶排和底栏的按钮互不重叠。
- */
 public final class ClassicLayoutTests {
     private static final String EMPTY = "empty";
     private static final LayoutStrategy.TopBar BAR = new LayoutStrategy.TopBar(40f, 48f, 80f, 48f, 20f, 60f);
@@ -129,7 +125,7 @@ public final class ClassicLayoutTests {
         helper.succeed();
     }
 
-    /** 一排均分：每个 ⌊(总宽 − 间隔) / n⌋，余数全给最后一个；和原型的 rowOf 一致。 */
+    // 每个 ⌊(总宽 − 间隔) / n⌋，余数全给最后一个
     @GameTest(template = EMPTY)
     public static void rowSplit(GameTestHelper helper) {
         check(Arrays.equals(ClassicLayout.row(4, 411, 4), new int[] {99, 99, 99, 102}), "411 分四个");
@@ -140,7 +136,6 @@ public final class ClassicLayoutTests {
         helper.succeed();
     }
 
-    /** 各尺寸下区域都在屏内、坐标是整数，同一排的按钮互不重叠。 */
     @GameTest(template = EMPTY)
     public static void inBoundsEverywhere(GameTestHelper helper) {
         int[][] sizes = {{427, 240}, {480, 270}, {599, 300}, {600, 300}, {640, 360}, {859, 480}, {860, 480},

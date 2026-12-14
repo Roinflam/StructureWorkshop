@@ -210,6 +210,8 @@
   "structworkshop.ui.theme.advancement.desc": "Cadres de fenêtres pour l'avancement",
   "structworkshop.ui.theme.workshop": "Atelier",
   "structworkshop.ui.theme.workshop.desc": "Charbon avec garniture en cuivre",
+  "structworkshop.ui.theme.moonlit": "Pixels au clair de lune",
+  "structworkshop.ui.theme.moonlit.desc": "Vue de fenêtre en pixels alternant crépuscule et clair de lune",
   "structworkshop.ui.theme.current": "En usage",
   "structworkshop.ui.theme.not_ready": "Non prêt",
   "structworkshop.ui.theme.not_ready_tip": "Ce thème n'est pas encore terminé. Seul l'atelier est disponible pour le moment.",

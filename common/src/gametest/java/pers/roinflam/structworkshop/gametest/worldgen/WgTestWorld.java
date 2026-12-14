@@ -41,11 +41,8 @@ import pers.roinflam.structworkshop.worldgen.GenSnapshotBuilder;
 import pers.roinflam.structworkshop.worldgen.LevelRegistry.LevelInfo;
 import pers.roinflam.structworkshop.worldgen.TerrainSampler;
 
-/**
- * 世界生成测试用的「固定种子世界」：GameTest 服建的是超平坦，结构本来就不生成，所以生成相关的测试自己搭生成器——
- * 原版主世界 / 下界 / 末地的噪声设置和群系源，按固定种子手建 RandomState 和 ChunkGeneratorStructureState。
- * 不生成区块、不建世界，只给判定代码当输入。
- */
+// GameTest 服建的是超平坦，结构本来就不生成，所以生成相关的测试自己搭生成器：
+// 按固定种子手建原版三个维度的 RandomState 和 ChunkGeneratorStructureState，只给判定代码当输入
 final class WgTestWorld {
     /** 固定种子：大奇数打散过，不用 0、1、2 这种相邻小种子。 */
     static final long SEED = 0x2545F4914F6CDD1DL * 20261031L;
@@ -111,7 +108,7 @@ final class WgTestWorld {
         return new WgTestWorld(dim, gen, rs, state, heights, info, seed, access);
     }
 
-    /** 这个世界的生成上下文；spawnLevel 只用来读出生点（主世界才读），fixed 为空就没有固定点求解。 */
+    // spawnLevel 只用来读出生点（主世界才读），fixed 为空就没有固定点求解
     LevelInfo info(@Nullable ServerLevel spawnLevel, @Nullable FixedResolver fixed) {
         return LevelInfo.of(dim, spawnLevel, generator, state, rs, heights, fixed);
     }
@@ -119,10 +116,6 @@ final class WgTestWorld {
     GenSnapshot snapshot(Collection<StructureEntry> entries) {
         return GenSnapshotBuilder.build(access, entries, Map.of(dim, info), true, Set.of());
     }
-
-    // ------------------------------------------------------------------
-    // 条目
-    // ------------------------------------------------------------------
 
     static StructureEntry entry(String id, int sx, int sy, int sz) {
         StructureEntry.TemplateInfo t = new StructureEntry.TemplateInfo("t_" + id, new Vec3i(sx, sy, sz), sx * sz,
@@ -151,9 +144,7 @@ final class WgTestWorld {
                 w.excludeBiomes(), w.biomeCheck()));
     }
 
-    // ------------------------------------------------------------------
-    // 平地取样器：不看噪声，地面一律在 groundY（只关心水平位置的测试用）
-    // ------------------------------------------------------------------
+    // 不看噪声，地面一律在 groundY，给只关心水平位置的测试用
 
     static final class Flat implements TerrainSampler {
         private final int groundY;

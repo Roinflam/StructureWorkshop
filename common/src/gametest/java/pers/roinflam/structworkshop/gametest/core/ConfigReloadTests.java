@@ -26,12 +26,10 @@ import pers.roinflam.structworkshop.core.StartupConfig;
 import pers.roinflam.structworkshop.core.SwClientConfig;
 import pers.roinflam.structworkshop.core.SwConfig;
 
-/** /sw reload 顺带重读 structworkshop-common.toml。 */
 public final class ConfigReloadTests {
     private ConfigReloadTests() {
     }
 
-    // 文件没动过时重读一遍：读得出、没有一项变化、不补正（不能把配置读丢或改掉）
     @GameTest(template = "empty")
     public static void reloadUnchangedFile(GameTestHelper helper) {
         ConfigReload.Outcome o = ConfigReload.reload();
@@ -47,12 +45,11 @@ public final class ConfigReloadTests {
         helper.succeed();
     }
 
-    // 把现有文件的内容换成纯内存配置，再只改内存，重载应从原文件恢复并重新关联路径。
     @GameTest(template = "empty")
     public static void reloadInMemoryConfig(GameTestHelper helper) {
         boolean before = SwConfig.WORLDGEN_LOG_PLACEMENTS.get();
         try {
-            // common 编译时的配置库只提供规格接口。
+            // common 编译期拿不到完整的配置库 API，ModConfigs 要反射取。
             Class<?> configs = Class.forName("net.neoforged.fml.config.ModConfigs");
             Object cfg = ((Map<?, ?>) configs.getMethod("getFileMap").invoke(null)).get("structworkshop-common.toml");
             var fullPath = cfg.getClass().getMethod("getFullPath");
@@ -79,7 +76,7 @@ public final class ConfigReloadTests {
         helper.succeed();
     }
 
-    // 启动配置按行读，前 11 种写法的结果是以前用 night-config 读出来的，不能变
+    // 前 11 种写法的期望值是 night-config 读出来的结果，不能变。
     @GameTest(template = "empty")
     public static void startupConfigMatchesTomlReading(GameTestHelper helper) {
         String defaultText;
@@ -90,7 +87,7 @@ public final class ConfigReloadTests {
         } catch (ReflectiveOperationException e) {
             throw new GameTestAssertException("取不到默认文本：" + e);
         }
-        // 写法、期望值；null 表示整份读不懂（调用方按默认值 true）
+        // null 表示整份读不懂，调用方按默认值 true。
         Object[][] cases = {
                 {"default", defaultText, true},
                 {"false", "registerWandItem = false\n", false},
@@ -121,7 +118,6 @@ public final class ConfigReloadTests {
         helper.succeed();
     }
 
-    // 配置界面保存 common 那份：值写进内存和文件、照 /sw reload 重读一遍，变化列表由保存前记下
     @GameTest(template = "empty")
     public static void configScreenSaveMatchesReload(GameTestHelper helper) {
         boolean before = SwConfig.WORLDGEN_LOG_PLACEMENTS.get();
@@ -135,7 +131,6 @@ public final class ConfigReloadTests {
             if (!ch.key().equals("worldgen.logPlacements") || !ch.after().equals(String.valueOf(!before)) || ch.needsRestart()) {
                 throw new GameTestAssertException("变化记录不对：" + ch);
             }
-            // 重读的是文件：文件没写进去的话，这里会被读回原值
             if (SwConfig.WORLDGEN_LOG_PLACEMENTS.get() == before) {
                 throw new GameTestAssertException("重读后值又变回去了，文件没写进去");
             }
@@ -151,7 +146,6 @@ public final class ConfigReloadTests {
         helper.succeed();
     }
 
-    // 配置界面改启动项只改那一行，别的行和注释原样留着；读不懂的文件换成默认文本
     @GameTest(template = "empty")
     public static void startupConfigWrite(GameTestHelper helper) {
         Object[][] cases = {
@@ -182,7 +176,6 @@ public final class ConfigReloadTests {
         helper.succeed();
     }
 
-    // 配置界面每一项都要有中英文名称和说明，枚举的每个取值都要有名字
     @GameTest(template = "empty")
     public static void configScreenLangComplete(GameTestHelper helper) {
         List<String> keys = new ArrayList<>();

@@ -12,10 +12,7 @@ import pers.roinflam.structworkshop.service.LibraryService;
 import pers.roinflam.structworkshop.service.LibrarySnapshot;
 import pers.roinflam.structworkshop.template.SwTemplate;
 
-/**
- * 测试用的结构库替身：条目和模板都在内存里，不碰文件。
- * 用法：{@code FakeLibrary.install(...)} 换上，测完 {@link #close()} 换回原来的实现。
- */
+// 条目和模板都在内存里，不碰文件；测完要 close() 换回原来的实现
 final class FakeLibrary implements LibraryService, AutoCloseable {
     private static long versions = 1_000_000L;
 

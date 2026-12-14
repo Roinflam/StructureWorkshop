@@ -51,43 +51,29 @@ import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.level.block.state.properties.RotationSegment;
 import org.slf4j.Logger;
 
-/**
- * 区块网格里画不出来的方块（RenderShape.ENTITYBLOCK_ANIMATED：箱子、床、旗帜、潜影盒、头颅……），每帧单独画（设计 10.6「动画方块」）。
- *
- * <p>当物品画（renderSingleBlock 的那条分支是 new ItemStack 再 renderByItem）不需要世界，但物品渲染只认默认朝向，
- * 所以按方块属性自己摆。床、箱子、旗帜、头颅这几种用原版渲染器同一套模型自己画：
- * 床按 PART 各画自己那段（物品渲染在 level 为 null 时头脚两段都画，一格画一次就成了错开叠着的两张床）；
- * 箱子按 TYPE 画单箱或大箱子的左 / 右半（level 为 null 时箱子渲染器一律按单箱画，大箱子会变成两个小箱子）；
- * 旗帜、头颅站立的按 ROTATION_16 转，挂墙的按 FACING 转并贴墙。其余带水平 FACING 的当物品画再按朝向转。
- *
- * <p>都在渲染线程画，模型从 EntityModelSet 现烘一份留着，资源重载后清掉重烘。
- */
+// 物品渲染只认默认朝向，所以按方块属性自己摆：床按 PART 各画自己那段（level 为 null 时头脚两段都画），
+// 箱子按 TYPE 画单箱或大箱子的左 / 右半（level 为 null 时一律按单箱画）；模型从 EntityModelSet 现烘，资源重载后重烘
 final class AnimatedBlocks {
     private static final Logger LOGGER = LogUtils.getLogger();
 
-    /** 每帧最多画这么多个，再多的画成半透明灰块。 */
     static final int MAX_ANIMATED = 512;
-    /** 实验性的方块实体渲染器最多画这么多个。 */
     static final int MAX_BLOCK_ENTITIES = 128;
 
-    /** 一个要单独画的方块：局部坐标、状态、方块实体 NBT（只有模板有）。 */
     record Entry(BlockPos pos, BlockState state, @Nullable CompoundTag nbt) {
     }
 
     private static Models models;
-    /** 方块实体渲染器第一次抛异常就拉黑这个类，之后不再试。 */
     private static final Set<Class<?>> BROKEN = Collections.newSetFromMap(new ConcurrentHashMap<>());
 
     private AnimatedBlocks() {
     }
 
-    /** 资源重载：模型要重烘，拉黑名单也清掉（可能是换了资源包才好的）。 */
+    // 拉黑名单也清掉，可能是换了资源包才好的
     static void invalidate() {
         models = null;
         BROKEN.clear();
     }
 
-    /** 判断方块在网格里画不出来、要单独画。 */
     static boolean isAnimated(BlockState state) {
         return state.getRenderShape() == net.minecraft.world.level.block.RenderShape.ENTITYBLOCK_ANIMATED;
     }
@@ -130,11 +116,7 @@ final class AnimatedBlocks {
         return models;
     }
 
-    /**
-     * 画一组动画方块。pose 是模型空间（模板局部坐标），调用方已经设好投影、视图和光照，画完自己 endBatch。
-     *
-     * @return 超出上限没画的那些（调用方画成灰块）
-     */
+    // pose 是模板局部坐标，调用方已设好投影、视图和光照，画完自己 endBatch
     static List<Entry> render(List<Entry> list, PoseStack pose, MultiBufferSource buffers) {
         int n = Math.min(list.size(), MAX_ANIMATED);
         for (int i = 0; i < n; i++) {
@@ -176,7 +158,6 @@ final class AnimatedBlocks {
         }
     }
 
-    /** 照 BedRenderer.renderPiece：每格画自己那段，头 / 脚由 PART 决定。 */
     private static void renderBed(BlockState s, DyeColor color, PoseStack pose, MultiBufferSource buffers, int light,
                                   int overlay) {
         Models m = models();
@@ -193,7 +174,6 @@ final class AnimatedBlocks {
         pose.popPose();
     }
 
-    /** 照 ChestRenderer.render（盖子关着）：单箱、大箱子左半、右半各用自己的模型和贴图。 */
     private static void renderChest(BlockState s, boolean trapped, PoseStack pose, MultiBufferSource buffers,
                                     int light, int overlay) {
         Models m = models();
@@ -221,7 +201,6 @@ final class AnimatedBlocks {
         pose.popPose();
     }
 
-    /** 照 BannerRenderer.render：站立的按 ROTATION_16 转，挂墙的按 FACING 转并贴墙；图案取方块实体 NBT 里的 Patterns。 */
     private static void renderBanner(BlockState s, DyeColor base, @Nullable CompoundTag nbt, PoseStack pose,
                                      MultiBufferSource buffers, int light, int overlay) {
         Models m = models();
@@ -251,10 +230,8 @@ final class AnimatedBlocks {
         m.bannerPole.visible = true;
     }
 
-    /**
-     * 方块实体 NBT 里的 patterns（模板读进来时已经过 DataFixer，旧档的 Patterns 也换成了这个键）。
-     * 图案是注册表引用，要带注册表解析；不在世界里、或者图案是没装的模组的，就当没有图案。
-     */
+    // 模板读进来时已经过 DataFixer，旧档的 Patterns 也换成了 patterns 这个键。
+    // 图案是注册表引用，要带注册表解析；图案是没装的模组的就当没有
     private static BannerPatternLayers bannerPatterns(@Nullable CompoundTag nbt) {
         Minecraft mc = Minecraft.getInstance();
         if (nbt == null || !nbt.contains("patterns") || mc.level == null) {
@@ -265,7 +242,6 @@ final class AnimatedBlocks {
                 .result().orElse(BannerPatternLayers.EMPTY);
     }
 
-    /** 照 SkullBlockRenderer.render：站立的按 ROTATION_16，挂墙的按 FACING；玩家头有 profile 就用它的皮肤。 */
     private static void renderSkull(BlockState s, AbstractSkullBlock block, @Nullable CompoundTag nbt, PoseStack pose,
                                     MultiBufferSource buffers, int light) {
         Models m = models();
@@ -286,10 +262,8 @@ final class AnimatedBlocks {
         SkullBlockRenderer.renderSkull(dir, RotationSegment.convertToDegrees(seg), 0f, pose, buffers, light, model, rt);
     }
 
-    /**
-     * 实验性的方块实体渲染器（preview.blockEntities，默认关）：loadStatic 建出来、level 保持 null，每次 try/catch，
-     * 某个渲染器类第一次抛异常就拉黑。床、箱子、旗帜、头颅不走这条路（上面按规则画）。
-     */
+    // 实验性（preview.blockEntities，默认关）：loadStatic 建出来、level 保持 null，
+    // 某个渲染器类第一次抛异常就拉黑
     static void renderBlockEntities(List<Entry> list, PoseStack pose, MultiBufferSource buffers) {
         int n = Math.min(list.size(), MAX_BLOCK_ENTITIES);
         Minecraft mc = Minecraft.getInstance();
@@ -329,7 +303,6 @@ final class AnimatedBlocks {
         }
     }
 
-    /** 方块实体渲染器那条路要排除的方块（它们有自己的画法）。 */
     static boolean handledSeparately(BlockState s) {
         Block b = s.getBlock();
         return b instanceof BedBlock || b instanceof ChestBlock || b instanceof AbstractBannerBlock

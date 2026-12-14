@@ -8,24 +8,19 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
 
-/**
- * 简化档（LOD，设计 10.6 降级表）：按 k³ 体素格合并，一格里非空 ≥ 1/3 算实心，颜色取各方块地图色的平均，
- * 只生成实心格朝向非实心格（或模板外）的面，面明暗（上 1.0、下 0.5、南北 0.8、东西 0.6）直接乘进顶点色。
- * 输出交给 {@link QuadSink}，客户端那边写进 POSITION_COLOR 的缓冲；这里不碰任何客户端类，GameTest 能直接测。
- */
+// 一格里非空 ≥ 1/3 算实心；面明暗（上 1.0、下 0.5、南北 0.8、东西 0.6）直接乘进顶点色。
+// 不碰任何客户端类，GameTest 能直接测
 public final class LodBuilder {
-    /** 一个四边形：四个顶点按逆时针（从外面看）给出，颜色 ARGB。 */
+    // 顶点按逆时针（从外面看）给出，颜色 ARGB
     public interface QuadSink {
         void quad(float[] xyz, int argb);
     }
 
-    /** 体素格颜色找不到地图色时用的灰。 */
     static final int FALLBACK_RGB = 0x9A9A9A;
 
     private LodBuilder() {
     }
 
-    /** 按非空方块数挑 k：≤ 3.2M 取 2、≤ 25M 取 4、再大取 8。 */
     public static int pickK(long nonEmpty) {
         if (nonEmpty <= 3_200_000L) {
             return 2;
@@ -36,11 +31,7 @@ public final class LodBuilder {
         return 8;
     }
 
-    /**
-     * 生成简化网格，返回四边形数。每 4096 格查一次取消、报进度。
-     *
-     * @param maxQuads 超过就停下返回 -1（调用方换更大的 k 重来）；≤ 0 不限
-     */
+    // maxQuads 超过就停下返回 -1，调用方换更大的 k 重来；≤ 0 不限
     public static long build(BlockSource src, int k, QuadSink sink, long maxQuads, BooleanSupplier cancelled,
                              @Nullable Consumer<Float> progress) {
         int sx = src.sizeX(), sy = src.sizeY(), sz = src.sizeZ();
@@ -166,10 +157,7 @@ public final class LodBuilder {
         return solid[(y * cz + z) * cx + x];
     }
 
-    /**
-     * 盒子的一个面（从外面看逆时针）：0 上、1 下、2 北（−Z）、3 南（+Z）、4 西（−X）、5 东（+X）。
-     * 包围盒、悬停高亮也用它。
-     */
+    // 从外面看逆时针：0 上、1 下、2 北（−Z）、3 南（+Z）、4 西（−X）、5 东（+X）。包围盒、悬停高亮也用它
     public static void face(float[] v, float x0, float y0, float z0, float x1, float y1, float z1, int dir) {
         switch (dir) {
             case 0 -> set(v, x0, y1, z0, x0, y1, z1, x1, y1, z1, x1, y1, z0);

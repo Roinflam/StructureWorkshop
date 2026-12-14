@@ -15,7 +15,7 @@ import pers.roinflam.structworkshop.core.SwIds;
 import pers.roinflam.structworkshop.platform.PlatformRegistry;
 import pers.roinflam.structworkshop.platform.Registered;
 
-/** 每种注册表一个 DeferredRegister；入口拿到模组总线后调 {@link #attach}，之后新建的也当场挂上。 */
+// 入口拿到模组总线后要先调 attach，之后新建的注册表也当场挂上
 public final class NeoForgePlatformRegistry implements PlatformRegistry {
     private static final Map<ResourceKey<?>, DeferredRegister<?>> REGISTERS = new LinkedHashMap<>();
     @Nullable

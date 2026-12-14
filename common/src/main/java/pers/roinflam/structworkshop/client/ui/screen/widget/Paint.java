@@ -7,9 +7,6 @@ import net.minecraft.network.chat.Component;
 import pers.roinflam.structworkshop.client.ui.kit.Cursor;
 import pers.roinflam.structworkshop.client.ui.kit.SwWidget;
 
-/**
- * 只画东西的小控件：高度和画法都用 lambda 给，可以带一个点击回调（数据卡、提示条、占位图这类）。
- */
 public class Paint extends SwWidget {
     public interface Painter {
         void paint(GuiGraphics g, float x, float y, float w, float h, float mx, float my, boolean hovered);

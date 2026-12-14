@@ -23,7 +23,6 @@ import pers.roinflam.structworkshop.overrides.NativeNet;
 import pers.roinflam.structworkshop.overrides.OverridePaths;
 import pers.roinflam.structworkshop.overrides.OverridesModule;
 
-/** 清单、摘要、详情和命令取值（只读测试服上开着的那份改动表）。 */
 public final class CatalogTests {
     private static final String EMPTY = "empty";
     private static final ResourceLocation VILLAGES = ResourceLocation.fromNamespaceAndPath("minecraft", "villages");

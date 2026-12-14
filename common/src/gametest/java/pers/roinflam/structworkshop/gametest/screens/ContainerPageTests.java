@@ -18,10 +18,6 @@ import pers.roinflam.structworkshop.data.LootMode;
 import pers.roinflam.structworkshop.data.StructureEntry.LootOverride;
 import pers.roinflam.structworkshop.data.StructureEntry.LootRules;
 
-/**
- * 容器页（规格 7.2）的纯逻辑：页签下标和简易 / 专业互切、每组卡片的显示状态（禁用、选表行、默认表）、
- * 四种模式写回、默认表这一行什么时候能用、页底统计行、预览点容器时找到第几组。
- */
 public final class ContainerPageTests {
     private static final String EMPTY = "empty";
     private static final ResourceLocation CHEST = ResourceLocation.tryParse("minecraft:chest");

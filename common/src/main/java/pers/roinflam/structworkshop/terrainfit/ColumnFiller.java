@@ -14,7 +14,6 @@ public final class ColumnFiller {
     private ColumnFiller() {
     }
 
-    /** 返回写了几格；这一列放弃时返回 -1。 */
     public static int fill(ColumnAccess col, ColumnTarget t, int waterMax) {
         int top = t.top();
         int minBuild = col.minBuildHeight() + 1;
@@ -200,7 +199,6 @@ public final class ColumnFiller {
                 || s.is(Blocks.BAMBOO) || s.is(Blocks.CACTUS)) {
             return true;
         }
-        // 上面没认成可种植物的天然植物
         return s.is(BlockTags.FLOWERS) || s.is(BlockTags.SAPLINGS) || s.is(BlockTags.REPLACEABLE_BY_TREES)
                 || s.is(BlockTags.CORALS) || s.is(BlockTags.WALL_CORALS) || s.is(BlockTags.CAVE_VINES)
                 || s.is(Blocks.KELP) || s.is(Blocks.KELP_PLANT) || s.is(Blocks.MOSS_CARPET) || s.is(Blocks.COCOA)

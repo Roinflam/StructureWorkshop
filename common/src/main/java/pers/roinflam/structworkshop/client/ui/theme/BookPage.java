@@ -8,20 +8,11 @@ import pers.roinflam.structworkshop.client.ui.theme.Tiling.Span;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * 书页的拼法（规格 4.1）：原版 gui/book.png 切成的九宫格。四个角高矮不一（左上 24×51，上边只有 39 高），
- * 通用的 {@link NineSlice} 假设同一条边上的角一样高，套不上，所以这里自己拼。
- *
- * <p>先铺纸面（双向交替翻转平铺，起点固定在 (左边, 上边)，比四边多铺一圈垫在边条下面，缩放不凑整时不露缝），
- * 再画四条边（沿长边交替翻转平铺；左边的缝线一个周期两针，不翻），盖上上下两条皮面，最后画四个角。
- * 摊开时两页都用靠中缝那套（左边改切 18 宽、去掉皮面）：右页原样，左页整页左右镜像。
- *
- * <p>{@link #pieces} 是纯算术（GameTest 测接缝），{@link #draw} 才碰 UiBatch。
- */
+// 原版 gui/book.png 切成的九宫格：四个角高矮不一（左上 24×51，上边只有 39 高），通用的 NineSlice 假设同一条边上的角一样高，套不上，所以自己拼。
+// 摊开时两页都用靠中缝那套（左边切 18 宽、去掉皮面），左页整页左右镜像；pieces 是纯算术，GameTest 测接缝
 public final class BookPage {
     public static final ResourceLocation BOOK = ResourceLocation.fromNamespaceAndPath("minecraft", "textures/gui/book.png");
     public static final int TEX = 256;
-    /** 单页四边：左 24、右 30、上 39（左上角那块高 51）、下 34；靠中缝那套左边 18。 */
     public static final int LEFT = 24, LEFT_GUTTER = 18, RIGHT = 30, TOP = 39, TOP_LEFT_H = 51, BOTTOM = 34;
     /** 小于这个高，上下两个角会叠在一起。 */
     public static final int MIN_H = 90;
@@ -32,15 +23,11 @@ public final class BookPage {
     }
 
     public enum Kind {
-        /** 单页（带皮面和缝线），结构库单页和所有小册子。 */
         SINGLE,
-        /** 摊开时的右页：靠中缝那一侧没有皮面。 */
         SPREAD_RIGHT,
-        /** 摊开时的左页：右页那套整页左右镜像。 */
         SPREAD_LEFT
     }
 
-    /** 一块：目标矩形，取 book.png 上 (u, v) 起 uw × vh，flipU / flipV 表示这块翻转着贴。 */
     public record Piece(float x, float y, float w, float h, int u, int v, int uw, int vh, boolean flipU,
                         boolean flipV) {
         public float right() {
@@ -63,7 +50,6 @@ public final class BookPage {
     /** 下边皮面条在下边条里的位置：贴图里 172 − 147 = 25。 */
     private static final int BB_OFFSET = 25;
 
-    /** 纸条、提示条的底：纸面那块从 (x, y) 起双向交替翻转平铺。 */
     public static List<Piece> paper(float x, float y, float w, float h) {
         List<Piece> out = new ArrayList<>();
         tile(out, C, x, y, w, h, Fill.TILE_MIRROR, Fill.TILE_MIRROR, x, y);
@@ -75,7 +61,6 @@ public final class BookPage {
         boolean gutter = kind != Kind.SINGLE;
         int left = gutter ? LEFT_GUTTER : LEFT;
         if (w < left + RIGHT + 1 || h < MIN_H) {
-            // 太小拼不出书页：只铺纸
             out.addAll(paper(x, y, w, h));
             return mirror(kind, x, w, out);
         }

@@ -39,34 +39,24 @@ import pers.roinflam.structworkshop.data.PieceData;
 import pers.roinflam.structworkshop.data.StructureEntry;
 import pers.roinflam.structworkshop.service.CancelToken;
 
-/**
- * 找最近的几个（设计 6.5）：在独立的低优先级线程上跑，可以取消。
- * <ul>
- *   <li>网格：只枚举这个条目自己的网格，一圈一圈往外（步长 = spacing，写法同原版 getNearestGeneratedStructure），
- *       凑够个数、且下一圈不可能更近时停；固定 / 环形直接拿解出来的区块；</li>
- *   <li>每个候选：区块已加载就读它的 start（在主线程上成批读）；verify 时再查磁盘上的存档（最多 64 个），
- *       写法同原版 StructureCheck；都没有就按完整候选判定 + 噪声地形预测。</li>
- * </ul>
- * 已经生成过、却没有这个结构的区块直接跳过（那里不会再有了）。
- */
+// 每个候选：区块已加载就读它的 start（在主线程上成批读）；verify 时再查磁盘上的存档（最多 64 个，写法同原版 StructureCheck）；都没有就按完整候选判定 + 噪声地形预测。
+// 已经生成过、却没有这个结构的区块直接跳过（那里不会再有了）
 final class Locator {
     private static final Logger LOGGER = LogUtils.getLogger();
     static final int DEFAULT_RADIUS = 6400;
     static final int MAX_RADIUS = 30000;
     static final int MAX_VERIFY = 64;
-    /**
-     * 读一个区块存档最多等多久。正常几毫秒就回；世界正在关时 IOWorker 可能再也不回，
-     * 等太久会让 64 个读盘名额把搜索线程占住好几分钟。超时一次就不再读盘，剩下的按预测。
-     */
+    // 正常几毫秒就回；世界正在关时 IOWorker 可能再也不回，等太久会让 64 个读盘名额把搜索线程占住好几分钟。
+    // 超时一次就不再读盘，剩下的按预测
     static final long DISK_WAIT_MS = 2_000L;
-    /** 等主线程读已加载区块：每段等多久、一共最多等多久。段与段之间看取消和关服。 */
+    // 段与段之间看取消和关服
     static final long MAIN_WAIT_SLICE_MS = 250L;
     static final long MAIN_WAIT_TOTAL_MS = 30_000L;
 
     private Locator() {
     }
 
-    /** 找到的一个：pos 是结构中心（地面高度），verified 表示已经生成出来了。 */
+    // pos 是结构中心（地面高度），verified 表示已经生成出来了
     record Found(BlockPos pos, long dist2, boolean verified, int cx, int cz, int fixedPoint, @Nullable BoundingBox box) {
     }
 
@@ -90,7 +80,6 @@ final class Locator {
             } catch (CancellationException e) {
                 // 取消了或服务端在关：找到多少算多少，不算出错
             } catch (RuntimeException e) {
-                // 照旧当作找到多少算多少
                 LOGGER.error("structworkshop: locating {} failed", entry.id(), e);
             } catch (Error e) {
                 LOGGER.error("structworkshop: locating {} failed", entry.id(), e);
@@ -98,8 +87,7 @@ final class Locator {
                 throw e;
             } finally {
                 // 不管怎么结束都安排完成：等着它的命令（原版 /locate 的占位）靠这一下才放开。
-                // 完成本身排到主线程上做；服务端已经停了时 execute 当场在这条线程上跑
-                // （MinecraftServer.scheduleExecutables），所以关服后也不会漏掉
+                // 完成排到主线程上做；服务端已经停了时 execute 当场在这条线程上跑（MinecraftServer.scheduleExecutables），所以关服后也不会漏掉
                 List<LocateHit> done = List.copyOf(hits);
                 Throwable err = failed[0];
                 server.execute(() -> {
@@ -114,9 +102,7 @@ final class Locator {
         return out;
     }
 
-    /**
-     * 在当前线程上找最近的 want 个，按距离排好。可以在主线程上调（测试、debug），这时读已加载区块不用切线程。
-     */
+    // 可以在主线程上调（测试、debug），这时读已加载区块不用切线程
     static List<Found> search(ServerLevel level, WorldgenServiceImpl.DraftContext ctx, int fx, int fz, int radius,
                               int want, boolean verify, CancelToken cancel) {
         GenEntry e = ctx.entry();
@@ -168,7 +154,6 @@ final class Locator {
                     if (ddx * ddx + ddz * ddz > r2) {
                         continue;
                     }
-                    // 概率、出生点都没过的格子不可能有，不用再读区块
                     if (!CandidateResolver.chanceOk(e, seed, gx, gz) || !CandidateResolver.spawnOk(e, ctx.li(), cx, cz)) {
                         continue;
                     }
@@ -181,7 +166,6 @@ final class Locator {
         return found.size() > want ? new ArrayList<>(found.subList(0, want)) : found;
     }
 
-    /** 一批候选区块：先在主线程上一次读完哪些已加载、里面有没有这个结构，其余的查盘或预测。 */
     private static void resolve(ServerLevel level, WorldgenServiceImpl.DraftContext ctx, Structure[] carriers,
                                 List<long[]> batch, int fx, int fz, long r2, int[] scans, List<Found> found,
                                 CancelToken cancel) {
@@ -261,7 +245,7 @@ final class Locator {
         return out.toArray(new Structure[0]);
     }
 
-    /** 已加载区块里这个结构的 piece；没有返回 null。只在主线程调。 */
+    // 只在主线程调
     @Nullable
     static WorkshopPiece pieceIn(LevelChunk chunk, Structure[] carriers, String id) {
         for (Structure s : carriers) {
@@ -282,16 +266,13 @@ final class Locator {
         return new BlockPos((b.minX() + b.maxX() + 1) / 2, b.minY() + d.groundDelta(), (b.minZ() + b.maxZ() + 1) / 2);
     }
 
-    /**
-     * 磁盘上的区块：generated 表示已经过了起点判定（结论定了），pos 是这个结构的位置（没有为 null）；
-     * stuck 表示读盘超时了（后面不再读）。
-     */
+    // generated 表示已经过了起点判定（结论定了）；stuck 表示读盘超时了（后面不再读）
     private record Disk(boolean generated, @Nullable BlockPos pos, @Nullable BoundingBox box, boolean stuck) {
         static final Disk UNKNOWN = new Disk(false, null, null, false);
         static final Disk STUCK = new Disk(false, null, null, true);
     }
 
-    /** 服务端在关或已经停了（tick 里崩了不走 halt，只会是 stopped）。 */
+    // tick 里崩了不走 halt，只会是 stopped
     static boolean down(MinecraftServer server) {
         return !server.isRunning() || server.isStopped();
     }
@@ -342,11 +323,8 @@ final class Locator {
         return new Disk(true, null, null, false);
     }
 
-    /**
-     * 在主线程上跑一段，等它的结果；本来就在主线程上就直接跑。分段等：取消了或服务端在关就不等了，
-     * 撤掉还没跑的那段、抛 {@link CancellationException}（{@link #locate} 当作正常收工）。
-     * 关服窗口期主线程可能不再处理排进去的任务，一口气等 30 秒会把搜索线程白白占住。
-     */
+    // 分段等：取消了或服务端在关就不等了，撤掉还没跑的那段、抛 CancellationException（locate 当作正常收工）。
+    // 关服窗口期主线程可能不再处理排进去的任务，一口气等 30 秒会把搜索线程白白占住
     static <T> T onMain(MinecraftServer server, CancelToken cancel, Supplier<T> task) {
         if (server.isSameThread()) {
             return task.get();

@@ -4,7 +4,6 @@ import com.mojang.serialization.Codec;
 import java.util.Locale;
 import net.minecraft.util.StringRepresentable;
 
-/** 请求模板的用途。序列化名是小写下划线。 */
 public enum TemplatePurpose implements StringRepresentable {
     PREVIEW, DOWNLOAD;
 

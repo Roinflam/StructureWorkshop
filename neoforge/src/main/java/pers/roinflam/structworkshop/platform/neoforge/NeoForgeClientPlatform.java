@@ -44,10 +44,7 @@ import net.neoforged.fml.ModList;
 import org.slf4j.Logger;
 import pers.roinflam.structworkshop.platform.ClientPlatform;
 
-/**
- * 登记类的方法先攒着，客户端入口在对应的模组总线事件里调 on… 交出去。
- * 着色器每次资源重载都会重新登记，所以攒下的列表不清空。
- */
+// 着色器每次资源重载都会重新登记，所以攒下的列表不清空
 public final class NeoForgeClientPlatform implements ClientPlatform {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final List<KeyMapping> KEYS = new ArrayList<>();
@@ -150,8 +147,8 @@ public final class NeoForgeClientPlatform implements ClientPlatform {
         return ModList.get().isLoaded("sodium") || ModList.get().isLoaded("embeddium");
     }
 
-    // 反射失败就不标，最多是预览里的水和岩浆不动。Sodium 0.6 起包名换成 net.caffeinemc，公开接口是带 INSTANCE 的
-    // api.texture.SpriteUtil；内部类和旧包名留作后备（Embeddium 和早期版本）
+    // 反射失败就不标，最多是预览里的水和岩浆不动
+    // Sodium 0.6 起包名换成 net.caffeinemc，公开接口是带 INSTANCE 的 api.texture.SpriteUtil；内部类和旧包名留作后备（Embeddium 和早期版本）
     @Override
     public void markSpriteActive(TextureAtlasSprite sprite) {
         if (!spriteHandleChecked) {
@@ -179,14 +176,12 @@ public final class NeoForgeClientPlatform implements ClientPlatform {
             Object instance = api.getField("INSTANCE").get(null);
             return MethodHandles.publicLookup().findVirtual(api, "markSpriteActive", type).bindTo(instance);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) {
-            // 换下一个
         }
         for (String name : new String[]{"net.caffeinemc.mods.sodium.client.render.texture.SpriteUtil",
                 "me.jellysquid.mods.sodium.client.render.texture.SpriteUtil"}) {
             try {
                 return MethodHandles.publicLookup().findStatic(Class.forName(name), "markSpriteActive", type);
             } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) {
-                // 换下一个
             }
         }
         return null;

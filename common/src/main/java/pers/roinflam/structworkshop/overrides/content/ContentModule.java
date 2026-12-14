@@ -4,10 +4,7 @@ import net.minecraft.core.RegistryAccess;
 import net.minecraft.server.MinecraftServer;
 import pers.roinflam.structworkshop.core.SwServices;
 
-/**
- * 内容编辑这一块自己的时机：开服同步顶替的模板，数据包重载时清清单缓存。
- * 开服那一步要等结构库和改动表都读完（SwEntry 里排在它们后面）。
- */
+// 开服那一步要等结构库和改动表都读完（SwEntry 里排在它们后面）。
 public final class ContentModule {
     private static boolean listening;
 

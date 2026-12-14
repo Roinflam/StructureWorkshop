@@ -29,11 +29,8 @@ import pers.roinflam.structworkshop.data.LookupKind;
 import pers.roinflam.structworkshop.data.ToastKind;
 import pers.roinflam.structworkshop.net.s2c.S2CEditResult;
 
-/**
- * 回收站（设计 10.3）：每行「名称 · ID · 删除时间 · 还剩 N 天」，选中后底部 [恢复]（edit）/ [彻底删除]（admin，红，先确认），
- * 另有 [清空回收站]（admin）。恢复时原 ID 已被占用，服务端回 id_taken，这里弹框换一个新 ID 再发。
- * 数据来自 {@code C2SLookup TRASH}：id 是回收站键（yyyyMMdd-HHmmss_原ID），count 是剩余天数，label 是名称。
- */
+// 回收站键是 yyyyMMdd-HHmmss_原ID，count 是剩余天数，label 是名称；
+// 恢复时原 ID 被占用服务端回 id_taken，要弹框换一个
 final class TrashModal extends SwModal {
     private final StructureLibraryScreen parent;
     private SwList<LookupEntry> list;
@@ -53,13 +50,11 @@ final class TrashModal extends SwModal {
         parent.pushModal(new TrashModal(parent));
     }
 
-    /** 回收站键里的原 ID（下划线后面那段）。 */
     static String idOf(String key) {
         int i = key.indexOf('_');
         return i < 0 ? key : key.substring(i + 1);
     }
 
-    /** 回收站键里的删除时间，按 yyyy-MM-dd HH:mm 显示；格式不对就原样。 */
     static String timeOf(String key) {
         int i = key.indexOf('_');
         String t = i < 0 ? "" : key.substring(0, i);
@@ -107,7 +102,6 @@ final class TrashModal extends SwModal {
                 }
                 if (adv()) {
                     try (UiBatch b = UiBatch.begin(g)) {
-                        // 两行的列表行照原型只是一条暗条（选中蓝条），不带进度框
                         PartState ps = PartState.of(state.hovered(), false, state.hovered() ? 1f : 0f, 0f, false,
                                 false, state.selected());
                         pers.roinflam.structworkshop.client.ui.theme.Ui.paint(b, Part.CHIP, ps, x, y, w, h);
@@ -118,7 +112,6 @@ final class TrashModal extends SwModal {
                 try (UiBatch b = UiBatch.begin(g)) {
                     Component left = Names.t("trash.left", item.count());
                     float lw = UiText.width(left, TextRole.CAPTION);
-                    // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
                     int leftColor = item.count() <= 3 ? UiTheme.AMBER : UiTheme.TEXT_TERTIARY;
                     b.text(left, x + w - lw - UiTheme.S3, y + 3f, TextRole.CAPTION, leftColor);
                     String name = item.label().isEmpty() ? idOf(item.id()) : item.label();
@@ -146,9 +139,8 @@ final class TrashModal extends SwModal {
                 }
             });
         } else if (adv()) {
-            // 列表不自己滚（放不下时弹窗正文滚），行从左上角起排满宽
             list.rowInsets(0f, 0f, -6f);
-            // 进度主题的弹窗高跟内容走：一行 30、行间 2（列表把最后一行下面的间隔也算进内容高），空着时留一行放提示
+            // 一行 30、行间 2，列表把最后一行下面的间隔也算进内容高；空着时留一行放提示
             body.add(new Fixed(list, ADV_ROW) {
                 @Override
                 public float preferredHeight(float width) {
@@ -162,7 +154,6 @@ final class TrashModal extends SwModal {
         reload();
     }
 
-    /** 图册：一行 26，上下留 3、左右留 4；上面名字、行尾「还剩 N 天」（三天以内前面隔 3 一个橙色记号），下面原 ID 和删除时间。 */
     private static final float BOOK_ROW = 26f, BOOK_MIN_H = 52f;
 
     private static boolean book() {
@@ -176,7 +167,6 @@ final class TrashModal extends SwModal {
         return pers.roinflam.structworkshop.client.ui.theme.Ui.skin().sectionBars();
     }
 
-    /** 进度主题：行内边距 6，上一行白字名称、行尾「还剩 N 天」（三天以内橙色），下一行灰字原 ID 和删除时间，两行隔 10。 */
     private static void renderAdv(GuiGraphics g, LookupEntry item, float x, float y, float w) {
         try (UiBatch b = UiBatch.begin(g)) {
             float x0 = (float) Math.floor(x) + 6f;
@@ -189,7 +179,6 @@ final class TrashModal extends SwModal {
             Component left = Names.t("trash.left", item.count());
             float lx = (float) Math.floor(x1 - UiText.width(left, TextRole.BODY));
             if (item.count() <= 3) {
-                // 原版的金色字（§6）
                 b.text(left, lx, y0, TextRole.BODY, pers.roinflam.structworkshop.client.ui.theme.TextStyle.shadowed(0xFFFFAA00));
             } else {
                 b.text(left, lx, y0, TextRole.BODY, gray);
@@ -257,7 +246,6 @@ final class TrashModal extends SwModal {
 
     @Override
     protected int leftButtons() {
-        // 进度主题照原型：清空 / 彻底删除靠左，关闭 / 恢复靠右
         return adv() ? 2 : 0;
     }
 
@@ -273,7 +261,7 @@ final class TrashModal extends SwModal {
                     new SwButton(Names.t("library.close"), SwButton.Style.SECONDARY, this::close));
         }
         if (adv()) {
-            // 进度主题的弹窗有按钮时标题栏没有关闭钮，照原型在「恢复」前面放一个「关闭」
+            // 进度主题的弹窗有按钮时标题栏没有关闭钮，在「恢复」前面放一个「关闭」
             return List.of(empty, purge, new SwButton(Names.t("library.close"), SwButton.Style.SECONDARY, this::close),
                     restore);
         }
@@ -331,7 +319,6 @@ final class TrashModal extends SwModal {
         bookletWidth();
     }
 
-    /** 回收站里的两种确认比别处的确认宽一点，名字长的结构折行少些。 */
     private void bookletWidth() {
         SwModal top = parent.topModal();
         if (top != null && top != this) {

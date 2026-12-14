@@ -7,10 +7,7 @@ import pers.roinflam.structworkshop.client.ui.theme.Ui;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 
-/**
- * 只有图标的小按钮（16×16、幽灵样式），必须带悬停提示（提示里写快捷键）；可当开关用（toggled 时铜色 16% 底 + 亮铜图标）。
- * 尺寸 SM 14、MD 16、LG 22。
- */
+// 必须带悬停提示（提示里写快捷键）
 public class SwIconButton extends SwWidget {
     private final UiIcon icon;
     private final Runnable onPress;
@@ -26,7 +23,6 @@ public class SwIconButton extends SwWidget {
 
     private Component text;
 
-    /** 不画图标、写一段可点的字（图册详情头里名字后面的「…」）；平时蓝字，悬停、按下变黑。 */
     public SwIconButton text(Component text) {
         this.text = text;
         return this;
@@ -52,13 +48,11 @@ public class SwIconButton extends SwWidget {
 
     private float side;
 
-    /** 指定边长（进度主题 20 的方框按钮），不看 size。 */
     public SwIconButton side(float v) {
         this.side = v;
         return this;
     }
 
-    /** 边长。 */
     public float side() {
         if (side > 0f) {
             return side;

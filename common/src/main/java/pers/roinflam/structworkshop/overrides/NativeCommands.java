@@ -46,7 +46,6 @@ import pers.roinflam.structworkshop.data.NativeSetSummary;
 import pers.roinflam.structworkshop.data.NativeStructureSummary;
 import pers.roinflam.structworkshop.net.c2s.C2SNativeEdit;
 
-/** /sw native 下改间距、权重、开关这一类的子命令（17.8、18.7）。 */
 public final class NativeCommands {
     // 改过的池算在用到它的结构上，和界面清单的「已修改」一致
     private static final int OWN_MODIFIED = NativeStructureSummary.FLAG_MODIFIED
@@ -532,7 +531,6 @@ public final class NativeCommands {
         return submit(src, rt, NativeKind.SET, id, ch);
     }
 
-    // biomes add <群系或 #标签...> / biomes remove <...>：在现有的列表上追加
     private static boolean biomeChange(OverridesModule.Runtime rt, ResourceLocation id, String raw, JsonObject ch) {
         String[] parts = raw.split("\\s+");
         if (parts.length < 2 || !(parts[0].equals("add") || parts[0].equals("remove"))) {
@@ -756,7 +754,6 @@ public final class NativeCommands {
         NativeLocate.Result now = NativeLocate.find(rt, src.getLevel(), BlockPos.containing(src.getPosition()), id,
                 r -> sendLocate(src, r));
         if (now == null) {
-            // 转到之后几个 tick 里搜，结果到时再发
             return 1;
         }
         sendLocate(src, now);

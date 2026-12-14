@@ -61,14 +61,9 @@ import pers.roinflam.structworkshop.data.ToastKind;
 import pers.roinflam.structworkshop.net.c2s.C2SNativePreview;
 import pers.roinflam.structworkshop.net.s2c.S2CNativeEditResult;
 
-/**
- * 游戏内结构的详情，照 {@link DetailPanel} 简化：详情头（名字、ID、模组、生成开关、「…」）、并排时的预览、
- * 结构的三个页签（统一设置不分页）、应用条。页内容按页签各由一个 build 方法建。
- */
 final class NativeDetailPanel extends Box {
     static final int TAB_GEN = 0, TAB_SPREAD = 1, TAB_CONTENT = 2;
     private static final float BOOK_LINE = 10f, BOOK_MENU_GAP = 6f;
-    /** 结构详情停在哪个页签，换结构、关了再开都记着。 */
     private static int tabPref;
 
     private final StructureLibraryScreen screen;
@@ -92,7 +87,6 @@ final class NativeDetailPanel extends Box {
     private String rowKey;
     @Nullable
     private ResourceLocation spreadSet;
-    /** 当前页是按什么建的；变了就整页重建。 */
     @Nullable
     private String builtFor;
     private final List<NativeParamRows> pageRows = new ArrayList<>();
@@ -158,8 +152,6 @@ final class NativeDetailPanel extends Box {
         return Ui.skin() instanceof BookSkin;
     }
 
-    // 状态
-
     StructureLibraryScreen libScreen() {
         return screen;
     }
@@ -193,7 +185,6 @@ final class NativeDetailPanel extends Box {
         return NativeSourceView.keyOf(rowKey);
     }
 
-    /** 这页涉及的几份记录：结构自己 + 它所在的各个集（生成页的权重、分布页都写在集上）；统一设置只有它自己。 */
     List<Key> keys() {
         List<Key> out = new ArrayList<>();
         Key k = key();
@@ -206,7 +197,6 @@ final class NativeDetailPanel extends Box {
             for (ResourceLocation set : s.sets()) {
                 out.add(new Key(NativeKind.SET, set));
             }
-            // 内容页改权重、移出放回写在各个模板池的记录上
             out.addAll(NativeContentTab.poolKeys(s.id()));
         }
         return out;
@@ -255,7 +245,6 @@ final class NativeDetailPanel extends Box {
         return out;
     }
 
-    /** 给页签用：建一组绑在 k 上的参数行，草稿变了面板会替它同步。 */
     NativeParamRows rows(Key k) {
         NativeParamRows r = new NativeParamRows(this, k);
         pageRows.add(r);
@@ -270,7 +259,6 @@ final class NativeDetailPanel extends Box {
         view.markDirty();
     }
 
-    /** 并排时预览占的区域（主屏在它下面画图纸底）；没放预览是 null。 */
     @Nullable
     Rect previewArea() {
         if (!preview.visible) {
@@ -285,8 +273,6 @@ final class NativeDetailPanel extends Box {
         float bottom = sm.isEmpty() ? p.bottom() : Math.max(p.bottom(), sm.bottom());
         return new Rect(p.x(), p.y(), p.w(), bottom - p.y());
     }
-
-    // 显示
 
     void show(@Nullable String key) {
         if (java.util.Objects.equals(key, rowKey)) {
@@ -307,7 +293,6 @@ final class NativeDetailPanel extends Box {
         return rowKey + "|" + (isGlobal() ? -1 : tabPref) + "|" + has + "|" + Ui.skin().id() + spreadPart();
     }
 
-    /** 分布页按哪个集、集的详情到没到、摆放方式建，三者变了要整页重建。 */
     private String spreadPart() {
         if (isGlobal() || tabPref != TAB_SPREAD) {
             return "";
@@ -395,13 +380,10 @@ final class NativeDetailPanel extends Box {
         }
     }
 
-    /** 「换一种」点过几次，按结构记；关掉界面再开还接着用。 */
     private static final Map<ResourceLocation, Integer> VARIANTS = new HashMap<>();
 
-    /**
-     * 整座替换了的看替换者；内容页选中一个模板时看那个模板（已拿进库的看库条目）；
-     * 别的情况由服务端现算整座结构的一种生成结果（设计 17.19）。
-     */
+    // 整座替换了的看替换者；内容页选中一个模板时看那个模板（已拿进库的看库条目）；
+    // 别的情况由服务端现算整座结构的一种生成结果
     private void syncPreview(NativeStructureSummary s) {
         preview.setEmptyText(Names.t("native.preview.empty"));
         String replaced = s.replacedBy();
@@ -469,8 +451,6 @@ final class NativeDetailPanel extends Box {
         }
     }
 
-    // 各页的内容：生成、分布由后面的批换成 NativeGenTab / NativeSpreadTab，内容页换成 NativeContentTab
-
     private void buildGenTab(SwPanel p) {
         NativeStructureSummary s = structure();
         if (s != null) {
@@ -485,7 +465,6 @@ final class NativeDetailPanel extends Box {
         }
     }
 
-    /** 分布页正在看的结构集：选过的还在这个结构的集里就用它，否则第一个；不在集里是 null。 */
     @Nullable
     ResourceLocation spreadSet() {
         NativeStructureSummary s = structure();
@@ -544,8 +523,6 @@ final class NativeDetailPanel extends Box {
         keptScroll = scrollWant >= 0f ? scrollWant : scroll.scroll();
     }
 
-    // 详情头的操作
-
     private void setEnabled(boolean on) {
         NativeStructureSummary s = structure();
         if (s != null) {
@@ -580,8 +557,6 @@ final class NativeDetailPanel extends Box {
         screen.showPopover(new MenuPopover(menu, 200f, items));
     }
 
-    // 应用
-
     void discard() {
         for (Key k : keys()) {
             NativeDraft d = st.draft(k);
@@ -593,7 +568,6 @@ final class NativeDetailPanel extends Box {
         onDraftChanged(key());
     }
 
-    /** 依次提交这页各份有改动的草稿；全部成功才跑 after。force 为真时冲突也照写（「用我的覆盖」）。 */
     void apply(@Nullable Runnable after, boolean force) {
         List<Key> dirty = new ArrayList<>();
         for (Key k : keys()) {
@@ -664,7 +638,6 @@ final class NativeDetailPanel extends Box {
         applyBar.refresh();
     }
 
-    /** 处理一条回包；成功返回 true。 */
     private boolean onReply(Key k, S2CNativeEditResult r, @Nullable Runnable after) {
         NativeEditStatus s = r.status();
         if (s == NativeEditStatus.OK || s == NativeEditStatus.MERGED) {
@@ -727,8 +700,6 @@ final class NativeDetailPanel extends Box {
                 });
     }
 
-    // 排版
-
     private Surface headerSurface() {
         Rect hr = layout.header();
         Rect tb = layout.topBar();
@@ -769,7 +740,6 @@ final class NativeDetailPanel extends Box {
         float headRight = generate.visible ? right - gw - UiTheme.S4 : right;
         header.bounds(h.x(), h.y(), Math.max(0f, headRight - h.x()), h.h());
         if (advHead()) {
-            // 照库的详情头：「…」14 见方离条尾 3，开关 14 在它左边 2，字到开关左 6 为止
             float by = h.y() + 6f;
             float mx = h.right() - 3f - 14f;
             menu.bounds(mx, by, 14f, 14f);
@@ -785,7 +755,6 @@ final class NativeDetailPanel extends Box {
             generate.bounds(h.right() - 44f, by, 20f, 20f);
             header.bounds(h.x(), h.y(), Math.max(0f, h.right() - 48f - h.x()), h.h());
         } else if (book()) {
-            // 图册：右上角是「在世界中生成」方框，「…」是名字后面的一段可点文字
             float bw = (float) Math.ceil(enableBox.preferredWidth());
             enableBox.bounds(h.right() - bw, h.y(), bw, BOOK_LINE);
             header.bounds(h.x(), h.y(), Math.max(0f, h.w() - bw - UiTheme.S4), h.h());
@@ -851,10 +820,7 @@ final class NativeDetailPanel extends Box {
         return new Rect(pv.x(), r.y(), r.right() - pv.x(), r.h());
     }
 
-    /**
-     * 参数区上沿：叠排版式不放预览，页内容从预览那块的顶上起。图册纸窄时小图版和详情头并排、
-     * 页内容本来就在双线下面，再往上提会压住详情头。
-     */
+    // 图册纸窄时小图版和详情头并排、页内容本来就在双线下面，再往上提会压住详情头
     private float paramsTop() {
         Rect pr = params();
         boolean merge = !layout.sideBySide() && !layout.preview().isEmpty() && !book();
@@ -863,7 +829,7 @@ final class NativeDetailPanel extends Box {
 
     @Override
     protected void drawBack(GuiGraphics g, float mx, float my, float pt) {
-        if (rowKey == null) {
+        if (rowKey == null || pers.roinflam.structworkshop.client.ui.theme.MoonlitKit.on()) {
             return;
         }
         Rect pr = params();
@@ -886,7 +852,6 @@ final class NativeDetailPanel extends Box {
                 float ty = advHead() ? (float) Math.floor(y) + 9f : UiText.centerY((float) Math.floor(y), h, TextRole.BODY);
                 float tx = advHead() ? x + 6f : x;
                 Component idc = Component.literal(id == null ? Names.t("native.global.sub").getString() : id);
-                // ID 最宽 96，长了截短（同库的详情头）
                 float iw = Math.min(UiText.width(idc, TextRole.BODY), 96f);
                 float ix = (float) Math.floor(x + w - iw);
                 b.textEllipsized(idc, ix, ty, iw, TextRole.BODY, Ui.text(Tone.SECONDARY, surf));
@@ -919,7 +884,6 @@ final class NativeDetailPanel extends Box {
                 cx = x + Math.min(iw, UiText.width(t, TextRole.CAPTION)) + UiTheme.S2
                         + (copyId.visible ? 12f + UiTheme.S2 : 0f);
             }
-            // ID 后面依次：模组名徽标、只读徽标，放不下就不画
             ResourceLocation rl = ResourceLocation.tryParse(id);
             if (rl != null) {
                 Component mod = Component.literal(st.label(rl.getNamespace()));

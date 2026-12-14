@@ -18,11 +18,8 @@ import pers.roinflam.structworkshop.data.SimpleMappings;
 import pers.roinflam.structworkshop.data.SimplePlace;
 import pers.roinflam.structworkshop.data.StructureEntry;
 
-/**
- * 专业页「位置」「放置」用的编辑入口（设计 3.3a）：把正在看的第 k 种放法套成主放法给标签页看，
- * 标签页照旧按 position.* / terrain.* / blocks.air 这些路径读写；写回时第 k 种放法的字段进 morePlaces[k−1]，
- * 主放法原样留着，别的共用字段照常改。k = 0 时就是 DetailPanel 本身。
- */
+// 标签页照旧按 position.* / terrain.* 这些路径读写；写回时第 k 种放法的字段进 morePlaces[k−1]，主放法原样留着
+// k = 0 时就是 DetailPanel 本身
 final class PlaceView implements EditHost {
     private final DetailPanel panel;
     @Nullable
@@ -45,7 +42,6 @@ final class PlaceView implements EditHost {
         return panel.placeView();
     }
 
-    /** 第 k 种放法套成主放法（morePlaces 不动，切换条要用）。 */
     static StructureEntry viewOf(StructureEntry real, int k) {
         if (k <= 0 || k > real.morePlaces().size()) {
             return real;
@@ -53,7 +49,6 @@ final class PlaceView implements EditHost {
         return real.withPrimaryPlace(real.morePlaces().get(k - 1));
     }
 
-    /** 在视图上改完的结果写回真条目：第 k 种放法进 morePlaces[k−1]，主放法还用 real 的，其余字段取 edited 的。 */
     static StructureEntry writeBack(StructureEntry real, int k, StructureEntry edited) {
         if (k <= 0 || k > real.morePlaces().size()) {
             return edited;
@@ -141,7 +136,6 @@ final class PlaceView implements EditHost {
     public void set(String path, JsonElement value) {
         int k = k();
         if (k == 0 || !EntryValidator.perPlacePath(path)) {
-            // 共用字段在哪一种放法下改都一样
             panel.set(path, value);
             return;
         }
@@ -172,25 +166,18 @@ final class PlaceView implements EditHost {
         panel.highlightGround(on);
     }
 
-    // ================================================================ 切换条
-
-    /** 一种放法的短名：简易页认得出来的用简易页的叫法，否则用高度模式名。 */
     static Component placeName(StructureEntry real, int k) {
         StructureEntry one = real.onlyPlace(k);
         Optional<SimplePlace> sp = SimpleMappings.placeOf(one);
         return sp.isPresent() ? Names.place(sp.get()) : Names.enumName(one.position().heightMode());
     }
 
-    /**
-     * 「放法」一行：每种一个 chip（点一下切过去编辑，× 删掉），末尾「添加」按简易页还没用到的第一档默认加一种。
-     * 两个标签页各放一条，切换是同一个状态。
-     */
+    // 两个标签页各放一条，切换是同一个状态
     static FieldRow switcher(ParamRows rows, PlaceView host) {
         // 放法条不带「恢复默认」：点一下会把其它放法全删光，删放法只走 chip 上的 ×
         return rows.row("morePlaces", chips(rows, host)).showResetSlot(false);
     }
 
-    /** 进度主题：页顶单独一节「放法」，标题条右边写「N 种」，下面一排词条，末尾 18 宽的「+」。 */
     static void section(pers.roinflam.structworkshop.client.ui.kit.SwPanel panel, ParamRows rows, PlaceView host) {
         pers.roinflam.structworkshop.client.ui.kit.SectionHeader head = panel.add(DetailTab.section(
                 Names.param("morePlaces")));
@@ -212,7 +199,6 @@ final class PlaceView implements EditHost {
                 all.remove((int) k);
                 return real.withPlaces(all);
             });
-            // 删掉的在正看的这种前面，下标跟着往前挪一格，还看同一种
             host.panel.setPlaceView(cur > k ? cur - 1 : cur);
         });
         Runnable add = () -> {
@@ -255,7 +241,6 @@ final class PlaceView implements EditHost {
             }
             chips.setChips(list);
             boolean canAdd = can && n < StructureEntry.MAX_PLACES;
-            // 图册的放法条末尾是一个「+」（原型），别的主题写「添加」
             Component addLabel = pers.roinflam.structworkshop.client.ui.theme.Ui.skin()
                     instanceof pers.roinflam.structworkshop.client.ui.theme.BookSkin ? Component.literal("+")
                     : Names.t("pro.add");

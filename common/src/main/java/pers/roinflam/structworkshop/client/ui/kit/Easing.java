@@ -1,6 +1,6 @@
 package pers.roinflam.structworkshop.client.ui.kit;
 
-/** 缓动曲线，输入输出都在 0..1（OUT_BACK 的输出会短暂超过 1）。纯数学，不碰客户端类。 */
+// OUT_BACK 的输出会短暂超过 1；纯数学，不碰客户端类
 public enum Easing {
     LINEAR, OUT_CUBIC, IN_CUBIC, IN_OUT_CUBIC, OUT_BACK;
 

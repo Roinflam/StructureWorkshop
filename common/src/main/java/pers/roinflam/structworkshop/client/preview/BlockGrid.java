@@ -19,12 +19,8 @@ import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
-/**
- * 烘焙用的方块网格：从 {@link BlockSource} 拷一份成自己的紧凑存储，后台线程随便读。
- * 体积 ≤ 4M 用 short[] 稠密数组，更大用 Long2ShortOpenHashMap 只存非空格（设计 10.6）。
- * 范围外一律空气，这样外表面全都会画出来。顺手记下所有非空格的线性索引（烘焙按它遍历，不用扫一遍空的），
- * 并数出 {@link PreviewStats}。不碰任何客户端类。
- */
+// 体积 ≤ 4M 用 short[] 稠密数组，更大用 Long2ShortOpenHashMap 只存非空格。
+// 范围外一律空气，外表面才会都画出来
 public final class BlockGrid {
     public static final long DENSE_MAX_VOLUME = 4L << 20;
     private static final BlockState AIR = Blocks.AIR.defaultBlockState();
@@ -38,7 +34,6 @@ public final class BlockGrid {
     private final int[] filled;
     private final PreviewStats stats;
 
-    /** 构建过程中被取消。 */
     public static final class Cancelled extends RuntimeException {
         public Cancelled() {
             super(null, null, false, false);
@@ -57,11 +52,6 @@ public final class BlockGrid {
         this.stats = stats;
     }
 
-    /**
-     * 拷一份网格。每 4096 格查一次 cancelled、报一次进度（0..1）。
-     *
-     * @param maxFilled 非空格超过这么多就不再往下拷，返回 null（交给调用方降级）；≤ 0 表示不限
-     */
     @Nullable
     public static BlockGrid build(BlockSource src, long maxFilled, BooleanSupplier cancelled,
                                   @Nullable Consumer<Float> progress) {
@@ -139,7 +129,6 @@ public final class BlockGrid {
         return new BlockGrid(sx, sy, sz, List.copyOf(palette), dense, sparse, filled.toIntArray(), stats);
     }
 
-    /** 只数不拷（结构太大、走简化或外框时，界面照样要计数）。 */
     public static PreviewStats countOnly(BlockSource src, BooleanSupplier cancelled) {
         int sx = src.sizeX(), sy = src.sizeY(), sz = src.sizeZ();
         Reference2BooleanOpenHashMap<Block> containerCache = new Reference2BooleanOpenHashMap<>();
@@ -179,7 +168,7 @@ public final class BlockGrid {
                 src.partiallyUnloaded());
     }
 
-    /** 从最底层往上数，连续「这一层 ≥ 80% 是实心方块」的层数（和服务端抓取时的规则一致，设计 6.2 第 6 步）。 */
+    // 连续「这一层 ≥ 80% 是实心方块」的层数，和服务端抓取时的规则一致
     static int suggestedSink(int[] solidPerLayer, int area) {
         int n = 0;
         for (int c : solidPerLayer) {
@@ -200,7 +189,7 @@ public final class BlockGrid {
         }
     }
 
-    /** 方块实体是不是带物品栏。按方块缓存，每种方块只建一次方块实体来看。 */
+    // 按方块缓存，每种方块只建一次方块实体来看
     private static boolean isContainer(BlockState s, Reference2BooleanOpenHashMap<Block> cache) {
         Block b = s.getBlock();
         if (cache.containsKey(b)) {
@@ -235,7 +224,6 @@ public final class BlockGrid {
         return stats;
     }
 
-    /** 非空格的线性索引，按 (y, z, x) 升序。 */
     public int[] filled() {
         return filled;
     }

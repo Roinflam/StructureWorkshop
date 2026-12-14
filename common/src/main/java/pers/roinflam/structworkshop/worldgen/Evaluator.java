@@ -21,14 +21,10 @@ import pers.roinflam.structworkshop.data.SampleMode;
 import pers.roinflam.structworkshop.data.StructureEntry;
 import pers.roinflam.structworkshop.data.WaterRule;
 
-/**
- * 单个结构在一个位置上的完整判定（设计 5.5 decide 第 1~6 步、3.3 高度模式）。
- * 自然生成、试放、估算、定位、排查都走这一份，地形从 {@link TerrainSampler} 取。
- * <p>
- * collect 为假时（自然生成）遇到第一条失败就返回，不拼文字；为真时（试放 / 只检查）每一项都跑一遍并记成 CheckLine。
- */
+// 自然生成、试放、估算、定位、排查都走这一份，地形从 TerrainSampler 取。
+// collect 为假时（自然生成）遇到第一条失败就返回，不拼文字；为真时每一项都跑一遍并记成 CheckLine
 public final class Evaluator {
-    /** 只检查时最多带回的行数，和 PlaceOutcome 的上限一致。 */
+    // 和 PlaceOutcome 的上限一致
     private static final int MAX_LINES = 48;
 
     private Evaluator() {
@@ -40,7 +36,6 @@ public final class Evaluator {
         @Nullable
         public final RejectReason reject;
         public final List<CheckLine> lines;
-        /** 判定时算出的基准 Y（没算到为 Integer.MIN_VALUE）。 */
         public final int baseY;
 
         Result(@Nullable Decision decision, @Nullable RejectReason reject, List<CheckLine> lines, int baseY) {
@@ -55,18 +50,14 @@ public final class Evaluator {
         }
     }
 
-    /**
-     * @param center 试放时给的水平中心（不做区块内随机偏移、不夹进 ±8 区块）；自然生成传 null
-     * @param rot    指定朝向；null 按规则随机
-     * @param mir    指定镜像；null 按规则随机
-     */
+    // center 是试放时给的水平中心（不做区块内随机偏移、不夹进 ±8 区块），自然生成传 null
     public static Result evaluate(GenEntry e, long seed, DimInfo di, TerrainSampler ts, int cx, int cz,
                                   @Nullable BlockPos center, @Nullable Rotation rot, @Nullable Mirror mir,
                                   boolean collect) {
         if (e.places.length <= 1) {
             return new Run(e, e.src, seed, di, ts, cx, cz, collect).go(center, rot, mir);
         }
-        // 「放在」多选（设计 3.3a）：按顺序一种一种试，第一种通过的就用；朝向、区块内偏移各种放法共用
+        // 「放在」多选：按顺序一种一种试，第一种通过的就用；朝向、区块内偏移各种放法共用
         int[] order = placeOrder(e, seed, cx, cz, center != null);
         Result first = null;
         List<CheckLine> failed = collect ? new ArrayList<>() : List.of();
@@ -96,10 +87,8 @@ public final class Evaluator {
         return new Result(null, first.reject, collect ? trim(failed) : List.of(), first.baseY);
     }
 
-    /**
-     * 多选时各放法的尝试顺序：自然生成按 (种子, 区块, salt) 打乱，同一个世界、同一处结果不变；
-     * 试放（给了中心）按列表顺序试，和客户端虚影的估算一致。
-     */
+    // 多选时各放法的尝试顺序：自然生成按 (种子, 区块, salt) 打乱，同一个世界、同一处结果不变；
+    // 试放（给了中心）按列表顺序试，和客户端虚影的估算一致
     public static int[] placeOrder(GenEntry e, long seed, int cx, int cz, boolean trial) {
         int n = e.places.length;
         int[] order = new int[n];
@@ -127,7 +116,7 @@ public final class Evaluator {
                 String.valueOf(k + 1), Component.translatable("structworkshop.enum.height_mode." + mode)));
     }
 
-    /** 多选时拼起来的检查行超过上限：先丢没通过那几种的细节，保留最后（通过的那种）的完整检查。 */
+    // 超过上限时留最后的行（通过的那种放法）
     private static List<CheckLine> trim(List<CheckLine> lines) {
         if (lines.size() <= MAX_LINES) {
             return List.copyOf(lines);
@@ -137,7 +126,7 @@ public final class Evaluator {
 
     /**
      * 自然生成时结构最小角：以 ctr 为中心，再夹进起点区块（左下角 x0）±8 区块能引用到的范围——
-     * 整个 start 盒（piece 盒外扩 12）必须落在 [x0 − 128, x0 + 143] 里（设计 5.9）。
+     * 整个 start 盒（piece 盒外扩 12）必须落在 [x0 − 128, x0 + 143] 里。
      * 比 248 宽的夹不进去，直接以 ctr 为中心，超出的部分由接力起点管（{@link RelayResolver}）。
      */
     public static int clampMin(int ctr, int w, int x0) {
@@ -147,7 +136,6 @@ public final class Evaluator {
         return Mth.clamp(ctr - w / 2, x0 + SwIds.START_MIN_OFFSET, x0 + SwIds.START_MAX_EDGE + 1 - w);
     }
 
-    /** 朝向：从允许的几个里按 (种子, 区块, salt) 均匀取。 */
     public static Rotation rotationFor(GenEntry e, long seed, int cx, int cz) {
         return e.rotations[Mix.below(Mix.mix(seed, cx, cz, e.salt, Mix.C_ROT), e.rotations.length)];
     }
@@ -156,10 +144,8 @@ public final class Evaluator {
         return e.mirrors[Mix.below(Mix.mix(seed, cx, cz, e.salt, Mix.C_MIR), e.mirrors.length)];
     }
 
-    /**
-     * 取样点（3.3）：最长边 ≤ 32 时四角 + 中心；≤ 96 再加四边中点；更大时 3×3 网格 + 四个四分点。
-     * 第 0 个永远是中心（sample = center 用它）。
-     */
+    // 最长边 ≤ 32 时四角 + 中心；≤ 96 再加四边中点；更大时 3×3 网格 + 四个四分点。
+    // 第 0 个永远是中心（sample = center 用它）
     static int sampleCount(int w, int d) {
         int m = Math.max(w, d);
         return m <= 32 ? 5 : m <= 96 ? 9 : 13;
@@ -243,10 +229,8 @@ public final class Evaluator {
         return h.unwrapKey().map(k -> k.location().toString()).orElse("?");
     }
 
-    /** 一次判定的临时状态。 */
     private static final class Run {
         final GenEntry e;
-        /** 这次按哪种放法判定（只有一种时就是 e.src）。 */
         final StructureEntry src;
         final long seed;
         final DimInfo di;
@@ -270,7 +254,6 @@ public final class Evaluator {
             this.lines = collect ? new ArrayList<>() : List.of();
         }
 
-        /** 记一项结果；返回 true 表示可以继续（通过了，或者在收集模式下）。 */
         boolean check(RejectReason reason, boolean ok, String key, Object... args) {
             if (!ok && first == null) {
                 first = reason;

@@ -4,11 +4,8 @@ import javax.annotation.Nullable;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 
-/**
- * 模板列表里的一行。pools 是被几个池引用，pool 是这份清单按哪个池列出它的；weight 是在 pool 里的权重，
- * -1 = 不在池里（varint 写负数占 5 字节，不碍事）。entry 是拿进库后的条目 ID，空 = 还没拿进库。
- * 和 StructureEntry.TemplateInfo 撞名，所以带 Native 前缀。
- */
+// weight 是在 pool 里的权重，-1 = 不在池里（varint 写负数占 5 字节，不碍事）。
+// 和 StructureEntry.TemplateInfo 撞名，所以带 Native 前缀。
 public record NativeTemplateInfo(ResourceLocation id, int sizeX, int sizeY, int sizeZ, int jigsaws, int markers,
                                  int pools, @Nullable ResourceLocation pool, int weight, String entry,
                                  TemplateState state) {

@@ -56,11 +56,6 @@ import pers.roinflam.structworkshop.data.SimpleMappings;
 import pers.roinflam.structworkshop.data.SimplePlace;
 import pers.roinflam.structworkshop.data.StructureEntry;
 
-/**
- * 简易页「生成」（设计 10.2、3.2）：在世界中生成；稀有度六档 + 出现概率 + 估算 + 密度示意图；出现在（维度、群系卡片）；
- * 放在（六选一，空中多一行区间）；贴合地形；地面要求；外观（完整度、随机朝向、箱子）；底部引导去专业页。
- * 控件对不上任何档位时显示「自定义（在专业模式里设置）」，点了切专业页。
- */
 final class SimpleGenTab extends DetailTab {
     static final ResourceLocation OVERWORLD = ResourceLocation.fromNamespaceAndPath("minecraft", "overworld");
     static final ResourceLocation NETHER = ResourceLocation.fromNamespaceAndPath("minecraft", "the_nether");
@@ -102,14 +97,12 @@ final class SimpleGenTab extends DetailTab {
         return e == null ? "" : e.id();
     }
 
-    /** 「自定义（在专业模式里设置）」小条，点了切到专业页的对应标签。 */
     private Paint customChip(int proTab) {
         Paint p = Paint.fixed(16f, (g, x, y, w, h, mx, my, hov) -> {
             Component t = Names.t("simple.custom");
             float tw = UiText.width(t, TextRole.CAPTION) + 2 * UiTheme.S3 + UiTheme.ICON_SMALL + 2f;
             try (UiBatch b = UiBatch.begin(g)) {
-                // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
-                UiDraw.roundRect(b, x, y, tw, h, h / 2f, hov ? UiTheme.accentSoft() : UiTheme.SURFACE_3);
+                UiDraw.roundRect(b, x, y, tw, h, h / 2f, hov ? UiTheme.accentSoft() : UiTheme.surface3());
                 UiDraw.roundRectStroke(b, x, y, tw, h, h / 2f, 1f, UiTheme.ACCENT_BORDER);
                 b.text(t, x + UiTheme.S3, UiText.centerY(y, h, TextRole.CAPTION), TextRole.CAPTION,
                         UiTheme.accentHover());
@@ -123,7 +116,6 @@ final class SimpleGenTab extends DetailTab {
 
     private FieldRow row(Component label, SwWidget control) {
         FieldRow r = new FieldRow(label, control).compact(host.screen().compactDensity());
-        // 经典菜单：标签在上一行，按钮排占满整行
         return Ui.skin().plainControls() ? r.layout(FieldRow.Layout.STACKED) : r;
     }
 
@@ -149,10 +141,8 @@ final class SimpleGenTab extends DetailTab {
         if (!host.screen().layout().sideBySide() && !Ui.skin().plainControls()) {
             panel.add(new Paint(w -> summaryHeight(w), this::paintSummary));
         }
-        // 在世界中生成
         Card gen = panel.add(new Card());
         if (Ui.skin().plainControls()) {
-            // 原型复选框离页签 10、离下面的说明 4；页面本身已经给了 6
             gen.pad(0f);
             gen.content().gap(3f);
             gen.content().add(Paint.fixed(1f, (g, x, y, w, h, mx, my, hov) -> {
@@ -165,7 +155,6 @@ final class SimpleGenTab extends DetailTab {
             genRows(gen, e);
         }
 
-        // 经典菜单的稀有度两条滑条自己带标签，原型里紧跟在开关下面、不另起段头
         List<SettingGroup> groups = new ArrayList<>();
         if (Ui.skin().plainControls()) {
             rarityRows(panel);
@@ -173,7 +162,6 @@ final class SimpleGenTab extends DetailTab {
             groups.add(group("rarity", this::rarityRows));
         }
         if (Ui.skin().plainControls()) {
-            // 原型只有「出现在」「外观」两个段头，放在、贴合地形、地面要求接在群系下面
             groups.addAll(List.of(
                     group("where", body -> {
                         whereRows(body);
@@ -187,7 +175,6 @@ final class SimpleGenTab extends DetailTab {
                     group("look", body -> lookRows(body, e))));
         }
         if (Ui.skin().plainControls()) {
-            // 原型段头字下面到下一个标签只空 6，比公共段头矮 4
             for (SettingGroup g : SettingGroup.shown(groups, e)) {
                 Component t = g.title();
                 panel.add(new Paint(w -> 12f, (gg, x, y, w, h, mx, my, hov) -> {
@@ -204,7 +191,6 @@ final class SimpleGenTab extends DetailTab {
         }
 
         if (Ui.skin().plainControls()) {
-            // 原型这颗按钮离上面的复选框比块距多 2
             panel.add(Paint.fixed(2f, (g, x, y, w, h, mx, my, hov) -> {
             }));
             panel.add(new SwButton(Names.t("simple.topro"), SwButton.Style.SECONDARY,
@@ -215,7 +201,6 @@ final class SimpleGenTab extends DetailTab {
         Card toPro = panel.add(new Card().dashed(true));
         toPro.content().add(Paint.fixed(UiText.lineHeight(TextRole.BODY), (g, x, y, w, h, mx, my, hov) -> {
             try (UiBatch b = UiBatch.begin(g)) {
-                // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
                 b.textEllipsized(Names.t("simple.topro"), x, y, w, TextRole.BODY,
                         hov ? UiTheme.accentHover() : UiTheme.accent());
             }
@@ -223,10 +208,6 @@ final class SimpleGenTab extends DetailTab {
         rows.onSync(this::syncAll);
     }
 
-    /**
-     * 进度主题照原型 pageGen 的「生成」一节：20 见方复选框 + 白字、灰字说明、凹线，
-     * 「稀有度」六个进度框（标签上空 9）下面一行档名，「出现概率」，再是密度示意图 + 估算。后面几节照公共分组。
-     */
     private void buildAdvancement(SwPanel panel, StructureEntry e) {
         panel.add(section(Names.t("tab.generation")));
         advGenerate = panel.add(new SwCheckbox(Names.t("detail.generate"), e.enabled(),
@@ -241,7 +222,6 @@ final class SimpleGenTab extends DetailTab {
                         }
                     }
                 }));
-        // 原型 .hr：上下各空 5、2 高凹线；块距 4 已占掉 4
         panel.add(Paint.fixed(4f, (g, x, y, w, h, mx, my, hov) -> {
             try (UiBatch b = UiBatch.begin(g)) {
                 float lx = (float) Math.floor(x), rx = (float) Math.floor(x + w), ly = (float) Math.floor(y) + 1f;
@@ -284,7 +264,6 @@ final class SimpleGenTab extends DetailTab {
         chance.withNumberField(Component.literal("%"), true).barTrack(true);
         panel.add(new AdvancementField(Names.t("simple.chance"), chance));
 
-        // 示意图（页宽 300 以上 64 见方，否则 48）离左边和顶 1，字从图右 7 起、顶对齐；这一行离上一行 6（块距 4 再补 2）
         DensityMap map = new DensityMap(host::working);
         panel.add(new Paint(w -> 2f + Math.max(mapSize() + 2f, estimateHeight(w - mapSize() - 8f)),
                 (g, x, y, w, h, mx, my, hov) -> {
@@ -315,7 +294,6 @@ final class SimpleGenTab extends DetailTab {
         genRow.add(Paint.fixed(UiText.lineHeight(TextRole.BODY) + UiText.lineHeight(TextRole.CAPTION),
                 (g, x, y, w, h, mx, my, hov) -> {
                     try (UiBatch b = UiBatch.begin(g)) {
-                        // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
                         b.text(Names.t("detail.generate"), x, y, TextRole.BODY, UiTheme.TEXT_PRIMARY);
                         b.textEllipsized(Names.t("simple.generate_hint"), x, y + UiText.lineHeight(TextRole.BODY), w,
                                 TextRole.CAPTION, UiTheme.TEXT_TERTIARY);
@@ -325,7 +303,6 @@ final class SimpleGenTab extends DetailTab {
                 v -> host.screen().setEnabled(List.of(id()), v)));
     }
 
-    /** 简易「生成」页的组都不能折叠，键是「simple.组」，标题用同名的语言键。 */
     private static SettingGroup group(String key, java.util.function.Consumer<SwPanel> rows) {
         return SettingGroup.of("simple." + key, Names.t("simple." + key), rows);
     }
@@ -339,10 +316,8 @@ final class SimpleGenTab extends DetailTab {
     }
 
     private void rarityRows(SwPanel panel) {
-        // 经典菜单：滑条占满整行，密度示意挪到概率条下面、文字在它右边
         boolean plain = Ui.skin().plainControls();
         HRow rarityRow = plain ? null : panel.add(new HRow().gap(UiTheme.S5));
-        // 经典菜单：原型稀有度条离上面的说明 8、图例到估算行 13，比页里的块距 6 各差一点，单独包一层
         SwPanel left = plain ? panel.add(new SwPanel().gap(4f).padding(0f, 1f))
                 : rarityRow.add(new SwPanel().gap(UiTheme.S3), -1f);
         List<Component> labels = new ArrayList<>();
@@ -361,7 +336,6 @@ final class SimpleGenTab extends DetailTab {
                 return;
             }
             try (UiBatch b = UiBatch.begin(g)) {
-                // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
                 b.textEllipsized(SummaryText.densityLine(w0), x, y, w, TextRole.BODY, UiTheme.TEXT_SECONDARY);
             }
         }));
@@ -386,7 +360,6 @@ final class SimpleGenTab extends DetailTab {
 
     }
 
-    /** 经典菜单的灰标签：10 高、#A0A0A0（和那套的禁用字同色），紧贴下面的控件；right 不为空时灰字靠右。 */
     static Paint classicLabel(Component text, @Nullable Component right) {
         return new Paint(w -> 10f, (g, x, y, w, h, mx, my, hov) -> {
             try (UiBatch b = UiBatch.begin(g)) {
@@ -399,7 +372,6 @@ final class SimpleGenTab extends DetailTab {
         });
     }
 
-    /** 标签和控件包成一块、中间不留空，块和块之间照页里的块距。 */
     private static SwPanel labeled(SwPanel panel, Component text, @Nullable Component right) {
         SwPanel p = panel.add(new SwPanel().gap(0f).padding(0f));
         p.add(classicLabel(text, right));
@@ -410,7 +382,6 @@ final class SimpleGenTab extends DetailTab {
         if (Ui.skin().plainControls()) {
             dims = labeled(panel, Names.t("simple.dimension"), null).add(new CardGrid<>(this::toggleDim, null)
                     .minCardWidth(84f).cardHeight(26f).checkboxRow(true));
-            // 原型网格下面空 4 接「本世界里有 N 个群系」
             SwPanel bp = labeled(panel, Names.t("simple.biome"), Names.t("simple.biome_hint"));
             biomes = bp.add(new CardGrid<>(this::includeBiome, this::excludeBiome).minCardWidth(92f).cardHeight(20f));
             bp.add(Paint.fixed(4f, (g, x, y, w, h, mx, my, hov) -> {
@@ -433,7 +404,6 @@ final class SimpleGenTab extends DetailTab {
         dims = panel.add(new CardGrid<>(this::toggleDim, null).minCardWidth(84f).cardHeight(26f).checkboxRow(true));
         panel.add(new Paint(w -> UiText.lineHeight(TextRole.CAPTION), (g, x, y, w, h, mx, my, hov) -> {
             try (UiBatch b = UiBatch.begin(g)) {
-                // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
                 b.text(Names.t("simple.biome"), x, y, TextRole.CAPTION, UiTheme.TEXT_SECONDARY);
                 Component hint = Names.t("simple.biome_hint");
                 b.text(hint, x + w - UiText.width(hint, TextRole.CAPTION), y, TextRole.CAPTION, UiTheme.TEXT_TERTIARY);
@@ -445,7 +415,6 @@ final class SimpleGenTab extends DetailTab {
 
     private void placeRows(SwPanel panel) {
         if (Ui.skin().plainControls()) {
-            // 原型：按钮之间空 2，说明行离按钮 3、离下一个标签 7
             SwPanel pp = labeled(panel, Names.t("simple.place"), null);
             place = pp.add(new CardGrid<SimplePlace>(p -> host.edit(x -> SimpleMappings.togglePlace(x, p)), null)
                     .minCardWidth(48f).cardHeight(44f).tall(true).plainGap(2f));
@@ -574,8 +543,6 @@ final class SimpleGenTab extends DetailTab {
 
     }
 
-    // ================================================================ 维度
-
     private void syncDims(StructureEntry e) {
         List<ResourceLocation> sel = e.where().dimensions();
         Set<ResourceLocation> shown = new LinkedHashSet<>(List.of(OVERWORLD, NETHER, END));
@@ -609,15 +576,12 @@ final class SimpleGenTab extends DetailTab {
         });
     }
 
-    // ================================================================ 群系
-
     @Nullable
     static Registry<Biome> biomeRegistry() {
         ClientPacketListener c = Minecraft.getInstance().getConnection();
         return c == null ? null : c.registryAccess().registry(Registries.BIOME).orElse(null);
     }
 
-    /** 「本世界里有 N 个群系」：客户端注册表里这个标签的成员数；不知道时 -1。 */
     static int tagCount(@Nullable Registry<Biome> reg, String tagRef) {
         if (reg == null) {
             return -1;
@@ -644,7 +608,6 @@ final class SimpleGenTab extends DetailTab {
                     WorldColors.biomeCard(c.key()), n).withTooltip(
                     DetailPanel.tip(Names.t("simple.biome_count", Math.max(0, n)))));
         }
-        // 卡片以外另选的（单个群系或别的标签）也列出来，方便直接点掉
         for (String ref : inc) {
             if (!cardTags.contains(ref)) {
                 items.add(CardGrid.Item.cube(ref, Names.biome(ref), CardGrid.State.SELECTED,
@@ -708,8 +671,6 @@ final class SimpleGenTab extends DetailTab {
                         x.where().biomeCheck()))));
     }
 
-    // ================================================================ 估算、摘要
-
     private List<Component> estimateLines() {
         StructureEntry e = host.working();
         List<Component> out = new ArrayList<>();
@@ -749,14 +710,12 @@ final class SimpleGenTab extends DetailTab {
 
     private void paintEstimate(GuiGraphics g, float x, float y, float w, float h, float mx, float my, boolean hov) {
         if (Ui.skin().plainControls() || Ui.skin().sectionBars()) {
-            // 经典菜单：标题「密度示意 · 2048 格」白灰两段，下面空 2 接灰字估算
             try (UiBatch b = UiBatch.begin(g)) {
                 Component title = Names.t("simple.map.title");
                 b.text(title, x, y, TextRole.BODY, Ui.text(Tone.PRIMARY));
                 b.text(Component.literal(" · ").append(Names.t("simple.map.caption")),
                         x + UiText.width(title, TextRole.BODY), y, TextRole.BODY, Ui.text(Tone.SECONDARY));
                 float cy = y + UiText.lineHeight(TextRole.BODY) + 2f;
-                // 进度主题的灰字段落行高 10（原型 .par）
                 float lh = Ui.skin().sectionBars() ? 10f : UiText.lineHeight(TextRole.BODY);
                 for (Component c : estimateLines()) {
                     for (var line : UiText.wrap(c, w, TextRole.BODY)) {
@@ -768,7 +727,6 @@ final class SimpleGenTab extends DetailTab {
             return;
         }
         try (UiBatch b = UiBatch.begin(g)) {
-            // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
             b.icon(UiIcon.INFO, x, y + 1f, UiTheme.ICON_SMALL, UiTheme.BLUEPRINT_INK);
             float cy = y;
             boolean first = true;
@@ -796,8 +754,7 @@ final class SimpleGenTab extends DetailTab {
             return;
         }
         try (UiBatch b = UiBatch.begin(g)) {
-            // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
-            UiDraw.roundRect(b, x, y, w, h, UiTheme.R_MD, UiTheme.SURFACE_2);
+            UiDraw.roundRect(b, x, y, w, h, UiTheme.R_MD, UiTheme.surface2());
             b.quad(x, y + 2f, x + 2f * b.px(), y + h - 2f, UiTheme.accent());
             b.lines(UiText.wrap(SummaryText.sentence(e), w - 2 * UiTheme.S4, TextRole.BODY), x + UiTheme.S4,
                     y + UiTheme.S3, TextRole.BODY, UiTheme.TEXT_PRIMARY);
@@ -807,7 +764,6 @@ final class SimpleGenTab extends DetailTab {
     static SectionHeader header(Component t) {
         return section(t);
     }
-    // ================================================================ 图册
 
     private static boolean book() {
         return Ui.skin() instanceof BookSkin;
@@ -822,11 +778,6 @@ final class SimpleGenTab extends DetailTab {
         return w != null && w.placement().mode() == PlacementMode.GRID;
     }
 
-    /**
-     * 图册「生成」页照原型 pageGen 排：方框「在世界中生成」+ 说明；稀有度六个火漆印格；出现概率刻度尺 + 估算，右边密度示意；
-     * 「出现在」维度方框、群系卡片；淡线下「放在」圈字多选、贴合地形、地面要求；「外观」完整度、随机朝向；淡线下切到专业模式。
-     * 行高都是原型的：选项行 14、文字行 10，标签列 42。
-     */
     private void buildBook(SwPanel panel, StructureEntry e) {
         SwPanel p = panel.add(new SwPanel().gap(0f).padding(0f));
         java.util.function.BooleanSupplier can = host::canEdit;
@@ -1036,7 +987,6 @@ final class SimpleGenTab extends DetailTab {
                 () -> true, 0f, 1f, BookPaper.LINE_H));
     }
 
-    /** 缩进到控件列的「自定义（在专业模式里设置）」一行，不需要时高 0。 */
     private SwWidget customLine(int proTab, java.util.function.BooleanSupplier shown) {
         Paint link = BookPaper.linkLine(() -> Names.t("simple.custom"), () -> host.switchToPro(proTab), () -> true,
                 BookPaper.LABEL_W, 1f, BookPaper.LINE_H);
@@ -1063,7 +1013,6 @@ final class SimpleGenTab extends DetailTab {
         return w != null && host.canEdit() && SimpleMappings.firstPlace(w, SimpleMappings::fitApplies).isPresent();
     }
 
-    /** 估算的第 k 段：估算句按括号拆成两行（原型括号里那半句单起一行），后面接被挤掉、太挤两条。 */
     private Component estimatePart(int k) {
         List<Component> parts = new ArrayList<>();
         for (Component c : estimateLines()) {
@@ -1084,7 +1033,6 @@ final class SimpleGenTab extends DetailTab {
 
     private static final float BK_SEAL_W = 38f;
 
-    /** 六个火漆印格 38×26：印在格里水平居中、顶下 4，名字在印下 1；选中红圈、悬停灰圈。 */
     private void paintBookSeals(GuiGraphics g, float x, float y, float w, float h, float mx, float my, boolean hov) {
         StructureEntry e = host.working();
         boolean on = grid();
@@ -1117,7 +1065,6 @@ final class SimpleGenTab extends DetailTab {
         return new ArrayList<>(shown);
     }
 
-    /** 维度一行每项的起点 x，最后一个是「更多…」的起点：方框 11 + 隔 2 + 字，项间隔 8，「更多…」前隔 10。 */
     private float[] bookDimXs(float x) {
         List<ResourceLocation> ds = bookDims();
         float[] xs = new float[ds.size() + 1];

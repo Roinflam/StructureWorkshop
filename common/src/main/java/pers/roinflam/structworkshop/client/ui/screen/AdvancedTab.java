@@ -23,10 +23,6 @@ import pers.roinflam.structworkshop.data.EntryFormatException;
 import pers.roinflam.structworkshop.data.StructureEntry;
 import pers.roinflam.structworkshop.data.ToastKind;
 
-/**
- * 专业页「高级」（设计 10.2）：描述、标签、作者；文件路径（可复制）和「重新读取文件」；
- * 红框危险区：「恢复默认参数」「删除结构」。原始 JSON 编辑框不在这一版里。
- */
 final class AdvancedTab extends DetailTab {
     AdvancedTab(EditHost host) {
         super(host);
@@ -50,7 +46,7 @@ final class AdvancedTab extends DetailTab {
                 group("danger", this::dangerRows).dangerous()));
     }
 
-    /** 高级页的组都不能折叠，键是「advanced.组」，标题是 pro.section.组；「危险」组固定排最后。 */
+    // 高级页的组都不能折叠；「危险」组固定排最后
     private static SettingGroup group(String key, java.util.function.Consumer<SwPanel> rows) {
         return SettingGroup.of("advanced." + key, Names.t("pro.section." + key), rows);
     }
@@ -95,7 +91,6 @@ final class AdvancedTab extends DetailTab {
         String jsonPath = "config/structworkshop/structures/" + e.id() + ".json";
         String swtPath = "config/structworkshop/structures/" + e.id() + ".swt";
         if (book()) {
-            // 图册：两条路径褪色墨折行，下面一排可点文字
             panel.add(BookPaper.pathPara(jsonPath, pers.roinflam.structworkshop.client.ui.theme.Tone.SECONDARY));
             panel.add(BookPaper.pathPara(swtPath, pers.roinflam.structworkshop.client.ui.theme.Tone.SECONDARY));
             panel.add(BookPaper.links(List.of(
@@ -111,7 +106,6 @@ final class AdvancedTab extends DetailTab {
             return;
         }
         if (ParamRows.adv()) {
-            // 进度主题照原型：两条路径灰字逐字折行，下面一排按字宽的 20 高按钮（隔 4，放不下折行）
             panel.add(advPara(jsonPath, pers.roinflam.structworkshop.client.ui.theme.Tone.SECONDARY, true));
             panel.add(advPara(swtPath, pers.roinflam.structworkshop.client.ui.theme.Tone.SECONDARY, true));
             HRow row = panel.add(new HRow().gap(4f).wrap(true));
@@ -134,7 +128,6 @@ final class AdvancedTab extends DetailTab {
         }
         panel.add(Paint.fixed(UiText.lineHeight(TextRole.CAPTION) * 2 + 2f, (g, x, y, w, h, mx, my, hov) -> {
             try (UiBatch b = UiBatch.begin(g)) {
-                // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
                 b.textEllipsized(Component.literal(jsonPath), x, y, w, TextRole.CAPTION, UiTheme.TEXT_SECONDARY);
                 b.textEllipsized(Component.literal(swtPath), x, y + UiText.lineHeight(TextRole.CAPTION) + 2f, w,
                         TextRole.CAPTION, UiTheme.TEXT_SECONDARY);
@@ -188,7 +181,6 @@ final class AdvancedTab extends DetailTab {
         Card danger = panel.add(new Card().danger(true));
         danger.content().add(Paint.fixed(UiText.lineHeight(TextRole.CAPTION) * 2, (g, x, y, w, h, mx, my, hov) -> {
             try (UiBatch b = UiBatch.begin(g)) {
-                // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
                 b.lines(UiText.wrap(Names.t("pro.danger_note"), w, TextRole.CAPTION), x, y, TextRole.CAPTION,
                         UiTheme.DANGER_TEXT);
             }
@@ -204,7 +196,7 @@ final class AdvancedTab extends DetailTab {
         });
     }
 
-    /** 进度主题的一段字：行距 10、字在行里下移 1；路径没有空格可断，逐字折行，别的按词折。 */
+    // 路径没有空格可断，逐字折行，别的按词折
     private static Paint advPara(String text, pers.roinflam.structworkshop.client.ui.theme.Tone tone, boolean path) {
         java.util.function.Function<Float, List<net.minecraft.util.FormattedCharSequence>> lines = w -> path
                 ? charWrap(text, Math.max(1f, w)).stream().map(l -> Component.literal(l).getVisualOrderText()).toList()
@@ -249,7 +241,6 @@ final class AdvancedTab extends DetailTab {
                 Names.t("pro.reset_all_confirm"), checked -> resetAll());
     }
 
-    /** 生成参数全部换回默认（按当前「放在」推的那套），名称、分类、备注、模板、开关和位置种子不动；结果进草稿，要点应用。 */
     private void resetAll() {
         try {
             StructureEntry d = EntryCodecs.fromTree(host.defaultTree().deepCopy());

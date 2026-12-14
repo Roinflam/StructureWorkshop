@@ -29,10 +29,6 @@ import pers.roinflam.structworkshop.data.TerrainFit;
 import pers.roinflam.structworkshop.data.WaterlogMode;
 import pers.roinflam.structworkshop.data.WorkshopStage;
 
-/**
- * 专业页「放置」（设计 10.2）：可折叠的四组——地形、方块、朝向、实体。战利品的三个字段只在容器页（设计 15.3）。
- * 模板没有实体时实体整组灰掉。
- */
 final class PlacingTab extends DetailTab {
     PlacingTab(EditHost host) {
         super(host);
@@ -52,14 +48,13 @@ final class PlacingTab extends DetailTab {
         return (e.template().entities() > 0 ? "e" : "-") + (places ? "p" : "");
     }
 
-    /** 放置页的组都能折叠，折叠状态按「placing.组」记。 */
     private static SettingGroup group(String key, Consumer<SwPanel> rows) {
         return SettingGroup.of("placing." + key, Names.t("pro.group." + key), rows).foldable();
     }
 
     @Override
     void build(SwPanel panel, StructureEntry e) {
-        // 「放在」多选时：融入地形、地基、清理上方、空气这几项跟着正在看的那种放法走（设计 3.3a）
+        // 「放在」多选时：融入地形、地基、清理上方、空气这几项跟着正在看的那种放法走
         StructureEntry w0 = host.working();
         if (ParamRows.adv() && host instanceof PlaceView pv) {
             // 进度主题：两种以上放法时页顶单独一节「放法」（种数变了 structureKey 跟着变，整页重建）
@@ -189,7 +184,6 @@ final class PlacingTab extends DetailTab {
                 });
     }
 
-    /** 补上省略的 minecraft: 命名空间。 */
     static String normalizeRef(String v) {
         String s = v.trim();
         boolean tag = s.startsWith("#");

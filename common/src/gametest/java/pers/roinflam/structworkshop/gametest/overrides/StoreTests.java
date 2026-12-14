@@ -34,7 +34,6 @@ import pers.roinflam.structworkshop.overrides.OverridesSnapshot;
 import pers.roinflam.structworkshop.overrides.OverridesStore;
 import pers.roinflam.structworkshop.overrides.access.VanillaAccess;
 
-/** 改动表的读写、范围校验、修订号（设计 17.15 的 2、3）。 */
 public final class StoreTests {
     private static final String EMPTY = "empty";
     private static final ResourceLocation VILLAGES = ResourceLocation.fromNamespaceAndPath("minecraft", "villages");
@@ -63,7 +62,6 @@ public final class StoreTests {
                 try {
                     IoExecutor.deleteTree(dir);
                 } catch (Exception ignored) {
-                    // 测试目录删不掉不影响结果
                 }
             }
         }
@@ -334,7 +332,6 @@ public final class StoreTests {
                     StandardCharsets.UTF_8);
             Map<String, StructureEntry> lib = library();
             OverridesStore s = storeWith(helper, dir, lib);
-            // 早先现算的编号：生效的按原结构 ID 字典序 0、1、2，关掉的沙漠村庄不占号
             check(s.carriers().equals(Map.of(PLAINS, normal(0), SAVANNA, normal(1), SNOWY, normal(2))),
                     "旧文件按原来的顺序分号，实际 " + s.carriers());
             check(OverrideCodec.read(Files.readString(f, StandardCharsets.UTF_8)).data().carriers()

@@ -22,17 +22,13 @@ import net.minecraft.world.level.levelgen.structure.TerrainAdjustment;
 import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadType;
 import pers.roinflam.structworkshop.core.SwIds;
 
-/**
- * 一个结构的全部参数（structures/&lt;id&gt;.json 的内存形态），字段含义和默认值见设计第三节。
- * 编解码在 {@link EntryCodecs}；嵌套记录没有叫 Blocks / Entities / Position 的，免得和原版同名类撞名。
- */
+// 嵌套记录不叫 Blocks / Entities / Position，免得和原版同名类撞名
 public record StructureEntry(int format, String id, int revision, boolean enabled,
                              Meta meta, TemplateInfo template, PlacementRules placement, Where where,
                              PositionRules position, Transform transform, TerrainRules terrain,
                              BlockRules blocks, EntityRules entities, LootRules loot,
                              List<PlaceOption> morePlaces, Origin origin) {
 
-    /** 从游戏内结构拿进库的条目记着出处；kind 为空是普通结构。 */
     public record Origin(String kind, String id, Vec3i size) {
         public static final String KIND_TEMPLATE = "template";
         public static final String KIND_STRUCTURE = "structure";
@@ -64,7 +60,7 @@ public record StructureEntry(int format, String id, int revision, boolean enable
                                  int salt, int priority, int weight, int minSpawnDistance, int maxSpawnDistance,
                                  List<Avoid> avoid, int avoidAll, int avoidOwn, List<FixedPoint> fixed, Rings rings,
                                  float scale) {
-        /** scale 取这个值时跟随统一倍率，不写进文件。 */
+        // 取这个值时跟随统一倍率，不写进文件
         public static final float FOLLOW = -1f;
         public static final PlacementRules DEFAULT = new PlacementRules(PlacementMode.GRID, 32, 8,
                 RandomSpreadType.LINEAR, 1.0f, 0, 0, 10, 0, 0, List.of(), 0, 0, List.of(), new Rings(3, 8, 3), FOLLOW);
@@ -119,7 +115,6 @@ public record StructureEntry(int format, String id, int revision, boolean enable
                 true, 0.0f, WaterlogMode.AUTO, List.of(), List.of());
     }
 
-    /** from 可以是方块 ID，也可以是 "#标签"。 */
     public record Replace(String from, ResourceLocation to, float chance) {
     }
 
@@ -127,17 +122,12 @@ public record StructureEntry(int format, String id, int revision, boolean enable
         public static final EntityRules DEFAULT = new EntityRules(EntityMode.KEEP, true);
     }
 
-    /**
-     * 容器内容：mode / table 是整体设置，overrides 是逐个容器的单设（设计 15.3）。
-     * 单设优先于整体；整体设置只管能用战利品表的容器，只有物品的容器要清空得单设。
-     */
+    // 单设优先于整体；整体设置只管能用战利品表的容器，只有物品的容器要清空得单设
     public record LootRules(LootMode mode, ResourceLocation table, List<LootOverride> overrides) {
         public static final LootRules DEFAULT = new LootRules(LootMode.KEEP,
                 ResourceLocation.fromNamespaceAndPath("minecraft", "chests/simple_dungeon"), List.of());
-        /** 单设的条数上限（不是容器总数）。 */
         public static final int MAX_OVERRIDES = 256;
 
-        /** 模板坐标 → 单设；同一个坐标写了两条时后面的盖前面的。 */
         public Map<BlockPos, LootOverride> byPos() {
             Map<BlockPos, LootOverride> m = new HashMap<>();
             for (LootOverride o : overrides) {
@@ -146,20 +136,14 @@ public record StructureEntry(int format, String id, int revision, boolean enable
             return m;
         }
 
-        /** 某个容器的有效模式：有单设看单设，没有跟整体。 */
         public LootMode modeFor(@Nullable LootOverride o) {
             return o != null ? o.mode() : mode;
         }
 
-        /** 某个容器在「战利品表」模式下用哪张表：单设带了表用它的，否则用整体的默认表。 */
         public ResourceLocation tableFor(@Nullable LootOverride o) {
             return o != null && o.table() != null ? o.table() : table;
         }
 
-        /**
-         * 换了模板之后去掉失效的单设：坐标还是容器的留着、顺序不变，不是的去掉。
-         * 一条都没去掉时返回自己。
-         */
         public LootRules pruned(Collection<BlockPos> containers) {
             Set<BlockPos> keep = containers instanceof Set<BlockPos> s ? s : new HashSet<>(containers);
             List<LootOverride> left = new ArrayList<>(overrides.size());
@@ -172,21 +156,16 @@ public record StructureEntry(int format, String id, int revision, boolean enable
         }
     }
 
-    /**
-     * 一个容器的单设。pos 是模板内坐标（旋转、镜像之前）；table 只在 mode = TABLE 时起作用，
-     * 为空就用整体的默认表；mode 不是 TABLE 时也留着，切回战利品表时还记得原来选的表。
-     */
+    // pos 是旋转、镜像之前的模板内坐标。
+    // mode 不是 TABLE 时 table 也留着，切回战利品表时还记得原来选的表。
     public record LootOverride(BlockPos pos, LootMode mode, @Nullable ResourceLocation table) {
-        /** 旧写法 {pos, table}：只有「换一张表」一种单设。 */
+        // 旧写法 {pos, table}
         public LootOverride(BlockPos pos, ResourceLocation table) {
             this(pos, LootMode.TABLE, table);
         }
     }
 
-    /**
-     * 新建一个条目：各段取默认值，分布范围只放保存时所在的维度，salt 由 ID 算出。
-     * 默认停用（enabled = false），对话框保存时由调用方再打开；名称先用 ID，调用方可用 withMeta 覆盖。
-     */
+    // 默认停用，保存对话框里由调用方再打开
     public static StructureEntry defaults(String id, TemplateInfo template, ResourceKey<Level> dim, String author,
                                           Instant now) {
         Meta meta = new Meta(id, "", "", List.of(), author, "", now, now, author);
@@ -200,7 +179,7 @@ public record StructureEntry(int format, String id, int revision, boolean enable
                 EntityRules.DEFAULT, LootRules.DEFAULT, List.of(), Origin.NONE);
     }
 
-    /** 按 ID 算位置种子：FNV-1a(UTF-8 字节) 去掉符号位；算出来后写进文件，改名不变。 */
+    // FNV-1a（UTF-8 字节）去掉符号位；算出来写进文件，之后改名也不变
     public static int saltFor(String id) {
         int h = 0x811C9DC5;
         for (byte b : id.getBytes(StandardCharsets.UTF_8)) {
@@ -285,27 +264,19 @@ public record StructureEntry(int format, String id, int revision, boolean enable
                 terrain, blocks, entities, loot, morePlaces, v);
     }
 
-    // ---- 「放在」多选（设计 3.3a） ----
-
-    /** 一个结构最多几种放法（主放法 + morePlaces）。 */
     public static final int MAX_PLACES = 6;
 
-    /**
-     * 一种放法：高度规则和跟放法走的那几项（空气怎么处理、融入地形、补地基、清理上方）。
-     * 主放法就是条目本身的 position / blocks.air / terrain 那几项；morePlaces 里每一项各存一整份，互不共用。
-     */
+    // 主放法就是条目本身的 position / blocks.air / terrain 那几项；morePlaces 里每项各存一整份，互不共用
     public record PlaceOption(PositionRules position, PlaceAir air, TerrainAdjustment adapt, Foundation foundation,
                               Clear clear) {
         public static final PlaceOption DEFAULT = new PlaceOption(PositionRules.DEFAULT, BlockRules.DEFAULT.air(),
                 TerrainRules.DEFAULT.adapt(), Foundation.DEFAULT, Clear.DEFAULT);
     }
 
-    /** 主放法（条目本身那几项）。 */
     public PlaceOption primaryPlace() {
         return new PlaceOption(position, blocks.air(), terrain.adapt(), terrain.foundation(), terrain.clear());
     }
 
-    /** 全部放法：第 0 个是主放法，后面依次是 morePlaces。 */
     public List<PlaceOption> places() {
         if (morePlaces.isEmpty()) {
             return List.of(primaryPlace());
@@ -320,7 +291,6 @@ public record StructureEntry(int format, String id, int revision, boolean enable
         return 1 + morePlaces.size();
     }
 
-    /** 把一种放法套成主放法，其它字段（包括 morePlaces）不动。 */
     public StructureEntry withPrimaryPlace(PlaceOption o) {
         BlockRules b = blocks;
         TerrainRules t = terrain;
@@ -330,28 +300,24 @@ public record StructureEntry(int format, String id, int revision, boolean enable
                 .withTerrain(new TerrainRules(o.adapt(), t.stage(), o.foundation(), o.clear(), t.fit()));
     }
 
-    /** 第 k 种放法单独拿出来当一个只有一种放法的条目（生成判定、试放预览按这个算）。 */
+    // 生成判定、试放预览按单种放法算
     public StructureEntry onlyPlace(int k) {
         StructureEntry e = k == 0 ? this : withPrimaryPlace(morePlaces.get(k - 1));
         return e.morePlaces.isEmpty() ? e : e.withMorePlaces(List.of());
     }
 
-    /** 整组换掉：第 0 个成主放法，其余进 morePlaces。列表不能为空。 */
     public StructureEntry withPlaces(List<PlaceOption> all) {
         return withPrimaryPlace(all.get(0)).withMorePlaces(all.subList(1, all.size()));
     }
 
-    /** 水平尺寸（x、z 较大者）不超过自然生成上限才会自己长出来，否则只能用命令放。 */
     public boolean naturalAllowed() {
         return Math.max(template.size().getX(), template.size().getZ()) <= SwIds.NATURAL_MAX_HORIZONTAL;
     }
 
-    /** sink 为 -1 时用保存时自动检测的嵌入层数。 */
     public int effectiveSink() {
         return position.sink() < 0 ? template.groundLayer() : position.sink();
     }
 
-    /** 实际嵌入深度（设计 3.3）：嵌入层数减垂直偏移，可以是负数（整个结构悬空）。 */
     public int groundDelta() {
         return effectiveSink() - position.yOffset();
     }

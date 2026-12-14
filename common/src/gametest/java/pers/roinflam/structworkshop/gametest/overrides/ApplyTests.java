@@ -45,10 +45,7 @@ import pers.roinflam.structworkshop.overrides.OverridesStore;
 import pers.roinflam.structworkshop.overrides.access.VanillaAccess;
 import pers.roinflam.structworkshop.platform.PlatformWorldgen;
 
-/**
- * 套用（设计 17.15 的 4～10、8a、8b，18.8 的 1～4、6、7、7a、7b）。
- * 这些用例直接改测试服注册表里的对象，每个用例结束前都恢复默认再套用一遍。
- */
+// 这些用例直接改测试服注册表里的对象，每个用例结束前都恢复默认再套用一遍。
 public final class ApplyTests {
     private static final String EMPTY = "empty";
     private static final long SEED = 0x2545F4914F6CDD1DL * 20261116L;
@@ -115,7 +112,6 @@ public final class ApplyTests {
                 try {
                     IoExecutor.deleteTree(env.dir());
                 } catch (Exception ignored) {
-                    // 测试目录删不掉不影响结果
                 }
             }
         }
@@ -211,7 +207,6 @@ public final class ApplyTests {
                 env.applier().tick();
                 check(va.readSpacing(p) > va.readSeparation(p), "第 " + i + " tick 间距不大于间隔");
             }
-            // 三步没走完又改一次：按最新目标重走
             env.submit(NativeKind.SET, VILLAGES, ch("spacing", 60));
             env.applier().applyRuntime(env.store().snapshot());
             for (int i = 0; i < 2 * Applier.STEP_TICKS + 5; i++) {
@@ -446,7 +441,6 @@ public final class ApplyTests {
         });
     }
 
-    // 开服时已经套上的环距，全部恢复默认后也要等重启才回原样
     @GameTest(template = EMPTY)
     public static void resetAllRemembersRestart(GameTestHelper helper) {
         run(helper, env -> {

@@ -72,10 +72,6 @@ import pers.roinflam.structworkshop.net.s2c.S2CToast;
 import pers.roinflam.structworkshop.net.s2c.S2CTransferBegin;
 import pers.roinflam.structworkshop.net.s2c.S2CTransferPart;
 
-/**
- * 命令解析、权限节点的默认判定、权限位刷新、网络处理（无权限回 DENIED 且不改状态、限流、连接不可写时不发片）、
- * 分片上传的大补丁。
- */
 public final class LibraryNetTests {
     private static final String EMPTY = "empty";
 
@@ -90,7 +86,6 @@ public final class LibraryNetTests {
         p.server.getPlayerList().getOps().remove(p.getGameProfile());
     }
 
-    /** 原版 /locate 接管后挑最近一处：不按列表顺序、跳过空的和没搜成的、一样近时已生成的优先。 */
     @GameTest(template = EMPTY)
     public static void vanillaLocatePicksNearest(GameTestHelper helper) {
         LbKit.run(helper, () -> {
@@ -108,12 +103,10 @@ public final class LibraryNetTests {
             check(p2 != null && p2.index() == 1 && p2.hit() == tieDone, "一样近时应该挑已生成的：" + p2);
             VanillaLocateBridge.Pick p3 = VanillaLocateBridge.nearest(List.of(List.of(tieDone), List.of(near)));
             check(p3 != null && p3.index() == 0, "一样近时前面已生成的不该被后面预测的换掉：" + p3);
-            // 后面的结构按当前最近距离剪半径：没找到用默认，找到了加长 + 宽 + 32，不超过默认
             check(VanillaLocateBridge.searchRadius(-1, new Vec3i(9, 5, 9)) == 6400, "还没找到时应该用默认半径");
             check(VanillaLocateBridge.searchRadius(300, new Vec3i(20, 5, 40)) == 392, "剪枝半径不对");
             check(VanillaLocateBridge.searchRadius(6390, new Vec3i(20, 5, 40)) == 6400, "剪枝半径不该超过默认");
             check(VanillaLocateBridge.searchRadius(Integer.MAX_VALUE, new Vec3i(20, 5, 40)) == 6400, "大距离不该溢出");
-            // 存完没带实体的提示：先删再存，命令名用注册时装上的短名，名字和 ID 不同时带上名字
             String alias = SwConfig.COMMAND_ALIAS.get().trim();
             String cmd = "/" + (alias.isEmpty() ? "structworkshop" : alias);
             check(cmd.equals("/" + SwCommands.shortRoot()), "注册时记下的短命令名不对：" + SwCommands.shortRoot());
@@ -154,19 +147,16 @@ public final class LibraryNetTests {
                     check(pr.getContext().getLastChild().getCommand() != null, "解析到的节点不能执行：/" + full);
                 }
             }
-            // entities 开关后面的名字照样整段收进 name
             var named = d.parse("structworkshop save s1 entities named_or_leashed 海边 小屋", src).getContext().getLastChild();
             check("海边 小屋".equals(named.getArguments().get("name").getResult()), "entities 开关后的名字没收全");
             check(d.parse("structworkshop save s1 entities everything", src).getReader().canRead(),
                     "entities 只认四档");
-            // 原版 /locate structure 被接管后，承载结构和普通结构都还能解析、能执行
             for (String cmd : List.of("locate structure structworkshop:late", "locate structure structworkshop:normal",
                     "locate structure minecraft:village_plains", "locate structure #minecraft:village")) {
                 ParseResults<CommandSourceStack> pr = d.parse(cmd, src);
                 check(!pr.getReader().canRead() && pr.getExceptions().isEmpty()
                         && pr.getContext().getLastChild().getCommand() != null, "解析失败：/" + cmd);
             }
-            // 定位结果里点坐标填的传送命令
             for (String cmd : List.of(Teleports.command(Level.OVERWORLD, -1520, "~", 176),
                     Teleports.command(Level.NETHER, 12, "64", -30))) {
                 ParseResults<CommandSourceStack> pr = d.parse(cmd.substring(1), src);
@@ -193,7 +183,6 @@ public final class LibraryNetTests {
                 op(p, 3);
                 check(SwPermissions.bits(p) == 15, "OP 3 级应四项都有");
                 deop(p);
-                // 单人房主开关：测试服里谁都不是房主，开了也不该放行别人
                 SwConfig.PERM_ALLOW_SINGLEPLAYER_OWNER_WITHOUT_CHEATS.set(true);
                 check(!p.server.isSingleplayerOwner(p.getGameProfile()) && SwPermissions.bits(p) == 0,
                         "开关只放行单人房主");
@@ -220,7 +209,7 @@ public final class LibraryNetTests {
                 env.lib().subs().login(p);
                 check(env.out().last(S2CHello.class).permBits() == 0, "登录时权限位应为 0");
                 env.out().clear();
-                // 直接改 ops 表（不发事件，和局域网开作弊、权限插件改节点一样）：靠每 40 tick 的比对发现
+                // 直接改 ops 表不发事件（局域网开作弊、权限插件改节点就是这样），靠每 40 tick 的比对发现。
                 op(p, 2);
                 for (int t = 1; t <= 40; t++) {
                     env.lib().subs().tick(t);
@@ -234,7 +223,6 @@ public final class LibraryNetTests {
                 env.lib().store().publish();
                 check(!env.out().of(S2CLibraryChanged.class).isEmpty(), "有 view 时应收到变更推送");
 
-                // 事件路径：记下来，下一 tick 再算
                 deop(p);
                 env.lib().subs().markDirty(p.getUUID());
                 env.out().clear();
@@ -319,7 +307,6 @@ public final class LibraryNetTests {
         });
     }
 
-    /** 只有 place 没有 edit：带草稿的试放回 DENIED，按已存参数的照常往下走（这里远到回 TOO_FAR）。 */
     @GameTest(template = EMPTY)
     public static void testPlaceDraftNeedsEdit(GameTestHelper helper) {
         LbKit.run(helper, () -> {
@@ -384,7 +371,6 @@ public final class LibraryNetTests {
                 long busy = env.out().of(S2CRequestFailed.class).stream().filter(f -> f.error() == ReqError.BUSY).count();
                 long ok = env.out().of(S2CLibraryList.class).size();
                 check(busy >= 1 && ok >= 60 && ok + busy == 90, "限流应在突发 60 个之后回 BUSY：ok " + ok + " busy " + busy);
-                // 正常请求：详情
                 h.resetLimits(p.getUUID());
                 h.handle(p, new C2SEntryRequest(500, "nope"));
                 check(env.out().last(S2CRequestFailed.class).reqId() == 500, "找不到的结构应回失败而不是不回");
@@ -449,7 +435,6 @@ public final class LibraryNetTests {
                 String desc = "长".repeat(200);
                 byte[] json = ("{\"meta.description\": \"" + desc + "\"}").getBytes(StandardCharsets.UTF_8);
                 h.handle(p, new C2SUploadBegin(1, 5, UploadKind.EDIT, "patch.json", json.length, Transfers.sha1(json)));
-                // 每片 100 字节，走多片拼接
                 for (int i = 0, idx = 0; i < json.length; i += 100, idx++) {
                     h.handle(p, new C2SUploadPart(5, idx, Arrays.copyOfRange(json, i, Math.min(json.length, i + 100))));
                 }
@@ -458,7 +443,6 @@ public final class LibraryNetTests {
                 S2CEditResult r = env.out().last(S2CEditResult.class);
                 check(r.status() == EditStatus.OK && env.lib().store().entry("hut").meta().description().equals(desc),
                         "分片上传的补丁应能应用：" + r.status() + " " + r.errors());
-                // 详情回包带整份 JSON
                 h.handle(p, new C2SEntryRequest(3, "hut"));
                 check(env.out().last(S2CEntryDetail.class).json().contains("长长长"), "详情应带最新 JSON");
             } finally {

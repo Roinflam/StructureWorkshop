@@ -210,6 +210,8 @@
   "structworkshop.ui.theme.advancement.desc": "Fensterrahmen für Vortriebsfenster",
   "structworkshop.ui.theme.workshop": "Werkstatt",
   "structworkshop.ui.theme.workshop.desc": "Holzkohle mit Kupferverkleidung",
+  "structworkshop.ui.theme.moonlit": "Mondnacht-Pixel",
+  "structworkshop.ui.theme.moonlit.desc": "Pixel-Fensterblick im Wechsel von Abenddämmerung und Mondnacht",
   "structworkshop.ui.theme.current": "In Gebrauch",
   "structworkshop.ui.theme.not_ready": "Nicht bereit",
   "structworkshop.ui.theme.not_ready_tip": "Dieses Thema ist noch nicht fertig. Nur Workshop ist für jetzt verfügbar.",

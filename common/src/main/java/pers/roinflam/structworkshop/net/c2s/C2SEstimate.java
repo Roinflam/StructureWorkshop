@@ -6,7 +6,6 @@ import net.minecraft.server.level.ServerPlayer;
 import pers.roinflam.structworkshop.core.SwServices;
 import pers.roinflam.structworkshop.net.NetIo;
 
-/** 分布估算。changesJson 和 C2STestPlace 里的一样；window 是估算窗口边长（格），aroundPlayer 为真以玩家为中心，否则以出生点为中心。 */
 public record C2SEstimate(int reqId, String id, int baseRevision, @Nullable String changesJson, int window,
                           boolean aroundPlayer) {
     public static final int MAX_ID = 64;
@@ -30,7 +29,6 @@ public record C2SEstimate(int reqId, String id, int baseRevision, @Nullable Stri
         return new C2SEstimate(reqId, id, baseRevision, json, window, buf.readBoolean());
     }
 
-    /** 服务端收到：交给 library 模块的处理器，权限、限流这些检查都在那边统一做。 */
     public void handle(ServerPlayer sender) {
         SwServices.serverNet().handle(sender, this);
     }

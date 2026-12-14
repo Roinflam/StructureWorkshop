@@ -6,10 +6,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import pers.roinflam.structworkshop.data.CaptureAir;
 import pers.roinflam.structworkshop.template.SwTemplate;
 
-/**
- * 抓取后的空气处理和嵌入层数（设计 6.2 第 4、6 步）。只处理调色板下标数组，不碰世界，可以在 IO 线程上跑。
- * 下标 0 是空位（structure_void），数组按 (y*sz + z)*sx + x 排。
- */
+// 只处理调色板下标数组，不碰世界，可以在 IO 线程上跑。
+// 下标 0 是空位（structure_void），数组按 (y*sz + z)*sx + x 排。
 public final class SmartAir {
     /** 一层里实心方块占到这个比例才算「埋在地里」的一层。 */
     public static final double GROUND_RATIO = 0.8;
@@ -19,11 +17,8 @@ public final class SmartAir {
     private SmartAir() {
     }
 
-    /**
-     * SMART：每一列最高的非空气方块以下的空气保存，以上的不保存；整列没有方块的全部不保存。
-     * 不用「从六个面往里灌」：开着的门洞、窗户会把屋里的空气也灌成外面，放到坡上屋里就会长土。
-     * ALL：空气全留；NONE：空气全变空位。air[i] 表示调色板第 i 项是空气。
-     */
+    // SMART：每一列最高的非空气方块以下的空气保存，以上的不保存；整列没有方块的全部不保存。
+    // 不用「从六个面往里灌」：开着的门洞、窗户会把屋里的空气也灌成外面，放到坡上屋里就会长土。
     public static void apply(int[] idx, int sx, int sy, int sz, boolean[] air, CaptureAir mode) {
         if (mode == CaptureAir.ALL) {
             return;
@@ -58,11 +53,7 @@ public final class SmartAir {
         }
     }
 
-    /**
-     * 从最底层往上数，连续「这一层 ≥ 80% 是实心方块、且至少一半是天然地形方块」的层数。
-     * 只看实心的话，刷铁塔的平滑石地板、砖砌地基、实心平台都会算成埋在地里，生成时整截埋进土里。
-     * solid[i]、terrain[i] 表示调色板第 i 项算实心、算天然地形。
-     */
+    // 只看实心的话，刷铁塔的平滑石地板、砖砌地基、实心平台都会算成埋在地里，生成时整截埋进土里，所以还要求至少一半是天然地形方块
     public static int groundLayer(int[] idx, int sx, int sy, int sz, boolean[] solid, boolean[] terrain) {
         int layer = sx * sz;
         int n = 0;
@@ -87,7 +78,6 @@ public final class SmartAir {
         return n;
     }
 
-    /** 同上，给已经成形的模板（导入、手放文件）用。 */
     public static int groundLayer(SwTemplate t) {
         int sx = t.sizeX(), sy = t.sizeY(), sz = t.sizeZ();
         boolean[] solid = new boolean[t.paletteSize()];
@@ -124,7 +114,7 @@ public final class SmartAir {
         return solidCount >= Math.ceil(layer * GROUND_RATIO) && terrainCount >= Math.ceil(layer * TERRAIN_RATIO);
     }
 
-    /** 天然地形：泥土、石头、沙砾、陶瓦、冰雪、矿石这些。模组方块只认挂了原版这几个标签的。 */
+    // 模组方块只认挂了原版这几个标签的
     public static boolean terrain(BlockState s) {
         return s.is(BlockTags.DIRT) || s.is(BlockTags.BASE_STONE_OVERWORLD) || s.is(BlockTags.BASE_STONE_NETHER)
                 || s.is(BlockTags.SAND) || s.is(BlockTags.TERRACOTTA) || s.is(BlockTags.NYLIUM)

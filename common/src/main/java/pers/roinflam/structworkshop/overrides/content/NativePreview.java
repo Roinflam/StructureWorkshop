@@ -39,13 +39,8 @@ import pers.roinflam.structworkshop.library.NbtImporter;
 import pers.roinflam.structworkshop.template.SwTemplate;
 import pers.roinflam.structworkshop.template.SwTemplateIO;
 
-/**
- * 给游戏内结构现算一份预览模板（设计 17.19）：按固定种子算出 StructureStart，把各块放进只在内存里的
- * {@link PreviewLevel}，记下的方块拼成 SwTemplate。不碰真世界、不加载区块，可以在后台线程上跑。
- *
- * <p>先在一块平地上（超平坦生成器，地面 y = 64）算，拼图结构和单模板结构这样出来的都是平地上的样子；
- * 平地上算不出起点的（要求地势高的末地城之类），再借这个结构所在维度的真实生成器换几处区块试。
- */
+// 按固定种子算出 StructureStart，各块放进只在内存里的 PreviewLevel，不碰真世界、不加载区块，可以在后台线程上跑。
+// 先在超平坦（地面 y = 64）上算，拼图结构和单模板结构都是平地上的样子；平地上算不出起点的（末地城之类要求地势高），再借该结构所在维度的真实生成器换几处区块试。
 public final class NativePreview {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final long BASE_SEED = 20261120L;
@@ -55,7 +50,6 @@ public final class NativePreview {
 
     public enum Status { OK, OUTLINE, NOT_FOUND, NO_START, EMPTY, TIMEOUT, ERROR }
 
-    /** OK 时 bytes / hash 有值；OK 和 OUTLINE 时 size 有值。 */
     public record Result(Status status, @Nullable SwTemplate template, @Nullable byte[] bytes, String hash,
                          @Nullable Vec3i size, int pieces, int failedPieces) {
         static Result of(Status s) {
@@ -82,8 +76,6 @@ public final class NativePreview {
     public static long seedOf(int variant) {
         return BASE_SEED + variant * 0x9E3779B97F4A7C15L;
     }
-
-    // ---- 整个结构 ----
 
     public static Result structure(MinecraftServer server, ResourceLocation id, int variant, Limits lim) {
         long deadline = System.nanoTime() + lim.timeoutMs() * 1_000_000L;
@@ -148,7 +140,6 @@ public final class NativePreview {
         };
     }
 
-    /** 哪个维度的生成器会放这个结构；都不放就用主世界。 */
     private static ServerLevel levelFor(MinecraftServer server, Holder<Structure> structure) {
         for (ServerLevel l : server.getAllLevels()) {
             try {
@@ -264,8 +255,6 @@ public final class NativePreview {
             return Result.of(Status.ERROR);
         }
     }
-
-    // ---- 单个模板（内容页选中的小块） ----
 
     public static Result template(MinecraftServer server, ResourceLocation id) {
         try {

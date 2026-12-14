@@ -14,13 +14,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import org.lwjgl.glfw.GLFW;
 
-/**
- * 自己写的多行输入框（设计 10.5），不包原版 MultiLineEditBox：它的 AbstractScrollWidget 用 GUI 坐标裁剪，
- * 在缩放 pose 下文字区会被裁错位。外框同 SwTextField；按宽度折行；光标、选区、Ctrl+A / C / V / X、Home / End、
- * 上下行移动照 EditBox 的写法；超过 maxLength 的输入截掉。高度在 minLines 到 maxLines 行之间随内容长，再多就在框里滚动，
- * 滚动手感和 SwScrollView 一样（同一套 ScrollState），裁剪走 UiCanvas。
- * {@link #setValue} 同 SwTextField：只改内容、不回调。
- */
+// 自己写，不包原版 MultiLineEditBox：它的 AbstractScrollWidget 用 GUI 坐标裁剪，在缩放 pose 下文字区会被裁错位。
+// setValue 同 SwTextField：只改内容、不回调。
 public class SwTextArea extends SwWidget {
     private static final float PAD_X = UiTheme.S3;
     private static final float PAD_Y = UiTheme.S2 + 1f;
@@ -33,12 +28,10 @@ public class SwTextArea extends SwWidget {
     private int maxLines = 8;
     private final ScrollState st = new ScrollState();
 
-    /** 排版结果：每行 [start, end) 在原文里的位置。 */
     private final List<int[]> lines = new ArrayList<>();
     private String laidOutText;
     private float laidOutWidth = -1f;
     private int laidOutScale = -1;
-    /** 上下键移动时记住的横坐标。 */
     private float goalX = -1f;
     private boolean selecting;
     private long lastClickNs;
@@ -75,9 +68,6 @@ public class SwTextArea extends SwWidget {
         return hint;
     }
 
-    // ================================================================ 排版
-
-    /** 纸上的多行输入（原型 .notes：每 10 一条淡线，字在线上，最少两行）。 */
     private static boolean lined() {
         return Ui.skin().linedTextArea();
     }
@@ -114,7 +104,6 @@ public class SwTextArea extends SwWidget {
         }
     }
 
-    /** 光标位置在哪一行：取起点 ≤ pos 的最后一行。 */
     private int lineOf(int pos) {
         int ans = 0;
         for (int i = 0; i < lines.size(); i++) {
@@ -127,7 +116,6 @@ public class SwTextArea extends SwWidget {
         return ans;
     }
 
-    /** 一行里不算末尾换行 / 空格的可见结尾。 */
     private int visibleEnd(int line) {
         int[] l = lines.get(line);
         String v = model.value();
@@ -173,8 +161,6 @@ public class SwTextArea extends SwWidget {
         return l[0] + UiText.indexAtWidth(seg, x, TextRole.BODY);
     }
 
-    // ================================================================ 状态
-
     @Override
     public boolean focusable() {
         return visible && active;
@@ -206,8 +192,6 @@ public class SwTextArea extends SwWidget {
     public boolean capturesDrag() {
         return true;
     }
-
-    // ================================================================ 鼠标
 
     @Override
     protected boolean onMouseDown(double mx, double my, int button) {
@@ -271,8 +255,6 @@ public class SwTextArea extends SwWidget {
         return lines.size() * lh() + 2f * padY();
     }
 
-    // ================================================================ 键盘
-
     @Override
     public boolean keyPressed(int key, int scan, int mods) {
         if (!isFocused() || !active) {
@@ -333,8 +315,6 @@ public class SwTextArea extends SwWidget {
         return true;
     }
 
-    // ================================================================ 绘制
-
     @Override
     protected void draw(GuiGraphics g, float mx, float my, float pt) {
         float hover = hoverAmount();
@@ -347,7 +327,6 @@ public class SwTextArea extends SwWidget {
         float lh = lh();
         st.setMax(contentHeight() - h);
         st.update();
-        // 光标动了就把它滚进可视范围
         if (focus && model.cursor() != lastCaretForScroll) {
             lastCaretForScroll = model.cursor();
             int line = lineOf(model.cursor());
@@ -362,7 +341,6 @@ public class SwTextArea extends SwWidget {
         try (UiBatch b = UiBatch.begin(g)) {
             PartState ps = partState(hover, 0f).withFocused(focus).withError(error() != null);
             if (lined()) {
-                // 线跟着内容滚：第 k 行的线在这一行的最底下一像素
                 float top0 = y - st.pos();
                 int k0 = Math.max(0, (int) Math.floor((y - top0) / lh));
                 for (int k = k0; top0 + k * lh < y + h; k++) {

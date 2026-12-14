@@ -31,10 +31,8 @@ import pers.roinflam.structworkshop.platform.PlatformWorldgen;
 import pers.roinflam.structworkshop.worldgen.WorkshopPlacement;
 import pers.roinflam.structworkshop.worldgen.WorkshopStructure;
 
-/**
- * 开服那一刻的默认值。集和摆放走公开的 codec 编成 JSON 再取字段（概率、种子的访问器是 protected）；
- * 结构的设置不能走 codec（Forge 改过的 codec 编出来是修改器跑之前的），记 PlatformWorldgen.structureSettings 给的那个对象本身。
- */
+// 集和摆放走公开的 codec 编成 JSON 再取字段（概率、种子的访问器是 protected）；
+// 结构的设置不能走 codec（加载器改过的 codec 编出来是修改器跑之前的），记 PlatformWorldgen.structureSettings 给的那个对象本身。
 public final class Baseline {
     private static final Logger LOGGER = LogUtils.getLogger();
 
@@ -102,7 +100,6 @@ public final class Baseline {
             spacing = intOf(json, "spacing", 0);
             separation = intOf(json, "separation", 0);
             if (kind == PlacementKind.RANDOM_SPREAD && va != null && p instanceof RandomSpreadStructurePlacement r) {
-                // 原地可改的：读回走和写入同一条路
                 try {
                     spacing = va.readSpacing(r);
                     separation = va.readSeparation(r);

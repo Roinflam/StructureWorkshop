@@ -14,19 +14,13 @@ import pers.roinflam.structworkshop.data.PlacementMode;
 import pers.roinflam.structworkshop.data.StructureEntry;
 import pers.roinflam.structworkshop.data.WorkshopStage;
 
-/**
- * 一个结构编译成生成侧好用的样子：数值拆成字段、群系条件展开成 Holder 集合、避让的结构集解析成 Holder。
- * 不可变，跟着 {@link GenSnapshot} 一起整体换，生成线程随便读。
- */
+// 不可变，跟着 GenSnapshot 一起整体换，生成线程随便读
 public final class GenEntry {
     public final StructureEntry src;
     public final String id;
     public final String hash;
-    /** 旋转前的模板尺寸。 */
     public final Vec3i size;
-    /** 最长水平边。 */
     public final int maxHorizontal;
-    /** 最长水平边的一半（重叠裁决的半径用）。 */
     public final int half;
     /** 宽度超过一个起点能管的范围，要分块接力生成（{@link RelayResolver}）。 */
     public final boolean big;
@@ -45,19 +39,17 @@ public final class GenEntry {
     public final int avoidAll;
     public final int avoidOwn;
     public final BiomeFilter biomes;
-    /** 主放法的 autoRange（只给只看主放法的地方用；判定按 {@link #places} 逐个取）。 */
+    // 主放法的 autoRange，只给只看主放法的地方用；判定按 places 逐个取
     public final boolean autoRange;
-    /**
-     * 各种放法单独拿出来的条目（第 0 个是主放法，设计 3.3a）：只有一种放法时就是 {src}。
-     * 只在判定时临时套用，Decision 和避让、重叠裁决仍认这个 GenEntry 本身。
-     */
+    // 第 0 个是主放法，只有一种放法时就是 src。
+    // 只在判定时临时套用，Decision 和避让、重叠裁决仍认这个 GenEntry 本身
     public final StructureEntry[] places;
     public final Rotation[] rotations;
     public final Mirror[] mirrors;
     public final WorkshopStage stage;
-    /** 网格间距乘的倍率（设计 18.2），1 = 没乘。 */
+    // 1 = 没乘
     public final float scale;
-    /** 环形分布实际用的环距：spacing.rings 开着时乘过倍率，否则就是条目里写的。 */
+    // spacing.rings 开着时乘过倍率，否则就是条目里写的
     public final int ringDistance;
 
     GenEntry(StructureEntry src, Holder<StructureSet>[] avoid, int[] avoidChunks, BiomeFilter biomes) {
@@ -116,12 +108,10 @@ public final class GenEntry {
         return mode == PlacementMode.GRID;
     }
 
-    /** S' = clamp(round(S·k), 1, 4096)。 */
     public static int scaledSpacing(int spacing, float k) {
         return clamp(Math.round(spacing * k), 1, 4096);
     }
 
-    /** P' = clamp(round(P·k), 0, S' − 1)。 */
     public static int scaledSeparation(int separation, float k, int scaledSpacing) {
         return clamp(Math.round(separation * k), 0, scaledSpacing - 1);
     }

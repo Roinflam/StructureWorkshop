@@ -30,23 +30,17 @@ import pers.roinflam.structworkshop.data.Severity;
 import pers.roinflam.structworkshop.data.StructureEntry;
 import pers.roinflam.structworkshop.net.s2c.S2CEditResult;
 
-/**
- * 所有参数改动的唯一入口（设计 6.8）：不管从界面、命令、列表开关还是重载来，都在这里 revision + 1、记下改了哪些路径。
- *
- * <p>补丁合并：服务端留着每个结构最近 32 次修改各改了哪些路径（重启清空）。客户端的 baseRevision 落后时，
- * (base, current] 里每个版本的记录都在、而且和本次的路径没有交集才自动合并（MERGED）；
- * 有交集、记录不全、或者 base 比当前还新，一律 CONFLICT。
- */
+// revision + 1 和改了哪些路径的记录都在这里做。
+// 服务端留每个结构最近 32 次修改的路径（重启清空）；客户端 baseRevision 落后时，(base, current] 里每个版本的记录都在、且和本次路径没有交集才自动合并（MERGED），否则 CONFLICT。
 public final class EditService {
     public static final int KEEP = 32;
-    /** 不参与冲突判断的路径：每次改动都会顺带刷新它们。 */
+    // 不参与冲突判断：每次改动都会顺带刷新它们
     private static final Set<String> BOOKKEEPING = Set.of("revision", "meta.modified", "meta.modifiedBy");
 
-    /** 一次修改的记录。paths 为 null 表示「全部路径」（重载时发现文件被手改，查不到具体改了哪里）。 */
+    // paths 为 null 表示全部路径（重载时发现文件被手改，查不到具体改了哪里）
     public record Change(int revision, @Nullable Set<String> paths, String by, long at) {
     }
 
-    /** 一次修改的结果，原样对应 S2CEditResult 的字段。 */
     public record Outcome(EditStatus status, String id, int newRevision, List<FieldError> errors,
                           List<String> conflictPaths, @Nullable String currentJson, String by, long at) {
         public S2CEditResult toPacket(int reqId) {
@@ -72,8 +66,6 @@ public final class EditService {
         store.attachEdits(this);
     }
 
-    // ---- 记录 ----
-
     void record(String id, int revision, @Nullable Set<String> paths, String by) {
         Deque<Change> d = log.computeIfAbsent(id, k -> new ArrayDeque<>());
         d.addLast(new Change(revision, paths == null ? null : Set.copyOf(paths), by, System.currentTimeMillis()));
@@ -82,7 +74,7 @@ public final class EditService {
         }
     }
 
-    /** 重载发现文件变了：记成「全部路径」，手里拿着旧版本草稿的人提交时一律冲突。 */
+    // 手里拿着旧版本草稿的人提交时一律冲突
     public void recordAll(String id, int revision, String by) {
         record(id, revision, null, by);
     }
@@ -91,7 +83,6 @@ public final class EditService {
         log.remove(id);
     }
 
-    /** 改 ID 时路径记录跟着搬到新 ID 下。 */
     public void rename(String from, String to) {
         Deque<Change> d = log.remove(from);
         if (d != null) {
@@ -108,12 +99,7 @@ public final class EditService {
         return d == null ? List.of() : List.copyOf(d);
     }
 
-    // ---- 补丁 ----
-
-    /**
-     * 解析补丁 JSON：顶层对象，键是字段路径，值是新值。列表字段可以用「路径+」「路径-」表示往列表里加 / 删
-     * （批量加标签用），在 {@link #expand} 里展开成整份新列表。
-     */
+    // 列表字段可以用「路径+」「路径-」表示往列表里加 / 删（批量加标签用），在 expand 里展开成整份新列表
     public static Map<String, JsonElement> parseChanges(String json) throws EntryFormatException {
         JsonElement root;
         try {
@@ -135,7 +121,6 @@ public final class EditService {
         return key.endsWith("+") || key.endsWith("-") ? key.substring(0, key.length() - 1) : key;
     }
 
-    /** 把「路径+ / 路径-」按当前条目展开成整份列表；其余原样。 */
     static Map<String, JsonElement> expand(StructureEntry current, Map<String, JsonElement> changes)
             throws EntryFormatException {
         Map<String, JsonElement> out = new LinkedHashMap<>();
@@ -181,11 +166,8 @@ public final class EditService {
         return out;
     }
 
-    /**
-     * 应用一份补丁。base 是客户端打开时的 revision；force 为真时不查冲突直接覆盖（「用我的覆盖」，以及命令）。
-     * 只允许改 {@link EntryPaths#editable} 的路径；改完过校验器，本次新冒出来的错误级问题会拒绝（原来就有的不挡，
-     * 免得一个旧问题让整个结构改不动）。
-     */
+    // force 为真时不查冲突直接覆盖（「用我的覆盖」，以及命令）。
+    // 改完过校验器，本次新冒出来的错误级问题会拒绝，原来就有的不挡，免得一个旧问题让整个结构改不动。
     public Outcome patch(String id, int base, Map<String, JsonElement> rawChanges, boolean force, String by) {
         LibraryStore.StoredItem it = store.get(id);
         if (it == null) {
@@ -235,7 +217,7 @@ public final class EditService {
         }
         String cat = next.meta().category();
         if (!cat.equals(cur.meta().category()) && !CategoryKeys.acceptable(cat)) {
-            // 新写进来的分类键要合规（旧文件里不合规的只给警告，见设计 15.2）
+            // 新写进来的分类键要合规（旧文件里不合规的只给警告）
             return Outcome.of(EditStatus.INVALID, id,
                     List.of(FieldError.error("meta.category", "valid.bad_category", "meta.category")));
         }
@@ -254,7 +236,7 @@ public final class EditService {
     private record Conflict(List<String> paths, String by, long at) {
     }
 
-    /** null = 能合并；否则是冲突的路径（记录不全时为空）和最近一次相关修改的人和时间。 */
+    // null 表示能合并；记录不全时冲突路径为空
     private @Nullable Conflict conflict(String id, int base, int current, Set<String> mine) {
         List<Change> all = changes(id);
         if (base > current) {
@@ -320,7 +302,6 @@ public final class EditService {
         }
     }
 
-    /** 逐条试一遍，哪个路径的值不对就报哪个路径，再整体应用。 */
     private static StructureEntry applyChecked(StructureEntry cur, Map<String, JsonElement> changes)
             throws FieldException {
         for (Map.Entry<String, JsonElement> e : changes.entrySet()) {
@@ -355,10 +336,8 @@ public final class EditService {
         return pers.roinflam.structworkshop.data.EntryValidator.validate(e, store.validation().create(others));
     }
 
-    /**
-     * 改后有没有冒出新错误。跟放法走的错误按「那种放法的内容 + 子路径」比，不按下标：
-     * 删掉前面一种、主放法换人后，后面那种原有的错误只是换了下标，不算新错误。
-     */
+    // 跟放法走的错误按「那种放法的内容 + 子路径」比，不按下标：
+    // 删掉前面一种、主放法换人后，后面那种原有的错误只是换了下标，不算新错误。
     private static boolean newErrors(StructureEntry from, List<FieldError> before, StructureEntry to,
                                      List<FieldError> after) {
         Set<String> old = new HashSet<>();
@@ -400,12 +379,11 @@ public final class EditService {
 
     private static final String MORE_PLACES_PREFIX = "morePlaces.";
 
-    /** 跟放法走的路径（主放法那几项 + morePlaces 整个列表）。 */
     private static boolean placeGroup(String path) {
         return path.equals("morePlaces") || EntryValidator.perPlacePath(path);
     }
 
-    /** 这一组路径既动了 morePlaces 又动了主放法：多半是主放法被删 / 换了，主放法那几项的含义跟着变了。 */
+    // 多半是主放法被删 / 换了，主放法那几项的含义跟着变了
     private static boolean shiftsPrimary(Collection<String> paths) {
         boolean more = false;
         boolean primary = false;
@@ -419,12 +397,7 @@ public final class EditService {
         return more && primary;
     }
 
-    // ---- 直接改（列表开关、批量、命令、重新选址……） ----
-
-    /**
-     * 不查冲突地改一条：change 给出新条目（revision 由这里管），改了哪些路径按前后差异自动算。
-     * 返回改后的条目；条目不存在、只读、正在改 ID / 删除 / 覆盖保存（{@link LibraryStore#isBusy}）时返回 null。
-     */
+    // 不查冲突；改了哪些路径按前后差异自动算，revision 由这里管
     public @Nullable StructureEntry commit(String id, UnaryOperator<StructureEntry> change, String by) {
         LibraryStore.StoredItem it = store.get(id);
         if (it == null || it.entry() == null || it.readOnly() || store.isBusy(id)) {
@@ -435,7 +408,6 @@ public final class EditService {
         return commitEntry(id, cur, next, changedPaths(cur, next, Set.of()), by);
     }
 
-    /** 记下修改并写回：revision + 1、修改时间、修改者。 */
     StructureEntry commitEntry(String id, StructureEntry cur, StructureEntry next, Set<String> paths, String by) {
         int rev = cur.revision() + 1;
         StructureEntry.Meta m = next.meta();

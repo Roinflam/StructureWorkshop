@@ -13,10 +13,7 @@ import pers.roinflam.structworkshop.service.ServerNetHandler;
 import pers.roinflam.structworkshop.service.TerrainFitApi;
 import pers.roinflam.structworkshop.service.WorldgenService;
 
-/**
- * 服务端各模块的服务持有者。初值全是空实现（NOOP），模块在 init 里 set 自己的实现。
- * 字段用 volatile：世界生成线程会读，模块在主线程 set。
- */
+// 字段用 volatile：世界生成线程会读，模块在主线程 set
 public final class SwServices {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static volatile LibraryService library = LibraryService.NOOP;
@@ -71,18 +68,12 @@ public final class SwServices {
         terrainFit = s;
     }
 
-    /**
-     * 库变更通道：和具体的 LibraryService 实现无关，模块 init 里登记；测试换成替身时监听照样在。
-     * 回调在主线程。
-     */
+    // 和具体的 LibraryService 实现无关，测试换成替身时监听照样在
     public static void addLibraryListener(Consumer<LibrarySnapshot> listener) {
         LIBRARY_LISTENERS.add(listener);
     }
 
-    /**
-     * 库每次换快照后在主线程调（开服第一次在 ServerAboutToStartEvent 里）。
-     * 一个监听抛异常只记日志，不影响别的监听，也不会顺着开服事件把服务器带崩。
-     */
+    // 一个监听抛异常只记日志，不影响别的监听，也不会顺着开服事件把服务器带崩
     public static void fireLibraryChanged(LibrarySnapshot snapshot) {
         for (Consumer<LibrarySnapshot> l : LIBRARY_LISTENERS) {
             try {
@@ -97,7 +88,6 @@ public final class SwServices {
         OVERRIDES_LISTENERS.add(listener);
     }
 
-    /** 改动表换快照后在主线程调；和 fireLibraryChanged 一样，一个监听出错不影响别的。 */
     public static void fireOverridesChanged(OverridesSnapshot snapshot) {
         for (Consumer<OverridesSnapshot> l : OVERRIDES_LISTENERS) {
             try {

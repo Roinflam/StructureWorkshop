@@ -14,21 +14,16 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import org.joml.Matrix4f;
 import pers.roinflam.structworkshop.client.ui.theme.Decor;
+import pers.roinflam.structworkshop.client.ui.theme.Palette;
 import pers.roinflam.structworkshop.client.ui.theme.Skins;
 import pers.roinflam.structworkshop.core.SwIds;
 
-/**
- * 「工坊暖色」的装饰件：品牌线、木纹、图纸底、四角括号、分组标记、等轴小方块、徽标。
- * 都是形状组合，批版本往开着的 {@link UiBatch} 里加；木纹是贴图，直接拿 GuiGraphics 画（批开着时不能调）。
- * 界面、预览、HUD 共用，保证同一种装饰在哪里都长一个样。
- */
+// 木纹是贴图，直接拿 GuiGraphics 画，批开着时不能调。
 public final class UiDecor {
-    /** 顶栏、对话框标题栏的木纹平铺小贴图（64×32，无缝）。 */
     public static final ResourceLocation WOOD = ResourceLocation.fromNamespaceAndPath(SwIds.MODID, "textures/gui/wood.png");
-    /** 木纹贴图一个周期在界面上占多大（界面像素）。 */
     private static final float WOOD_TILE_W = 48f;
     private static final float WOOD_TILE_H = 24f;
-    /** 木纹的透明度：6% 时顶栏和窗口底只差一级灰，等于没画。 */
+    // 6% 时顶栏和窗口底只差一级灰，等于没画
     public static final float WOOD_ALPHA = 0.11f;
 
     private static ByteBufferBuilder woodBuffer;
@@ -36,26 +31,27 @@ public final class UiDecor {
     private UiDecor() {
     }
 
-    /** 当前主题不画装饰（Decor.NONE）时，下面的装饰方法直接返回；徽标、圆点和窗口 / 面板底不在此列，它们换成主题的部件。 */
     private static boolean off() {
         return Skins.current().decor() == Decor.NONE;
     }
 
-    // ================================================================ 品牌线
+    private static boolean woodOff() {
+        return Skins.current().decor() != Decor.FULL;
+    }
 
-    /**
-     * 窗口、对话框、HUD、提示框顶边那条 2 物理像素的铜→琥珀渐变线：两端透明，14% 处铜暗，34% 铜，50% 琥珀，再对称回去。
-     * 两端淡出，所以贴着圆角窗口的顶边画也不会戳出圆角。
-     */
+    private static boolean pixel() {
+        return Skins.current().decor() == Decor.PIXEL;
+    }
+
     public static void brandLine(UiBatch b, float x, float y, float w) {
-        if (off()) {
+        if (woodOff()) {
             return;
         }
         brandLine(b, x, y, w, 2f);
     }
 
     public static void brandLine(UiBatch b, float x, float y, float w, float thicknessPx) {
-        if (off()) {
+        if (woodOff()) {
             return;
         }
         if (w <= 0f) {
@@ -76,9 +72,8 @@ public final class UiDecor {
         }
     }
 
-    /** 提示框里那种短一点的：铜→琥珀单向渐变，左右各缩进 inset。 */
     public static void brandLineShort(UiBatch b, float x, float y, float w, float inset) {
-        if (off()) {
+        if (woodOff()) {
             return;
         }
         float x0 = x + inset;
@@ -92,22 +87,16 @@ public final class UiDecor {
         b.tri(x0, y0, UiTheme.ACCENT_DEEP, x1, y0 + h, UiTheme.AMBER, x1, y0, UiTheme.AMBER);
     }
 
-    // ================================================================ 木纹
-
-    /** 窗口、弹窗标题栏上的木纹：标题栏在外壳顶上，只有上面两个角是圆的（外壳的 R_XL）。批开着时不能调。 */
     public static void titleBarGrain(GuiGraphics g, float x, float y, float w, float h) {
-        if (off()) {
+        if (woodOff()) {
             return;
         }
         woodGrain(g, x, y, w, h, UiTheme.R_XL, 0f);
     }
 
-    /**
-     * 在 (x, y, w, h) 里平铺木纹，透明度 {@link #WOOD_ALPHA}。topR / bottomR 是所在面板上下两边的圆角半径：
-     * 圆角那几行按物理像素一行一行收进去，木纹不会戳出圆角。批开着时不能调。
-     */
+    // 圆角那几行按物理像素一行一行收进去，木纹不会戳出圆角；批开着时不能调。
     public static void woodGrain(GuiGraphics g, float x, float y, float w, float h, float topR, float bottomR) {
-        if (off()) {
+        if (woodOff()) {
             return;
         }
         if (UiBatch.isOpen()) {
@@ -135,13 +124,11 @@ public final class UiDecor {
         float y1 = LayoutMath.snap(y + h, s);
         float tr = Math.min(topR, Math.min(x1 - x0, y1 - y0) / 2f);
         float br = Math.min(bottomR, Math.min(x1 - x0, y1 - y0) / 2f);
-        // 中间不受圆角影响的一整块
         float midTop = y0 + tr;
         float midBottom = y1 - br;
         if (midBottom > midTop) {
             woodQuad(buf, m, x0, midTop, x1, midBottom, alpha);
         }
-        // 上下圆角那几行逐行收进
         for (float yy = y0; yy < midTop - 1e-4f; yy += px) {
             float d = tr - (yy + px / 2f - y0);
             float inset = tr - (float) Math.sqrt(Math.max(0f, tr * tr - d * d));
@@ -183,29 +170,27 @@ public final class UiDecor {
         buf.addVertex(m, x1, y0, 0f).setColor(255, 255, 255, alpha).setUv(u1, v0);
     }
 
-    // ================================================================ 图纸
-
-    /**
-     * 图纸底：图纸蓝底色 + 两级网格（细格 minor、粗格 major，界面像素）+ 淡蓝描边。3D 预览、列表缩略图、密度图、估算小地图都垫它。
-     * 网格线 1 物理像素，碰到圆角时按圆弧收短。
-     */
     public static void blueprint(UiBatch b, float x, float y, float w, float h, float r, float minor, float major) {
         if (off()) {
             return;
         }
-        UiDraw.roundRect(b, x, y, w, h, r, UiTheme.BLUEPRINT);
+        boolean pix = pixel();
+        if (pix) {
+            r = 0f;
+        }
+        Palette pal = Skins.current().palette();
+        UiDraw.roundRect(b, x, y, w, h, r, pix ? pal.previewBg() : UiTheme.BLUEPRINT);
         float px = b.px();
         float rr = Math.max(0f, Math.min(r, Math.min(w, h) / 2f));
         if (minor > 0f) {
-            grid(b, x, y, w, h, rr, minor, major, px, UiTheme.BLUEPRINT_GRID_MINOR, false);
+            grid(b, x, y, w, h, rr, minor, major, px, pix ? pal.previewGrid() : UiTheme.BLUEPRINT_GRID_MINOR, false);
         }
         if (major > 0f) {
-            grid(b, x, y, w, h, rr, major, 0f, px, UiTheme.BLUEPRINT_GRID_MAJOR, true);
+            grid(b, x, y, w, h, rr, major, 0f, px, pix ? pal.previewGridMajor() : UiTheme.BLUEPRINT_GRID_MAJOR, true);
         }
-        UiDraw.roundRectStroke(b, x, y, w, h, r, 1f, UiTheme.BLUEPRINT_BORDER);
+        UiDraw.roundRectStroke(b, x, y, w, h, r, pix ? 2f : 1f, pix ? pal.previewBorder() : UiTheme.BLUEPRINT_BORDER);
     }
 
-    /** 默认网格密度（细 6、粗 30 界面像素）的图纸底。 */
     public static void blueprint(UiBatch b, float x, float y, float w, float h, float r) {
         if (off()) {
             return;
@@ -248,7 +233,6 @@ public final class UiDecor {
         return Math.abs(k - Math.round(k)) < 1e-3f;
     }
 
-    /** 离边 d 处的线，在半径 r 的圆角里要收进多少。 */
     private static float cornerInset(float d, float r) {
         if (d >= r || r <= 0f) {
             return 0f;
@@ -257,44 +241,37 @@ public final class UiDecor {
         return r - (float) Math.sqrt(Math.max(0f, r * r - t * t));
     }
 
-    /** 四角铜色 L 形括号：离边 inset，臂长 len，粗 thicknessPx 物理像素。 */
     public static void cornerBrackets(UiBatch b, float x, float y, float w, float h, float inset, float len,
                                       float thicknessPx, int argb) {
         if (off()) {
             return;
         }
-        float t = thicknessPx * b.px();
+        // 像素主题的括号一律 1 个界面像素粗，和纸、控件的描边一样
+        float t = pixel() ? 1f : thicknessPx * b.px();
         float x0 = b.snap(x + inset);
         float y0 = b.snap(y + inset);
         float x1 = b.snap(x + w - inset);
         float y1 = b.snap(y + h - inset);
-        // 左上
         b.quad(x0, y0, x0 + len, y0 + t, argb);
         b.quad(x0, y0 + t, x0 + t, y0 + len, argb);
-        // 右上
         b.quad(x1 - len, y0, x1, y0 + t, argb);
         b.quad(x1 - t, y0 + t, x1, y0 + len, argb);
-        // 左下
         b.quad(x0, y1 - t, x0 + len, y1, argb);
         b.quad(x0, y1 - len, x0 + t, y1 - t, argb);
-        // 右下
         b.quad(x1 - len, y1 - t, x1, y1, argb);
         b.quad(x1 - t, y1 - len, x1, y1 - t, argb);
     }
 
-    // ================================================================ 分组标记、虚线
-
-    /** 小标题前方块的边长；SectionHeader、摘要卡、测试卡都用这一个。 */
     public static final float SECTION_MARK = 3f;
 
-    /**
-     * 标题字离方块左边多远：有方块时 = 方块 + 4；没有装饰的主题不画方块，标题位置照旧留 9。
-     */
+    // 没有装饰的主题不画方块，标题位置照旧留 9
     public static float sectionMarkAdvance() {
+        if (pixel()) {
+            return pers.roinflam.structworkshop.client.ui.theme.MoonlitKit.GEM_ADVANCE;
+        }
         return off() ? 9f : SECTION_MARK + UiTheme.S2;
     }
 
-    /** 分组标题前的两色小方块：左上半琥珀、右下半铜暗，边长 size。 */
     public static void sectionMark(UiBatch b, float x, float y, float size) {
         if (off()) {
             return;
@@ -303,12 +280,20 @@ public final class UiDecor {
         float y0 = b.snap(y);
         float x1 = b.snap(x + size);
         float y1 = b.snap(y + size);
+        if (pixel()) {
+            pers.roinflam.structworkshop.client.ui.theme.MoonlitKit.gem(b, x0 + 2f, (float) Math.floor((y0 + y1) / 2f),
+                    UiTheme.accent());
+            return;
+        }
         b.tri(x0, y0, UiTheme.AMBER, x0, y1, UiTheme.AMBER, x1, y0, UiTheme.AMBER);
         b.tri(x1, y0, UiTheme.ACCENT_DEEP, x0, y1, UiTheme.ACCENT_DEEP, x1, y1, UiTheme.ACCENT_DEEP);
     }
 
-    /** 水平虚线（分组标题后面那条图纸蓝的）：1 物理像素高，dash / gap 是界面像素。 */
     public static void dashedHLine(UiBatch b, float x0, float x1, float y, float dash, float gap, int argb) {
+        if (pixel()) {
+            pers.roinflam.structworkshop.client.ui.theme.MoonlitKit.dotted(b, x0, y, x1 - x0, argb, 2);
+            return;
+        }
         float px = b.px();
         float sy = b.snap(y);
         float period = Math.max(px * 2f, dash + gap);
@@ -317,14 +302,8 @@ public final class UiDecor {
         }
     }
 
-    /** 分组标题后面那条线的默认颜色（图纸蓝 30%）。 */
     public static final int SECTION_RULE = 0x4D6FA8DC;
 
-    // ================================================================ 等轴小方块
-
-    /**
-     * 等轴小方块（维度 / 群系卡片的图标、LOGO 同款）：中心 (cx, cy)，宽 size；顶面 top、左面 left、右面 right。
-     */
     public static void isoCube(UiBatch b, float cx, float cy, float size, int top, int left, int right) {
         if (off()) {
             return;
@@ -332,7 +311,6 @@ public final class UiDecor {
         float hw = size / 2f;
         float q = size / 4f;
         float h = size * 0.5f;
-        // 顶面菱形：上、右、下、左
         float tx = cx;
         float ty = cy - h / 2f - q;
         float rx = cx + hw;
@@ -343,15 +321,12 @@ public final class UiDecor {
         float ly = cy - h / 2f;
         b.tri(tx, ty, top, rx, ry, top, bx, by, top);
         b.tri(tx, ty, top, bx, by, top, lx, ly, top);
-        // 左面
         b.tri(lx, ly, left, bx, by, left, bx, by + h, left);
         b.tri(lx, ly, left, bx, by + h, left, lx, ly + h, left);
-        // 右面
         b.tri(bx, by, right, rx, ry, right, rx, ry + h, right);
         b.tri(bx, by, right, rx, ry + h, right, bx, by + h, right);
     }
 
-    /** 用一个基色画等轴小方块：顶面提亮、右面压暗。 */
     public static void isoCube(UiBatch b, float cx, float cy, float size, int base) {
         if (off()) {
             return;
@@ -361,53 +336,58 @@ public final class UiDecor {
         isoCube(b, cx, cy, size, topC, base, rightC);
     }
 
-    // ================================================================ 徽标
-
-    /** 徽标（稀有度、状态）的高度。 */
     public static float badgeHeight() {
         return UiText.glyphHeight(TextRole.CAPTION) + 2f * UiTheme.S1 + 1f;
     }
 
-    /** 徽标的宽度。 */
     public static float badgeWidth(Component text) {
         return UiText.width(text, TextRole.CAPTION) + 2f * UiTheme.S2;
     }
 
-    /** 胶囊徽标：档位色 16% 底 + 档位色字，左上角在 (x, y)。返回宽度。 */
     public static float badge(UiBatch b, Component text, float x, float y, int color) {
         float w = badgeWidth(text);
         float h = badgeHeight();
+        if (pixel()) {
+            pers.roinflam.structworkshop.client.ui.theme.MoonlitKit.tag(b, x, y, w, h, color);
+            b.text(text, x + UiTheme.S2, UiText.centerY(y, h, TextRole.CAPTION), TextRole.CAPTION,
+                    pers.roinflam.structworkshop.client.ui.theme.MoonlitKit.tagText(color));
+            return w;
+        }
         UiDraw.roundRect(b, x, y, w, h, h / 2f, UiTheme.withAlpha(color | 0xFF000000, 0.16f));
         b.text(text, x + UiTheme.S2, UiText.centerY(y, h, TextRole.CAPTION), TextRole.CAPTION, color);
         return w;
     }
 
-    /** 中性徽标（SURFACE_3 底、次级字）。 */
     public static float badgeNeutral(UiBatch b, Component text, float x, float y) {
         float w = badgeWidth(text);
         float h = badgeHeight();
-        UiDraw.roundRect(b, x, y, w, h, h / 2f, UiTheme.SURFACE_3);
+        if (pixel()) {
+            pers.roinflam.structworkshop.client.ui.theme.MoonlitKit.tag(b, x, y, w, h, Skins.current().palette().borderStrong());
+            b.text(text, x + UiTheme.S2, UiText.centerY(y, h, TextRole.CAPTION), TextRole.CAPTION,
+                    pers.roinflam.structworkshop.client.ui.theme.MoonlitKit.text2());
+            return w;
+        }
+        UiDraw.roundRect(b, x, y, w, h, h / 2f, UiTheme.surface3());
         b.text(text, x + UiTheme.S2, UiText.centerY(y, h, TextRole.CAPTION), TextRole.CAPTION,
                 UiTheme.TEXT_SECONDARY);
         return w;
     }
 
-    /** 稀有度徽标，tier 0..5 对应很常见 ... 传说。 */
     public static float rarityBadge(UiBatch b, Component text, float x, float y, int tier) {
         int t = Math.max(0, Math.min(UiTheme.RARITY.length - 1, tier));
         return badge(b, text, x, y, UiTheme.RARITY[t]);
     }
 
-    /** 小红点 / 琥珀点这类状态点。 */
     public static void dot(UiBatch b, float cx, float cy, float radius, int argb) {
+        if (pixel()) {
+            float s = Math.max(2f, Math.round(radius * 2f));
+            b.quad((float) Math.floor(cx - s / 2f), (float) Math.floor(cy - s / 2f),
+                    (float) Math.floor(cx - s / 2f) + s, (float) Math.floor(cy - s / 2f) + s, argb);
+            return;
+        }
         UiDraw.disc(b, cx, cy, radius, argb);
     }
 
-    // ================================================================ 面板
-
-    /**
-     * 窗口 / 对话框的外壳：阴影、WINDOW_BG 圆角底、暖白描边、顶边品牌线。木纹标题栏另外调 {@link #woodGrain}。
-     */
     public static void windowFrame(UiBatch b, float x, float y, float w, float h, float r) {
         UiDraw.shadow(b, x, y, w, h, r, UiTheme.SHADOW_WINDOW);
         UiDraw.roundRect(b, x, y, w, h, r, UiTheme.WINDOW_BG);
@@ -415,19 +395,16 @@ public final class UiDecor {
         brandLine(b, x, y, w);
     }
 
-    /** 普通面板（SURFACE_1 + 细描边），卡片平时不加阴影。 */
     public static void panel(UiBatch b, float x, float y, float w, float h, float r) {
-        UiDraw.roundRect(b, x, y, w, h, r, UiTheme.SURFACE_1);
+        UiDraw.roundRect(b, x, y, w, h, r, UiTheme.surface1());
         UiDraw.roundRectStroke(b, x, y, w, h, r, 1f, UiTheme.BORDER_SUBTLE);
     }
 
-    /** 选中的卡片：铜色 16% 底 + 铜描边。 */
     public static void selectedCard(UiBatch b, float x, float y, float w, float h, float r) {
         UiDraw.roundRect(b, x, y, w, h, r, UiTheme.accentSoft());
         UiDraw.roundRectStroke(b, x, y, w, h, r, 1f, UiTheme.withAlpha(UiTheme.accent(), 0.62f));
     }
 
-    /** 列表选中行左侧的铜条：3 物理像素宽，上下各收进 inset。 */
     public static void selectionBar(UiBatch b, float x, float y, float h, float inset) {
         float w = Math.max(b.px() * 3f, 1f);
         UiDraw.roundRect(b, x, y + inset, w, h - 2f * inset, w / 2f, UiTheme.accent());

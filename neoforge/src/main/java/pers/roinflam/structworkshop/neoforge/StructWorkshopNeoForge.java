@@ -17,10 +17,8 @@ import pers.roinflam.structworkshop.platform.neoforge.NeoForgeConfigBackups;
 import pers.roinflam.structworkshop.platform.neoforge.NeoForgePlatformConfig;
 import pers.roinflam.structworkshop.platform.neoforge.NeoForgePlatformRegistry;
 
-/**
- * NeoForge 1.21.1 没有 DisplayTest 了，服务器列表也不再比模组版本；没装本模组的客户端能不能进，
- * 只看载荷协商（两个载荷都是可选的）和有没有要同步的注册项（registerWandItem）。
- */
+// 1.21.1 没有 DisplayTest 了；没装本模组的客户端能不能进，
+// 只看载荷协商（两个载荷都是可选的）和有没有要同步的注册项（registerWandItem）
 @Mod(SwIds.MODID)
 public final class StructWorkshopNeoForge {
     public StructWorkshopNeoForge(IEventBus modBus, ModContainer container) {

@@ -19,10 +19,7 @@ import pers.roinflam.structworkshop.data.ContentClass;
 import pers.roinflam.structworkshop.data.NativeKind;
 import pers.roinflam.structworkshop.data.PlacementKind;
 
-/**
- * 解析好的 S2CNativeDetail.json。形状见 feat-design/native-detail-json.md；缺的键按默认处理，
- * 服务端少写几项时界面只是少显示一行。
- */
+// 缺的键按默认处理，服务端少写几项时界面只是少显示一行
 public final class NativeDetail {
     public record Member(ResourceLocation id, int weight, int current) {
     }
@@ -52,7 +49,6 @@ public final class NativeDetail {
         this.restartPending = new LinkedHashSet<>(strings(root.get("restartPending")));
     }
 
-    /** JSON 解不出来时返回 null。 */
     @Nullable
     public static NativeDetail parse(NativeKind kind, ResourceLocation id, long rev, String json) {
         try {
@@ -95,7 +91,6 @@ public final class NativeDetail {
         return effective;
     }
 
-    /** 记录里有就用记录的，否则基线；都没有是 JsonNull。 */
     public JsonElement current(String path) {
         JsonElement v = override.get(path);
         if (v == null) {
@@ -114,7 +109,6 @@ public final class NativeDetail {
         return effective.get(path);
     }
 
-    /** 要重启才生效、重启后和现在在用的不一样时，重启后的值；别的情况 null。 */
     @Nullable
     public JsonElement afterRestart(String path) {
         return afterRestart.get(path);
@@ -152,8 +146,6 @@ public final class NativeDetail {
         }
         return out;
     }
-
-    // ---- 集 ----
 
     public PlacementKind placement() {
         String s = str("placement", "");
@@ -219,8 +211,6 @@ public final class NativeDetail {
         return out;
     }
 
-    // ---- 结构 ----
-
     public String type() {
         return str("type", "");
     }
@@ -276,8 +266,6 @@ public final class NativeDetail {
         return intOf(root.get("dimExcludeReason"), 0);
     }
 
-    // ---- 全局 ----
-
     public List<ResourceLocation> scaledSets() {
         return rls(root.get("scaledSets"));
     }
@@ -285,8 +273,6 @@ public final class NativeDetail {
     public List<ResourceLocation> excludedSets() {
         return rls(root.get("excludedSets"));
     }
-
-    // ---- 工具 ----
 
     private String str(String key, String fallback) {
         JsonElement e = root.get(key);

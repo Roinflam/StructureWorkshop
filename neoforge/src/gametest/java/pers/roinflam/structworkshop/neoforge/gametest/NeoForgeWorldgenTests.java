@@ -41,7 +41,7 @@ import pers.roinflam.structworkshop.data.SimpleMappings;
 import pers.roinflam.structworkshop.platform.PlatformBiomeTags;
 import pers.roinflam.structworkshop.platform.PlatformWorldgen;
 
-// 只在 Forge 上有意义的测试。排在通用测试后面，不挤动它们在测试场地里的摆位。
+// 排在通用测试后面，不挤动它们在测试场地里的摆位
 public final class NeoForgeWorldgenTests {
     private NeoForgeWorldgenTests() {
     }
@@ -140,7 +140,6 @@ public final class NeoForgeWorldgenTests {
         helper.succeed();
     }
 
-    // 群系修改器只在 AFTER_EVERYTHING 阶段往最后一步加地物
     private static void biomeModifierOnlyAfterEverything(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
         Holder<PlacedFeature> f = server.registryAccess().registryOrThrow(Registries.PLACED_FEATURE)

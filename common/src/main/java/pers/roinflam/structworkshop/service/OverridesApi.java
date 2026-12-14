@@ -14,16 +14,13 @@ import pers.roinflam.structworkshop.overrides.EditResult;
 import pers.roinflam.structworkshop.overrides.OverridesSnapshot;
 import pers.roinflam.structworkshop.overrides.SubRule;
 
-/** 对原版和其它模组结构的改动表（overrides.json）。实现是 overrides 模块。 */
 public interface OverridesApi {
     // 前六个任何线程都能调，读的是不可变快照
 
-    /** 没有记录 = DEFAULT。 */
     FitChoice terrainFit(ResourceLocation structureId);
 
     OverridesSnapshot snapshot();
 
-    /** 单设优先，否则全局倍率。 */
     float setScale(ResourceLocation setId);
 
     /** entryScale 为 -1 表示跟随；spacing.own 关着且没单设时返回 1。 */

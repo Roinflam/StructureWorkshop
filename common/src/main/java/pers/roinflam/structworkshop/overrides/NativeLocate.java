@@ -46,18 +46,10 @@ import pers.roinflam.structworkshop.core.SwConfig;
 import pers.roinflam.structworkshop.core.Teleports;
 
 
-/**
- * 按原版的办法找最近的结构，但不在主线程上一口气搜到头。{@code /sw native locate} 和接管的原版
- * {@code /locate structure}（{@code VanillaLocateBridge}）都走这里。
- * <p>
- * 原版 findNearestMapStructure 在主线程上一口气搜满 100 圈，候选区块要一路生成到结构起点才知道有没有，
- * 不能挪到别的线程。在 VoidGen 这类不出结构的世界里一次能卡一到几分钟，看门狗 30 秒就关服。
- * 所以照原版的搜索顺序拆成一步一个候选：命令里先搜 {@link #FIRST_SLICE_NANOS}，没完就在之后每个 tick 末尾
- * 搜 {@link #TICK_BUDGET_NANOS}，从开始算超过 worldgen.locateTimeLimitSeconds 就停下按超时回。同一时间只跑一次。
- */
+// 原版 findNearestMapStructure 在主线程上一口气搜满 100 圈，候选区块要一路生成到结构起点才知道有没有，不能挪到别的线程；
+// 在不出结构的世界里一次能卡到几分钟，看门狗 30 秒就关服。所以拆成一步一个候选：命令里先搜 FIRST_SLICE_NANOS，之后每个 tick 末尾搜 TICK_BUDGET_NANOS。
 public final class NativeLocate {
     private static final Logger LOGGER = LogUtils.getLogger();
-    // 和原版 /locate 一样的搜索半径（圈数）
     public static final int RADIUS = 100;
     // 主世界里多数结构原版一两百毫秒就找到，命令里当场搜完、当场回话
     static final long FIRST_SLICE_NANOS = 50_000_000L;
@@ -67,18 +59,14 @@ public final class NativeLocate {
     public record Result(boolean found, List<Component> lines) {
     }
 
-    /** 搜完（hit 为 null 是没找到）或超时时调，都在主线程上。 */
     public interface Done {
         void accept(@Nullable Pair<BlockPos, Holder<Structure>> hit, boolean timedOut, int coveredBlocks,
                     Duration took);
     }
 
     public enum Start {
-        /** 已经有一次在跑，没开始，done 不会被调。 */
         BUSY,
-        /** 当场搜完，done 已经调过了。 */
         DONE,
-        /** 之后在某个 tick 里调 done。 */
         PENDING
     }
 
@@ -91,7 +79,6 @@ public final class NativeLocate {
     public static volatile @Nullable Long limitOverride;
     public static volatile @Nullable Long firstSliceOverride;
 
-    /** 配置的时限（纳秒），0 是不限。 */
     public static long limitNanos() {
         Long o = limitOverride;
         if (o != null) {
@@ -101,7 +88,6 @@ public final class NativeLocate {
         return s * 1_000_000_000L;
     }
 
-    /** 主线程上调。timeoutNanos 为 0 时不限时间（仍然分到多个 tick 里搜）。 */
     public static Start search(ServerLevel level, HolderSet<Structure> structures, BlockPos from, long timeoutNanos,
                                Done done) {
         if (running != null) {
@@ -114,10 +100,8 @@ public final class NativeLocate {
         return running == job ? Start.PENDING : Start.DONE;
     }
 
-    /**
-     * {@code /sw native locate}。当场有结果（搜完了、找不到这个结构、已经有一次在跑）就直接返回，不调 later；
-     * 否则返回 null，之后在主线程的某个 tick 里把结果交给 later。
-     */
+    // 当场有结果（搜完了、找不到这个结构、已经有一次在跑）就直接返回，不调 later；
+    // 否则返回 null，之后在某个 tick 里把结果交给 later。
     public static @Nullable Result find(OverridesModule.Runtime rt, ServerLevel level, BlockPos from,
                                         ResourceLocation id, Consumer<Result> later) {
         Registry<Structure> reg = level.registryAccess().registryOrThrow(Registries.STRUCTURE);
@@ -156,7 +140,6 @@ public final class NativeLocate {
         return now[0];
     }
 
-    /** 服务端 tick 末尾调。 */
     static void tick(MinecraftServer server) {
         Job job = running;
         if (job == null) {
@@ -175,7 +158,6 @@ public final class NativeLocate {
         running = null;
     }
 
-    /** 现在有没有一次在跑（测试用）。 */
     public static boolean busy() {
         return running != null;
     }
@@ -201,7 +183,6 @@ public final class NativeLocate {
         }
     }
 
-    /** 超时的回复：第一行说明没找到、已停止，第二行提示换位置或维度。 */
     public static Result timeout(String what, String dim, long limitNanos, int covered) {
         long secs = limitNanos / 1_000_000_000L;
         List<Component> lines = new ArrayList<>();
@@ -259,11 +240,8 @@ public final class NativeLocate {
         }
     }
 
-    /**
-     * 原版 ChunkGenerator.findNearestMapStructure 拆成一步一个候选：先把环形摆放的落点挨个看完，
-     * 再按圈往外搜随机摆放，某一圈里有哪个摆放找到了就在这圈搜完后停。顺序、判定、结果都和原版一样。
-     * 只能在主线程上用（候选区块会同步生成到结构起点）。
-     */
+    // 顺序、判定、结果都和原版 findNearestMapStructure 一样，只是拆成一步一个候选。
+    // 只能在主线程上用，候选区块会同步生成到结构起点。
     public static final class Search {
         private final ServerLevel level;
         private final BlockPos from;
@@ -279,13 +257,11 @@ public final class NativeLocate {
         private double bestDist = Double.MAX_VALUE;
         private boolean done;
 
-        // 环形：第几个摆放、第几个落点，这个摆放里目前离得最近的落点
         private int ringIdx, ringPos;
         private @Nullable Pair<BlockPos, Holder<Structure>> ringBest;
         private double ringBestDist = Double.MAX_VALUE;
         private @Nullable List<ChunkPos> ringList;
 
-        // 随机：第几圈、第几个摆放、圈上第几格；这一圈有没有摆放找到
         private int r, spreadIdx, j, k;
         private boolean ringFound;
         private boolean spreadFoundThisEntry;
@@ -318,7 +294,6 @@ public final class NativeLocate {
             this.done = map.isEmpty();
         }
 
-        /** 搜到 deadline（System.nanoTime）或搜完为止；至少看一个候选。搜完返回 true。 */
         public boolean step(long deadline) {
             while (!done) {
                 if (ringIdx < rings.size()) {
@@ -340,12 +315,10 @@ public final class NativeLocate {
             return best;
         }
 
-        /** 随机摆放已经搜完了几圈。 */
         public int ringsDone() {
             return spreads.isEmpty() ? 0 : r;
         }
 
-        /** 随机摆放已经确定搜过的范围（格）：按最密的那个摆放的间距算，没有随机摆放时是 0。 */
         public int coveredBlocks() {
             return ringsDone() * minSpacing * 16;
         }
@@ -405,7 +378,6 @@ public final class NativeLocate {
                         }
                     }
                 }
-                // 只看圈上的格子，圈里面的跳过
                 k = j != -r && j != r && k == -r ? r : k + 1;
                 if (k > r) {
                     k = -r;
@@ -413,7 +385,6 @@ public final class NativeLocate {
                 }
                 return;
             }
-            // 这个摆放的这一圈搜完了（或找到了），换下一个摆放；都搜完就看这圈有没有收获
             spreadFoundThisEntry = false;
             j = -r;
             k = -r;

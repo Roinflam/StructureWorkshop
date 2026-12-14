@@ -19,11 +19,8 @@ import pers.roinflam.structworkshop.core.SwIds;
 import pers.roinflam.structworkshop.data.FieldError;
 import pers.roinflam.structworkshop.data.NativeKind;
 
-/**
- * 改动表里能改的路径和每个值的范围。overrides.json 读入和玩家提交的 changesJson 共用这一份。
- * changesJson 是扁平的「路径 → 值」，值为 null 表示这一项恢复默认，一律合法。
- * templates.* 不经玩家提交（只走 submitInternal），不在白名单里。
- */
+// changesJson 是扁平的「路径 → 值」，值为 null 表示恢复默认，一律合法。
+// templates.* 不经玩家提交（只走 submitInternal），不在白名单里。
 public final class OverridePaths {
     // ADD_LIST 是模板池的 add：对象列表，每项 template / like / weight
     public enum Kind { INT, FLOAT, BOOL, ENUM, STRING_LIST, ID_LIST, WEIGHT_MAP, JSON_OBJECT, STRING, ADD_LIST }
@@ -34,7 +31,7 @@ public final class OverridePaths {
 
     public static final String WEIGHTS = "weights";
     public static final int MAX_PLACEMENT_BYTES = 8192;
-    // 模板池的 remove / add 设计里没给上限，这个数只是挡住手改文件写出几万条
+    // 模板池的 remove / add 没有给上限，这个数只是挡住手改文件写出几万条
     public static final int MAX_POOL_ITEMS = 1024;
 
     private static final Map<NativeKind, Map<String, PathInfo>> TABLE = new EnumMap<>(NativeKind.class);
@@ -84,13 +81,11 @@ public final class OverridePaths {
         }
     }
 
-    /** 这一类记录的全部路径，按表的顺序。 */
     public static Collection<PathInfo> all(NativeKind owner) {
         Map<String, PathInfo> m = TABLE.get(owner);
         return m == null ? List.of() : m.values();
     }
 
-    /** weights.&lt;ID&gt; 这种动态键都落到 weights 那一条上。 */
     public static @Nullable PathInfo find(NativeKind owner, String path) {
         Map<String, PathInfo> m = TABLE.get(owner);
         if (m == null) {
@@ -112,10 +107,7 @@ public final class OverridePaths {
         return CHOICES.getOrDefault(p.owner() + ":" + p.path(), List.of());
     }
 
-    /**
-     * 校验一份扁平的改动。separation 只在和 spacing 同时提交时比大小；和当前有效值比由调用方做，
-     * 因为那要看基线。
-     */
+    // separation 只在和 spacing 同时提交时比大小；和当前有效值比要看基线，由调用方做。
     public static List<FieldError> validate(NativeKind owner, JsonObject changes) {
         List<FieldError> out = new ArrayList<>();
         for (Map.Entry<String, JsonElement> e : changes.entrySet()) {
@@ -153,7 +145,6 @@ public final class OverridePaths {
         return out;
     }
 
-    /** 检查一个值，path 是报错时用的完整路径。合法返回 null。 */
     public static @Nullable FieldError check(PathInfo info, String path, JsonElement v) {
         return switch (info.kind()) {
             case INT -> checkInt(path, v, info.min(), info.max());
@@ -278,12 +269,10 @@ public final class OverridePaths {
         return null;
     }
 
-    /** 出现概率存三位小数。 */
     public static float roundFrequency(float f) {
         return Math.round(f * 1000f) / 1000f;
     }
 
-    /** 全局倍率按 0.05 一档。 */
     public static float roundGlobalScale(float f) {
         return Math.round(f * 20f) / 20f;
     }

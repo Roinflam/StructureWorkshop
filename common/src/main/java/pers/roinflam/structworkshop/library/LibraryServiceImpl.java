@@ -6,10 +6,7 @@ import pers.roinflam.structworkshop.service.LibraryService;
 import pers.roinflam.structworkshop.service.LibrarySnapshot;
 import pers.roinflam.structworkshop.template.SwTemplate;
 
-/**
- * 给世界生成等模块用的结构库接口。服务器没起来（或已经关了）时快照是空的、取不到模板；
- * 起来之后转给当前的 {@link Library}。任何线程都可以调。
- */
+// 服务器没起来（或已经关了）时快照是空的、取不到模板；任何线程都可以调
 public final class LibraryServiceImpl implements LibraryService {
     @Override
     public LibrarySnapshot snapshot() {

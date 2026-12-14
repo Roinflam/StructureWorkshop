@@ -33,18 +33,14 @@ import pers.roinflam.structworkshop.library.SelectionManager;
 import pers.roinflam.structworkshop.net.SwNetwork;
 import pers.roinflam.structworkshop.platform.Platform;
 
-/**
- * 发放和识别选区杖。启动开关 registerWandItem 为 false 时没有杖物品，换成带 {structworkshop_wand:1b} 的烈焰棒，
- * 所以别处判断「手里是不是杖」一律走 isWand。
- */
+// registerWandItem 为 false 时没有杖物品，换成带 {structworkshop_wand:1b} 的 BLAZE_ROD，
+// 所以别处判断手里是不是杖一律走 isWand。
 public final class Wands {
     public static final String TAG = "structworkshop_wand";
     private static final String NAME_KEY = "item.structworkshop.selection_wand";
     private static final CompoundTag MARK = Util.make(new CompoundTag(), t -> t.putBoolean(TAG, true));
-    /**
-     * 原版客户端按住右键每 4 tick 重发一次，按住左键挖瞬破的方块、创造模式每 5 tick 重新起一次挖掘。
-     * 同一格、同一键、间隔不到 1 秒的算按住不放，每次都顺延，松手再点才算新的一下。
-     */
+    // 原版客户端按住右键每 4 tick 重发一次，创造模式每 5 tick 重新起一次挖掘；
+    // 同一格、同一键、间隔不到 1 秒的当按住不放，每次顺延，松手再点才算新的一下。
     private static final int REPEAT_TICKS = 20;
 
     private static final Map<UUID, LastClick> LAST = new ConcurrentHashMap<>();
@@ -89,21 +85,12 @@ public final class Wands {
         return s.is(Items.BLAZE_ROD) && s.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).matchedBy(MARK);
     }
 
-    /** 给 HUD 当图标用的那一根，不放进背包。 */
     public static ItemStack displayStack() {
         return newStack();
     }
 
-    // ---- 服务端的方块点击 ----
-
-    /**
-     * 杖在两端都什么方块都不挖、不开（创造模式秒破、开箱子都拦下）。装了本模组的客户端在自己那边就把点击拦了、改发包，
-     * 走到服务端这里的只有没装的客户端：在这里替它选点。
-     */
-    /**
-     * 两端都会调到（客户端那次只拦不选点）。返回 true 表示拦下这次点击；start 为假的是按住、松开、中断这几种，
-     * 一样拦，只是不选点。
-     */
+    // 装了本模组的客户端在本地就把点击拦了、改发包，走到服务端这里的只有没装的客户端，在这里替它选点
+    // 两端都会调到，客户端那次只拦不选点；start 为假（按住、松开、中断）一样拦，只是不选点
     public static boolean onLeftClick(Player player, InteractionHand hand, BlockPos pos, boolean start) {
         if (!isWand(player.getItemInHand(hand))) {
             return false;
@@ -130,10 +117,8 @@ public final class Wands {
         return true;
     }
 
-    /**
-     * 返回 null 表示不管；不为 null 表示拦下，返回值是拦下后交给原版的结果
-     * （客户端那次和装了本模组的玩家是 PASS，替没装的玩家选了点是 SUCCESS）。
-     */
+    // 返回 null 表示不管；非 null 是拦下后交给原版的结果：
+    // 客户端那次和装了本模组的玩家是 PASS，替没装的玩家选了点是 SUCCESS。
     @Nullable
     public static InteractionResult onRightClick(Player player, InteractionHand hand, BlockPos pos) {
         if (!isWand(player.getItemInHand(hand))) {

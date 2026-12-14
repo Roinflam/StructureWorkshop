@@ -48,12 +48,9 @@ import pers.roinflam.structworkshop.overrides.content.PoolEditor;
 import pers.roinflam.structworkshop.overrides.content.TemplateIndex;
 import pers.roinflam.structworkshop.platform.Platform;
 
-/**
- * 「游戏内结构」的清单和详情（17.7）。基线里有的才列；overrides.json 里有、游戏里已经没有的列成孤儿。
- * 详情里的 default / override / effective 都是扁平的「路径 → 值」，和 C2SNativeEdit 的 changesJson 同一种写法。
- */
+// 详情里的 default / override / effective 是扁平的「路径 → 值」，和 C2SNativeEdit 的 changesJson 同一种写法。
 public final class NativeCatalog {
-    // 18.6：也会放大结构间距的模组，加名字只改这里
+    // 也会放大结构间距的模组，加名字只改这里
     public static final List<String> SAME_KIND_MODS = List.of("sparsestructures");
     public static final int MAX_EXPANDED_BIOMES = 512;
 
@@ -206,7 +203,6 @@ public final class NativeCatalog {
         return 0;
     }
 
-    /** 基准间距 / 间隔（改过的取改动，没改取默认）；不是按网格分布的都是 0。 */
     private static int[] baseSpacing(BaselineData.SetBase b, @Nullable SetRecord r) {
         if (!hasSpacing(b)) {
             return new int[]{0, 0};
@@ -239,7 +235,6 @@ public final class NativeCatalog {
         return v != null ? v : target;
     }
 
-    /** 网格摆放（JSON 里有 offset）按现在的改动重启后会用的 offset；不是这种摆放返回 null。 */
     private @Nullable Integer offsetTarget(BaselineData.SetBase b) {
         if (b.kind() != PlacementKind.OTHER || !OverridesStore.hasTopLevelInt(b, "offset")) {
             return null;
@@ -332,7 +327,7 @@ public final class NativeCatalog {
         };
     }
 
-    /** 命名空间 → 显示名。minecraft 发的是「Minecraft」，客户端换成自己语言的「原版」。 */
+    // minecraft 发的是「Minecraft」，客户端换成自己语言的「原版」。
     public List<NsLabel> namespaces() {
         Set<String> ns = new java.util.TreeSet<>();
         rt.baseline().sets().keySet().forEach(id -> ns.add(id.getNamespace()));
@@ -511,7 +506,6 @@ public final class NativeCatalog {
         return e;
     }
 
-    /** 要重启才生效、和「当前」不一样的那几项重启后的值；都一样时是空的。 */
     private JsonObject afterRestart(BaselineData.SetBase b, JsonObject eff) {
         JsonObject o = new JsonObject();
         OverridesSnapshot d = data();
@@ -609,7 +603,6 @@ public final class NativeCatalog {
             try {
                 fitOn = SwServices.terrainFit().defaultFor(h.get()).on();
             } catch (RuntimeException ignored) {
-                // 同摘要
             }
         }
         o.addProperty("fitDefaultOn", fitOn);
@@ -693,14 +686,13 @@ public final class NativeCatalog {
         return o;
     }
 
-    /** 模板 → 权重写成扁平的 weights.<模板ID>，和池记录的路径一样。 */
     public static JsonObject poolWeights(Map<ResourceLocation, Integer> weights) {
         JsonObject o = new JsonObject();
         weights.forEach((t, w) -> o.addProperty(OverridePaths.WEIGHTS + "." + t, w));
         return o;
     }
 
-    /** 重启后权重和现在在用的不一样的模板；现在的读不出来（池编不出 JSON）时不报，免得整池都显示成变了。 */
+    // 现在的读不出来（池编不出 JSON）时不报，免得整池都显示成变了。
     public static Map<ResourceLocation, Integer> poolAfterRestart(Map<ResourceLocation, Integer> live,
                                                                   Map<ResourceLocation, Integer> target) {
         Map<ResourceLocation, Integer> out = new java.util.LinkedHashMap<>();
@@ -741,7 +733,6 @@ public final class NativeCatalog {
         o.add("warnings", warnings);
     }
 
-    /** 给命令和测试用：这个世界上一份详情的 placementJson 就是当前对象编码出来的。 */
     public JsonObject currentPlacementJson(ResourceLocation setId) {
         StructureSet set = setReg.get(setId);
         if (set == null) {
@@ -751,7 +742,6 @@ public final class NativeCatalog {
         return Baseline.encode(set.placement(), ops, setId);
     }
 
-    /** 摘要按 ID 排好，比较「变了哪几条」用。 */
     public Map<ResourceLocation, NativeSetSummary> setSummaryMap() {
         Map<ResourceLocation, NativeSetSummary> m = new TreeMap<>();
         setSummaries().forEach(s -> m.put(s.id(), s));

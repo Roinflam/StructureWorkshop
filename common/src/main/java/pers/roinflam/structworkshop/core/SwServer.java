@@ -3,10 +3,7 @@ package pers.roinflam.structworkshop.core;
 import javax.annotation.Nullable;
 import net.minecraft.server.MinecraftServer;
 
-/**
- * 当前在跑的服务器。开服前第一段设上，停服后最后一段清掉，覆盖的时段和 Forge 的
- * ServerLifecycleHooks.getCurrentServer() 一样：停服过程里（区块排空、各模块收尾）仍然拿得到。
- */
+// 开服前第一段设上，停服后最后一段清掉，覆盖的时段和 Forge 的 ServerLifecycleHooks.getCurrentServer() 一样：停服过程里仍然拿得到
 public final class SwServer {
     private static volatile @Nullable MinecraftServer current;
 

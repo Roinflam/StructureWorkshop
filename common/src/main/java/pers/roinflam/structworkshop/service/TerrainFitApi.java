@@ -5,7 +5,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import pers.roinflam.structworkshop.net.c2s.C2STerrainFitSet;
 
-/** 地形贴合。实现在模组构造时装上。 */
 public interface TerrainFitApi {
     record FitDefault(boolean on, byte reason) {
     }
@@ -15,7 +14,6 @@ public interface TerrainFitApi {
 
     void handleSet(ServerPlayer sender, C2STerrainFitSet msg);
 
-    /** 有人订阅结构库时调（只在这次打开之前没订阅时）。 */
     default void onSubscribe(ServerPlayer player) {
     }
 

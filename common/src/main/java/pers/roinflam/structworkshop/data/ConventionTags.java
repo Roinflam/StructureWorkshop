@@ -4,20 +4,15 @@ import java.util.Map;
 import java.util.Set;
 import javax.annotation.Nullable;
 
-/**
- * Forge 1.20.1 的 forge: 通用标签在 1.21 通用约定（c:，NeoForge 和 Fabric 共用）里叫什么。
- * 群系表和方块表对着 NeoForge 21.1.265 jar 里 data/c/tags 下的文件逐个核过；
- * 同名搬过去的只列在 SAME 里，改了名的列在 RENAMED 里，带 /end、/overworld 这类后缀的按前半段换、后缀照留。
- */
+// Forge 1.20.1 的 forge: 通用标签在 1.21 通用约定（c:，NeoForge 和 Fabric 共用）里叫什么。
+// 同名搬过去的只列在 SAME 里，改了名的列在 RENAMED 里，带 /end、/overworld 这类后缀的按前半段换、后缀照留。
 public final class ConventionTags {
     private static final String FORGE = "forge:";
 
     private static final Set<String> SAME = Set.of(
-            // 群系
             "is_cave", "is_cold", "is_dead", "is_desert", "is_dry", "is_hot", "is_lush", "is_magical", "is_modified",
             "is_mountain", "is_mushroom", "is_plains", "is_plateau", "is_rare", "is_sandy", "is_snowy", "is_spooky",
             "is_swamp", "is_underground", "is_void", "is_wasteland", "is_wet",
-            // 方块
             "barrels", "bookshelves", "chests", "end_stones", "fence_gates", "fences", "glass_panes", "ores",
             "ore_bearing_ground", "ore_rates", "ores_in_ground", "storage_blocks");
 
@@ -50,7 +45,7 @@ public final class ConventionTags {
     private ConventionTags() {
     }
 
-    /** "#forge:X" 或 "forge:X" 换成 c: 的写法（前面的 # 照留）；不是 forge: 的原样返回；forge: 但 1.21 没有对应的返回 null。 */
+    // 不是 forge: 的原样返回；forge: 但 1.21 没有对应的返回 null
     @Nullable
     public static String fromForge(String stored) {
         boolean hash = stored.startsWith("#");

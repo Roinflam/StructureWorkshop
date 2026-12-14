@@ -16,24 +16,17 @@ import pers.roinflam.structworkshop.data.SampleMode;
 import pers.roinflam.structworkshop.data.StructureEntry;
 import pers.roinflam.structworkshop.data.WaterRule;
 
-/**
- * 试放虚影的落点预估（设计 10.3、3.3、5.5）：客户端按「按规则」放置的那套算法估计模板会落在哪、能不能放。
- * 只是估计——服务端试放时用实时地形再判一次，以服务端为准。这里只放纯计算，不碰客户端类，GameTest 能直接测。
- *
- * <p>变换和服务端放置一致（设计 5.6「变换」）：先镜像（LEFT_RIGHT：z → sz−1−z；FRONT_BACK：x → sx−1−x），
- * 再旋转（CW90：(x,z) → (sz−1−z, x)；180：→ (sx−1−x, sz−1−z)；CCW90：→ (z, sx−1−x)），以变换后的最小角为原点。
- */
+// 只是估计，服务端试放时用实时地形再判一次，以服务端为准；纯计算，不碰客户端类，GameTest 能直接测。
+// 变换和服务端放置一致：先镜像再旋转，以变换后的最小角为原点
 public final class GhostMath {
     private GhostMath() {
     }
 
-    /** 旋转后的水平尺寸 {宽(x), 深(z)}：转 90° 时 X / Z 互换。 */
     public static int[] footprint(int sx, int sz, Rotation r) {
         return r == Rotation.CLOCKWISE_90 || r == Rotation.COUNTERCLOCKWISE_90 ? new int[] {sz, sx}
                 : new int[] {sx, sz};
     }
 
-    /** 方块格的变换：模板局部 (x, z) → 放置后相对原点的 (x, z)。 */
     public static int[] transformCell(int x, int z, int sx, int sz, Rotation r, Mirror m) {
         if (m == Mirror.LEFT_RIGHT) {
             z = sz - 1 - z;
@@ -48,7 +41,7 @@ public final class GhostMath {
         };
     }
 
-    /** 连续坐标的同一个变换（顶点用，边界用 sx / sz 而不是 sx−1）。 */
+    // 边界用 sx / sz 而不是 sx−1
     public static float[] transformPoint(float x, float z, int sx, int sz, Rotation r, Mirror m) {
         if (m == Mirror.LEFT_RIGHT) {
             z = sz - z;
@@ -63,13 +56,11 @@ public final class GhostMath {
         };
     }
 
-    /** 把模型空间（模板局部坐标）变到放置后的局部坐标（原点在变换后的最小角）的矩阵。 */
     public static Matrix4f placementMatrix(int sx, int sz, Rotation r, Mirror m) {
         float[] o = transformPoint(0, 0, sx, sz, r, m);
         float[] ex = transformPoint(1, 0, sx, sz, r, m);
         float[] ez = transformPoint(0, 1, sx, sz, r, m);
         Matrix4f mat = new Matrix4f();
-        // 列主序：第 0 列是 x 轴的像，第 2 列是 z 轴的像，第 3 列是平移
         mat.m00(ex[0] - o[0]).m02(ex[1] - o[1]);
         mat.m20(ez[0] - o[0]).m22(ez[1] - o[1]);
         mat.m11(1f);
@@ -83,10 +74,7 @@ public final class GhostMath {
         return m != Mirror.NONE;
     }
 
-    /**
-     * 取样点（设计 3.3）：足迹最长边 ≤ 32 时四角 + 中心（5 个）；≤ 96 时再加四边中点（9 个）；
-     * 更大时 3×3 网格 + 四个四分点（13 个）。第一个总是中心。坐标是世界方块坐标。
-     */
+    // 足迹最长边 ≤ 32 取四角 + 中心，≤ 96 再加四边中点，更大用 3×3 网格 + 四个四分点；第一个总是中心
     public static List<int[]> samplePoints(int minX, int minZ, int w, int d) {
         int x1 = minX + w - 1, z1 = minZ + d - 1;
         int cx = minX + (w - 1) / 2, cz = minZ + (d - 1) / 2;
@@ -114,7 +102,7 @@ public final class GhostMath {
         return out;
     }
 
-    /** 各取样点合成一个高度；values[0] 是中心。 */
+    // values[0] 是中心
     public static int compose(int[] values, SampleMode mode) {
         switch (mode) {
             case LOWEST -> {
@@ -144,7 +132,6 @@ public final class GhostMath {
         }
     }
 
-    /** 地形查询：实地顶上第一格的 y（不含水）、它上面连着的水深；没加载返回 {@link #UNLOADED}。 */
     public interface Columns {
         int UNLOADED = Integer.MIN_VALUE;
 
@@ -152,7 +139,7 @@ public final class GhostMath {
 
         int waterDepth(int x, int z);
 
-        /** 维度最低高度（地面低于它 + 1 视为没有地面）。 */
+        // 地面低于它 + 1 视为没有地面
         int minBuildHeight();
 
         int seaLevel();
@@ -161,10 +148,7 @@ public final class GhostMath {
         boolean hasCeiling();
     }
 
-    /**
-     * 预估结果：原点（变换后最小角）、基准 Y、合成前的起伏、能不能放和不能放的原因。
-     * approximate 为真表示这个高度模式在客户端只能粗估（地下、洞穴：服务端在区间里随机 / 往下扫）。
-     */
+    // approximate 为真表示这个高度模式在客户端只能粗估（地下、洞穴：服务端在区间里随机 / 往下扫）
     public record Landing(BlockPos origin, int baseY, int width, int depth, List<RejectReason> problems,
                           boolean approximate) {
         public boolean ok() {
@@ -172,16 +156,13 @@ public final class GhostMath {
         }
     }
 
-    /**
-     * 按「按规则」的落点算法预估：以 (centerX, centerZ) 为水平中心，按位置规则取基准 Y，
-     * origin.y = 基准 Y − effectiveSink + yOffset。hitY 是准星对着的方块的 y（地下、洞穴模式拿它粗估）。
-     */
+    // hitY 是准星对着的方块的 y，地下、洞穴模式拿它粗估
     public static Landing estimate(StructureEntry entry, Rotation rotation, int centerX, int hitY, int centerZ,
                                    Columns cols) {
         if (entry.placeCount() <= 1) {
             return estimateOne(entry, rotation, centerX, hitY, centerZ, cols);
         }
-        // 「放在」多选（设计 3.3a）：按列表顺序挨个估，第一种放得下的就用（服务端试放也按这个顺序）；都不行显示第一种的。
+        // 「放在」多选：按列表顺序挨个估，第一种放得下的就用（服务端试放也按这个顺序）；都不行显示第一种的。
         // 地下、洞穴只能按准星粗估、永远算放得下，排在前面会把后面几种遮住：先看能真算的几种，都不行再用粗估的
         Landing first = null;
         Landing rough = null;
@@ -290,10 +271,7 @@ public final class GhostMath {
         return new Landing(new BlockPos(minX, originY, minZ), base, w, d, List.copyOf(problems), approximate);
     }
 
-    /**
-     * 未应用的草稿补丁写成 C2STestPlace 的 changesJson（和 C2SEntryEdit 同格式：路径 → 新值的一层对象）。
-     * template.* 是只读字段，不发；没有剩下的返回 null（表示按已存参数试放）。
-     */
+    // 格式同 C2SEntryEdit；template.* 是只读字段，不发；没有剩下的返回 null，表示按已存参数试放
     @Nullable
     public static String changesJson(@Nullable Map<String, JsonElement> changes) {
         if (changes == null || changes.isEmpty()) {
@@ -308,12 +286,10 @@ public final class GhostMath {
         return o.size() == 0 ? null : o.toString();
     }
 
-    /** 滚轮一格转 90°：向上顺时针。 */
     public static Rotation rotate(Rotation r, double scroll) {
         return scroll > 0 ? r.getRotated(Rotation.CLOCKWISE_90) : r.getRotated(Rotation.COUNTERCLOCKWISE_90);
     }
 
-    /** Ctrl + 滚轮在三种镜像间轮换。 */
     public static Mirror cycleMirror(Mirror m, double scroll) {
         Mirror[] all = {Mirror.NONE, Mirror.LEFT_RIGHT, Mirror.FRONT_BACK};
         int i = m.ordinal();

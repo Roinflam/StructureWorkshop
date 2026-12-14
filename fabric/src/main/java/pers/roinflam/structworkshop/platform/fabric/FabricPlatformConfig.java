@@ -33,10 +33,8 @@ import pers.roinflam.structworkshop.platform.ConfigReloadResult;
 import pers.roinflam.structworkshop.platform.Platform;
 import pers.roinflam.structworkshop.platform.PlatformConfig;
 
-/**
- * 内嵌配置库（Forge Config API Port 21）照搬了 NeoForge 的 ConfigTracker，重读和 NeoForge 版一样走它的 loadConfig
- * （读档、补正并备份、套用、发 reloading 回调）。它不公开，这里反射调它，各模块原有的热改处理照常跑。
- */
+// 内嵌配置库（Forge Config API Port 21）照搬了 NeoForge 的 ConfigTracker，重读和 NeoForge 版一样走它的 loadConfig；
+// 它不公开，这里反射调它，各模块原有的热改处理照常跑
 public final class FabricPlatformConfig implements PlatformConfig {
     private static final Logger LOGGER = LogUtils.getLogger();
     @Nullable
@@ -115,7 +113,6 @@ public final class FabricPlatformConfig implements PlatformConfig {
         }
     }
 
-    /** 每个键现在的值，键是「节.键」。 */
     private static Map<String, Object> values() {
         Map<String, Object> out = new LinkedHashMap<>();
         walk(SwConfig.SPEC.getValues(), "", out);

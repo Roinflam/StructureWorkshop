@@ -36,18 +36,11 @@ import pers.roinflam.structworkshop.data.SimpleMappings;
 import pers.roinflam.structworkshop.data.SimplePlace;
 import pers.roinflam.structworkshop.data.StructureEntry;
 
-/**
- * 从选区保存结构（设计 6.3）：校验（选区、维度、尺寸、ID、重名）→ 抓取（6.2，报进度）→ IO 线程写一对文件
- * （覆盖时旧模板进 history）→ 主线程更新库、发布快照 → 回结果。
- *
- * <p>重名只看名称（去掉首尾空白、忽略大小写）：ASK 时回 NAME_TAKEN（id 是同名的那个结构）+ 建议的新 ID；
- * OVERWRITE 只换表单点名、且名称相同的那个结构的模板，保留生成设置；RENAME 自动用建议 ID、名字加「 (2)」。
- * ID 被名称不同的结构占着时不算重名，直接换一个没人用的 ID（编号式的取下一个号）。
- */
+// 重名只看名称（去掉首尾空白、忽略大小写）：ASK 时回 NAME_TAKEN（id 是同名的那个结构）和建议的新 ID；OVERWRITE 只换表单点名、且名称相同的那个结构的模板，保留生成设置；RENAME 自动用建议 ID、名字加「 (2)」。
+// ID 被名称不同的结构占着时不算重名，直接换一个没人用的 ID（编号式的取下一个号）。
 public final class SaveService {
     private static final Logger LOGGER = LogUtils.getLogger();
 
-    /** 出错的是哪一步。 */
     public enum FailStep {
         CAPTURE("capture"), WRITE("write"), READBACK("readback");
 
@@ -58,10 +51,7 @@ public final class SaveService {
         }
     }
 
-    /**
-     * 保存的结果，前四项原样对应 S2CSaveResult。读写出错时 status 仍是 IO_ERROR，
-     * step 说明是哪一步、detail 是简短原因（异常类型和消息）；不出错时两者为 null 和空串。
-     */
+    // 读写出错时 status 仍是 IO_ERROR，step 说明是哪一步、detail 是简短原因（异常类型和消息）；不出错时两者为 null 和空串
     public record Outcome(SaveStatus status, String id, String suggestedId, List<FieldError> errors,
                           @Nullable FailStep step, String detail) {
         public Outcome(SaveStatus status, String id, String suggestedId, List<FieldError> errors) {
@@ -76,10 +66,8 @@ public final class SaveService {
             return new Outcome(SaveStatus.IO_ERROR, id, "", List.of(), step, cause == null ? "" : describe(cause));
         }
 
-        /**
-         * 发给客户端的 errors。SaveStatus 在包里按序号写，新加枚举值老客户端会解码失败断线，
-         * 所以哪一步、什么原因放成一条 FieldError：老客户端对 IO_ERROR 不看 errors，照旧显示「写文件失败」。
-         */
+        // SaveStatus 在包里按序号写，新加枚举值老客户端会解码失败断线，
+        // 所以哪一步、什么原因放成一条 FieldError：老客户端对 IO_ERROR 不看 errors，照旧显示「写文件失败」。
         public List<FieldError> wireErrors() {
             if (step == null) {
                 return errors;
@@ -92,7 +80,7 @@ public final class SaveService {
         }
     }
 
-    /** 原因最多留这么长：要塞进聊天栏一行半，长了反而看不清。完整的栈在日志里。 */
+    // 要塞进聊天栏一行半，长了反而看不清；完整的栈在日志里
     static final int DETAIL_MAX = 160;
 
     private final Library lib;
@@ -101,23 +89,19 @@ public final class SaveService {
         this.lib = lib;
     }
 
-    /** 命令保存（/sw save &lt;id&gt; [name]）用的表单：全是默认值、停用、不带实体。 */
     public static SaveForm commandForm(String id, String name) {
         return commandForm(id, name, EntityFilter.NONE);
     }
 
-    /** 命令保存（/sw save &lt;id&gt; [entities &lt;档&gt;] [name]）：除实体那一档以外全是默认值、停用。 */
     public static SaveForm commandForm(String id, String name, EntityFilter entities) {
         return new SaveForm(id, name, "", "", List.of(), CaptureAir.SMART, entities, List.of(), true, -1,
                 ConflictPolicy.ASK, false, Rarity.NORMAL, SimplePlace.SURFACE, List.of(), List.of());
     }
 
-    /**
-     * 提交保存。reply 一定会在主线程回调一次（同步能判断的失败当场回）；progress 在抓取期间按百分比回调。
-     */
+    // reply 一定会在主线程回调一次（同步能判断的失败当场回）
     public void save(ServerPlayer player, SaveForm rawForm, DoubleConsumer progress, Consumer<Outcome> reply) {
-        // 分类键要合规：只有空白算未分类，自建名去掉首尾空白（设计 15.2）。覆盖保存只换模板、
-        // 保留原结构的分类，表单里的分类用不上，不合规（旧数据里的 @Home 之类）也按未分类放过
+        // 分类键要合规：只有空白算未分类，自建名去掉首尾空白。
+        // 覆盖保存只换模板、保留原结构的分类，表单里的分类用不上，不合规（旧数据里的 @Home 之类）也按未分类放过
         var category = CategoryKeys.valueOf(rawForm.category());
         if (category.isEmpty() && rawForm.conflict() != ConflictPolicy.OVERWRITE) {
             reply.accept(new Outcome(SaveStatus.INVALID, rawForm.id(), "",
@@ -171,8 +155,7 @@ public final class SaveService {
         String byName = store.findByName(name, null);
         boolean idTaken = store.contains(id) || store.isBusy(id);
         String overwrite = null;
-        // 「ID 撞了」和「名称撞了」分开处理：ID 是编号、名字不同的已有结构跟这次保存毫无关系，
-        // 自动换一个没人用的 ID 就行，绝不能问「要不要覆盖它」（客户端没拿到列表时编出来的号常常撞）。
+        // 「ID 撞了」和「名称撞了」分开处理：ID 是编号、名字不同的已有结构跟这次保存毫无关系，自动换一个没人用的 ID 就行，绝不能问「要不要覆盖它」（客户端没拿到列表时编出来的号常常撞）。
         // 只有名称相同才算重名，NAME_TAKEN 回的 id 一定是那个同名结构。
         switch (form.conflict()) {
             case ASK -> {
@@ -281,12 +264,10 @@ public final class SaveService {
         return Outcome.failed(FailStep.CAPTURE, id, cause);
     }
 
-    /** 写文件这一步的异常：读回校验没过单独算，其余都是写出错。 */
     static Outcome writeFailed(String id, Throwable e) {
         return Outcome.failed(e instanceof EntryOps.ReadbackException ? FailStep.READBACK : FailStep.WRITE, id, e);
     }
 
-    /** 「类型: 消息」，有更深的根因时接在后面，截到 {@link #DETAIL_MAX}。 */
     public static String describe(Throwable e) {
         String s = e instanceof EntryOps.ReadbackException rb ? rb.getMessage() : brief(e);
         Throwable root = e;
@@ -303,10 +284,7 @@ public final class SaveService {
         return s.length() <= DETAIL_MAX ? s : s.substring(0, DETAIL_MAX - 1) + "…";
     }
 
-    /**
-     * 读选区、写文件、读回校验三步出错时给玩家看的一行：哪一步、简短原因、看日志。别的结果返回 null。
-     * 保存框关掉以后只剩一条「写文件失败」的通知，所以界面保存也往聊天栏发这一行；命令保存直接回这一行。
-     */
+    // 保存框关掉以后只剩一条「写文件失败」的通知，所以界面保存也往聊天栏发这一行；命令保存直接回这一行
     public static @Nullable Component failureLine(Outcome o) {
         if (o.step() == null) {
             return null;
@@ -350,7 +328,6 @@ public final class SaveService {
         return new StructureEntry.TemplateInfo("0000000000000000", size, 0, 0, 0, air, 0, List.of(), List.of());
     }
 
-    /** 新结构的参数：默认值 → 套表单（稀有度、放在哪、维度、群系、嵌入层数、开关） → 名称、作者。 */
     static StructureEntry entryFor(String id, String name, SaveForm form, StructureEntry.TemplateInfo info,
                                    ServerLevel level, String by, Instant now) {
         StructureEntry base = StructureEntry.defaults(id, info, level.dimension(), by, now);
@@ -425,11 +402,11 @@ public final class SaveService {
                                     r.groundLayer());
                             int[] dropped = new int[1];
                             StructureEntry e = lib.edits.commit(id, cur -> {
-                                // 换了模板：坐标已经不是容器的单设去掉（设计 15.3）
+                                // 换了模板：坐标已经不是容器的单设去掉
                                 StructureEntry next = LibraryStore.withTemplatePruned(cur, info);
                                 dropped[0] = cur.loot().overrides().size() - next.loot().overrides().size();
                                 if (form.sink() != cur.position().sink()) {
-                                    // 嵌入深度跟模板走：「放在」多选时每种放法一起改（设计 3.3a）
+                                    // 嵌入深度跟模板走：「放在」多选时每种放法一起改
                                     List<StructureEntry.PlaceOption> all = new ArrayList<>();
                                     for (StructureEntry.PlaceOption o : next.places()) {
                                         StructureEntry.PositionRules p = o.position();
@@ -462,7 +439,6 @@ public final class SaveService {
         }
     }
 
-    /** 保存后的聊天提示：会怎么出现、去掉了几个命令方块、太大不会自然生成。 */
     private static void announce(ServerPlayer player, StructureEntry e, RegionCapturer.Result r) {
         String name = e.meta().name();
         if (e.enabled()) {
@@ -483,7 +459,6 @@ public final class SaveService {
         }
     }
 
-    /** 测试用：不经过选区，直接抓一个框（给抓取测试拿结果）。 */
     public @Nullable RegionCapturer.Job captureBox(ServerLevel level, BlockPos a, BlockPos b,
                                                     RegionCapturer.Options opts,
                                                     java.util.function.BiConsumer<RegionCapturer.Result,

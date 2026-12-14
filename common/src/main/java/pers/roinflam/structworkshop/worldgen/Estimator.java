@@ -24,14 +24,9 @@ import pers.roinflam.structworkshop.data.RejectReason;
 import pers.roinflam.structworkshop.data.StructureEntry;
 import pers.roinflam.structworkshop.service.CancelToken;
 
-/**
- * 在当前世界抽样估算实际密度和失败原因（设计 6.5，P1）。
- * <p>
- * 枚举窗口（默认 2048×2048 格）里这个条目的全部网格候选，草稿替换掉同 ID 的已存条目一起参与重叠裁决，
- * 每个候选完整跑一遍「自然生成会怎么判」（{@link Judge}），按被拒的那一步计数；OVERLAP 单列，就是「被自家其它结构挤掉」。
- * 候选太多（worldgen.estimateMaxCandidates）时按固定种子随机抽一部分再按比例放大。
- * 在低优先级线程上跑，每 250 ms 回报一次进度，可以取消；进度和结果都在主线程交出去。
- */
+// 枚举窗口（默认 2048×2048 格）里这个条目的全部网格候选，草稿替换掉同 ID 的已存条目一起参与重叠裁决，每个候选完整跑一遍 Judge，按被拒的那一步计数；OVERLAP 单列，就是被自家其它结构挤掉。
+// 候选太多（worldgen.estimateMaxCandidates）时按固定种子随机抽一部分再按比例放大。
+// 在低优先级线程上跑，每 250 ms 回报一次进度，可以取消；进度和结果都在主线程交出去
 public final class Estimator {
     private static final Logger LOGGER = LogUtils.getLogger();
     static final int DEFAULT_WINDOW = 2048;
@@ -79,10 +74,7 @@ public final class Estimator {
         return out;
     }
 
-    /**
-     * 不经过 ServerLevel：拿现成的生成上下文和快照里的条目直接算（窗口是区块坐标、两端都含）。
-     * 手建的固定种子世界上核对估算和逐区块判定一致时用。
-     */
+    // 手建的固定种子世界上核对估算和逐区块判定一致时用；窗口是区块坐标、两端都含
     public static EstimateResult estimateIn(LevelRegistry.LevelInfo li, GenSnapshot snap, String id, int cx0, int cz0,
                                             int cx1, int cz1, int max) {
         GenSnapshot.DimIndex dim = snap.dim(li.dim());
@@ -94,7 +86,6 @@ public final class Estimator {
         }, new CancelToken());
     }
 
-    /** 在当前线程上算完。窗口是区块坐标、两端都含。 */
     static EstimateResult run(WorldgenServiceImpl.DraftContext ctx, int cx0, int cz0, int cx1, int cz1, int max,
                               Consumer<EstimateResult> progress, CancelToken cancel) {
         GenEntry e = ctx.entry();
@@ -183,10 +174,6 @@ public final class Estimator {
         return result(1f, true, sampled, total, passed, rejects, scale, areaBlocks, nearestD2, points, hints);
     }
 
-    /**
-     * 估算结果卡片上的提示：avoid 里有本维度根本不会生成的结构集（判定时直接跳过，见 CandidateResolver.avoidOk）；
-     * 地下 / 洞穴按维度自动区间、而这个维度算不出区间只能用兜底区间（末地这类大多是虚空的维度）。
-     */
     static List<Component> hints(WorldgenServiceImpl.DraftContext ctx) {
         GenEntry e = ctx.entry();
         LevelRegistry.LevelInfo li = ctx.li();

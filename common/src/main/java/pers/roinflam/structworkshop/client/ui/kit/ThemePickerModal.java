@@ -13,14 +13,8 @@ import pers.roinflam.structworkshop.client.ui.theme.Ui;
 import pers.roinflam.structworkshop.client.ui.theme.UiThemeId;
 import pers.roinflam.structworkshop.client.ui.theme.Variant;
 
-/**
- * 界面主题对话框（规格 6.2，工坊的样子）：普通弹窗外壳，四行单选卡（圆点 + 名字 + 一句说明），现在用着的那套行尾挂中性小标
- * 「使用中」，还没做好的几套整行变淡、行尾写「尚未完成」、点不了。「完成」才换（先关自己再换，免得开着的框自己换皮）；
- * 双击一行 = 选中并完成；Esc / 取消不换；选的就是现在这套只关窗口（开着对话框时配置被热改过的除外，见 {@link #done}）。
- *
- * <p>「使用中」标的是实际在画的那套（{@link Skins#current()}）：配置写的是还没做好的图册时退回工坊，「使用中」和圆点都在工坊上；
- * 这时直接点「完成」只关窗口，不把配置改成工坊（等图册做好了照样换过去）。
- */
+// 「完成」才换：先关自己再换，免得开着的框自己换皮；选的就是现在这套只关窗口（开着对话框时配置被热改过的除外，见 done）。
+// 「使用中」标的是实际在画的那套（Skins.current()）：配置写的是还没做好的图册时退回工坊，这时直接点「完成」只关窗口，不把配置改成工坊。
 public final class ThemePickerModal extends SwModal {
     private static final float ROW_H = 30f;
     private static final float ROW_GAP = 4f;
@@ -61,15 +55,12 @@ public final class ThemePickerModal extends SwModal {
         }
     }
 
-    /** 图册的小册子：一行 26 高、行间不留空，「正在用」是行尾一行褪色墨字，没有底下那行说明（原型 5 的主题册子）。 */
     private static final float BOOK_ROW_H = 26f, BOOK_PAD = 4f, BOOK_LINE = 10f;
 
     private static boolean book() {
         return Ui.skin() instanceof pers.roinflam.structworkshop.client.ui.theme.BookSkin;
     }
 
-    /** 进度主题：四个进度，一行 26、行间 4，没有底下那行说明（原型 10 的 rTheme）。 */
-    /** 经典菜单：照结构行的格式，36 高、内边距 2、图标 32、字从 38 起，两行 y = 9 / 20（原型 6 的界面主题窗口）。 */
     private static final float PLAIN_ROW_H = 36f, PLAIN_PAD = 2f, PLAIN_TEXT_X = 38f, PLAIN_LINE1 = 9f,
             PLAIN_LINE2 = 20f, PLAIN_SCROLL = 6f;
     private static final java.util.Map<String, ItemStack> ICONS = new java.util.HashMap<>();
@@ -90,7 +81,6 @@ public final class ThemePickerModal extends SwModal {
         return Ui.skin() instanceof pers.roinflam.structworkshop.client.ui.theme.AdvancementSkin;
     }
 
-    /** 名称一列取四套里最宽的那个，说明从同一列起。 */
     private static float nameColumn() {
         float w = 0f;
         for (UiThemeId id : UiThemeId.values()) {
@@ -124,7 +114,6 @@ public final class ThemePickerModal extends SwModal {
         }
     }
 
-    /** 一行单选卡。 */
     @Override
     protected boolean bareHeader() {
         return true;
@@ -135,7 +124,6 @@ public final class ThemePickerModal extends SwModal {
         return advancement();
     }
 
-    /** 原型主题对话框的行一直给滚动条留位。 */
     @Override
     protected boolean fillsWidth() {
         return false;
@@ -182,7 +170,6 @@ public final class ThemePickerModal extends SwModal {
 
         @Override
         public boolean keyPressed(int key, int scan, int mods) {
-            // Space 选中这一行（Enter 交给弹窗当「完成」）
             if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_SPACE && interactive()) {
                 chosen = id;
                 return true;
@@ -198,7 +185,6 @@ public final class ThemePickerModal extends SwModal {
             return book() || advancement() ? BOOK_ROW_H : ROW_H;
         }
 
-        /** 选择世界那样的行：32 图标、名字和灰字说明两行，选中黑底白框，「正在用」灰字在名字行右端。 */
         private void drawPlain(GuiGraphics g, float x, float y, float w, float h, boolean sel) {
             try (UiBatch b = UiBatch.begin(g)) {
                 PartState ps = partState(hoverAmount(), 0f).withSelected(sel);
@@ -246,7 +232,7 @@ public final class ThemePickerModal extends SwModal {
             float w = fw();
             float h = fh();
             if (plainRows()) {
-                // 原型列表 270 宽，行右边给滚动条让出 6（原版选择世界的列表）
+                // 行右边给滚动条让出 6，同原版选择世界的列表
                 drawPlain(g, x, y, w - PLAIN_SCROLL, h, sel);
                 return;
             }

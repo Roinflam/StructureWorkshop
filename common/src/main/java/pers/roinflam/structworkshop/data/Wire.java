@@ -8,15 +8,12 @@ import java.util.Map;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
-/**
- * 网络编码的小工具：带长度上限的列表、包围盒。
- * 上限在写端和读端都查，超了写端抛 EncoderException、读端抛 DecoderException，不会悄悄截断。
- */
+// 上限在写端和读端都查，超了写端抛 EncoderException、读端抛 DecoderException，不会悄悄截断
 public final class Wire {
     private Wire() {
     }
 
-    // 1.21.1 原版删了 FriendlyByteBuf.Writer / Reader，换成自己的；签名和原来一样，调用处传的 lambda、方法引用不用动
+    // 1.21.1 原版删了 FriendlyByteBuf.Writer / Reader，这里自己补，签名不变，调用处不用动
     @FunctionalInterface
     public interface Writer<T> {
         void write(FriendlyByteBuf buf, T value);
@@ -78,10 +75,7 @@ public final class Wire {
         buf.writeVarInt(box.maxZ());
     }
 
-    /**
-     * 读枚举，序号越界抛 DecoderException。原版 readEnum 越界抛的是数组越界异常，
-     * 和别的解码错误不是一类，读端统一走这里。写端照用原版 writeEnum。
-     */
+    // 原版 readEnum 序号越界抛的是数组越界异常，和别的解码错误不是一类，读端统一走这里
     public static <E extends Enum<E>> E readEnum(FriendlyByteBuf buf, Class<E> type) {
         int i = buf.readVarInt();
         E[] all = type.getEnumConstants();
@@ -91,7 +85,7 @@ public final class Wire {
         return all[i];
     }
 
-    /** 截到 max 个字符，给服务端发出去的显示用字符串（文件名、缺失方块原名）兜底，免得写端抛异常。 */
+    // 给服务端发出去的显示用字符串（文件名、缺失方块原名）兜底，免得写端抛异常
     public static String clip(String s, int max) {
         return s.length() > max ? s.substring(0, max) : s;
     }

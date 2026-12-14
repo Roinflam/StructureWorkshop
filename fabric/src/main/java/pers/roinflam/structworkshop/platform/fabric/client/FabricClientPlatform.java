@@ -46,7 +46,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
 import pers.roinflam.structworkshop.platform.ClientPlatform;
 
-/** Fabric 上登记都能在客户端初始化时直接交给 Fabric API，不用像 Forge 那样攒到注册事件里。 */
 public final class FabricClientPlatform implements ClientPlatform {
     private static final TextureAtlasSprite[] NO_SPRITES = new TextureAtlasSprite[0];
     private static volatile boolean spriteHandleChecked;
@@ -152,14 +151,12 @@ public final class FabricClientPlatform implements ClientPlatform {
             Object instance = api.getField("INSTANCE").get(null);
             return MethodHandles.publicLookup().findVirtual(api, "markSpriteActive", type).bindTo(instance);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) {
-            // 换下一个
         }
         for (String name : new String[]{"net.caffeinemc.mods.sodium.client.render.texture.SpriteUtil",
                 "me.jellysquid.mods.sodium.client.render.texture.SpriteUtil"}) {
             try {
                 return MethodHandles.publicLookup().findStatic(Class.forName(name), "markSpriteActive", type);
             } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) {
-                // 换下一个
             }
         }
         return null;

@@ -210,6 +210,8 @@
   "structworkshop.ui.theme.advancement.desc": "Marcos de ventana de avance",
   "structworkshop.ui.theme.workshop": "Taller",
   "structworkshop.ui.theme.workshop.desc": "Carbón con borde de cobre",
+  "structworkshop.ui.theme.moonlit": "Píxeles de luna",
+  "structworkshop.ui.theme.moonlit.desc": "Vista de ventana en píxeles que alterna atardecer y noche de luna",
   "structworkshop.ui.theme.current": "En uso",
   "structworkshop.ui.theme.not_ready": "No listo",
   "structworkshop.ui.theme.not_ready_tip": "Este tema aún no está terminado. Sólo el Taller está disponible por ahora.",

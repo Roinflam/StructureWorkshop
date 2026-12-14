@@ -11,11 +11,7 @@ import pers.roinflam.structworkshop.data.RemapAction;
 import pers.roinflam.structworkshop.data.RemapRule;
 import pers.roinflam.structworkshop.net.s2c.S2CRemapProbe;
 
-/**
- * 缺失方块处理界面背后的数据（设计 15.4「整批导入、命令导入的默认规则」、规格 7.3）：每种缺失方块选保留 / 换成 / 清空，
- * 初始值取探测回来的记住的规则。生成的规则表带上列出的每一种（保留的写 null，服务端靠它忘掉旧规则）。
- * 只是数据，不碰客户端类，GameTest 直接测。
- */
+// 生成的规则表带上列出的每一种，保留的写 null，服务端靠它忘掉旧规则
 public final class RemapDraft {
     public record Row(String name, int blocks, int sources, RemapRule remembered, RemapRule choice) {
         public boolean changed() {
@@ -23,7 +19,6 @@ public final class RemapDraft {
         }
     }
 
-    /** 底下的统计：N 种替换、M 种清空、K 种保留；blocks 是列出的各种格数之和，more 是没列出的种数。 */
     public record Stats(int replaced, int voided, int kept, long blocks, int more) {
     }
 
@@ -48,7 +43,6 @@ public final class RemapDraft {
         return kinds.size();
     }
 
-    /** 没有任何缺失方块（列出的和没列出的都没有）：导入框直接导、不带规则。 */
     public boolean empty() {
         return kinds.isEmpty() && moreKinds == 0;
     }
@@ -116,7 +110,6 @@ public final class RemapDraft {
         }
     }
 
-    /** 回到探测时记住的规则。 */
     public void reset() {
         for (int i = 0; i < kinds.size(); i++) {
             choice[i] = kinds.get(i).remembered();
@@ -150,7 +143,6 @@ public final class RemapDraft {
         return new Stats(r, v, k, blocks, moreKinds);
     }
 
-    /** 列出的每一种和它现在的选择，按列表顺序。 */
     public Map<String, RemapRule> rules() {
         Map<String, RemapRule> out = new LinkedHashMap<>();
         for (int i = 0; i < kinds.size(); i++) {
@@ -159,12 +151,10 @@ public final class RemapDraft {
         return out;
     }
 
-    /** 发给服务端的规则表；保留的写成 null。 */
     public String rulesJson() {
         return RemapRule.toJson(rules());
     }
 
-    /** 服务端回 INVALID_RULE 时标出是哪一行（界面画红）；改了那一行自动清掉。 */
     public void markInvalid(@Nullable String name) {
         invalid = name == null || name.isEmpty() ? null : name;
     }

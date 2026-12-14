@@ -7,7 +7,6 @@ import net.minecraft.resources.ResourceLocation;
 import pers.roinflam.structworkshop.client.ui.kit.SwScreen;
 import pers.roinflam.structworkshop.data.LookupKind;
 
-/** 结构集选择器（「远离这些结构集」用）：列表来自 {@code C2SLookup STRUCTURE_SETS}，数量是集里的结构数。 */
 final class StructureSetPicker {
     private StructureSetPicker() {
     }

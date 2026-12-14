@@ -43,7 +43,7 @@ import pers.roinflam.structworkshop.net.s2c.S2CNativeState;
 import pers.roinflam.structworkshop.net.s2c.S2CNativeTemplates;
 import pers.roinflam.structworkshop.net.s2c.S2CRequestFailed;
 
-/** 客户端的游戏内结构缓存。不引用 net.minecraft.client.*，GameTest 里能直接喂包测。 */
+// 不引用 net.minecraft.client.*，GameTest 里能直接喂包测
 public final class NativeClientState {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final NativeClientState INSTANCE = new NativeClientState();
@@ -54,7 +54,6 @@ public final class NativeClientState {
         }
     }
 
-    /** 一个结构的模板清单，各页攒齐后的样子。 */
     public record Templates(@Nullable ResourceLocation structure, String query,
                             pers.roinflam.structworkshop.data.ContentClass klass, int total,
                             List<NativeTemplateInfo> items, boolean complete) {
@@ -78,7 +77,6 @@ public final class NativeClientState {
     private final Set<Key> detailLoading = new HashSet<>();
     private final Set<Key> detailStale = new HashSet<>();
     private final Map<Key, NativeDraft> drafts = new HashMap<>();
-    /** 冲突回包：界面弹框用，处理完由界面清掉。 */
     private final Map<Key, S2CNativeEditResult> conflicts = new HashMap<>();
 
     private final Map<String, Templates> templates = new HashMap<>();
@@ -119,8 +117,6 @@ public final class NativeClientState {
             }
         }
     }
-
-    // ---- 读 ----
 
     public Collection<NativeStructureSummary> structures() {
         return structures.values();
@@ -266,8 +262,6 @@ public final class NativeClientState {
         return templates.get(templateKey(structure, query));
     }
 
-    // ---- 发请求 ----
-
     private int send(IntFunction<Object> msg, Consumer<Object> reply) {
         if (offline) {
             return 0;
@@ -284,14 +278,13 @@ public final class NativeClientState {
         fire();
     }
 
-    /** 切到「游戏内结构」时调；已经有一份就不重取（改动靠推送跟上），除非界面关过、漏了推送。 */
+    // 已经有一份就不重取（改动靠推送跟上），除非界面关过、漏了推送
     public void ensureList() {
         if ((!loaded || listStale) && !loading) {
             requestList();
         }
     }
 
-    /** 结构库界面重新打开时调：下一次 ensureList 重取清单，清单到了详情也跟着算过期。 */
     public void markListStale() {
         if (loaded) {
             listStale = true;
@@ -317,16 +310,12 @@ public final class NativeClientState {
         fire();
     }
 
-    /** 没有或过期了才取。 */
     public void ensureDetail(Key k) {
         if ((!details.containsKey(k) || detailStale.contains(k)) && !detailLoading.contains(k)) {
             requestDetail(k);
         }
     }
 
-    /**
-     * 提交一条草稿。done 收到回包（含失败）；没有改动、没有草稿时直接返回 false。
-     */
     public boolean submit(Key k, boolean force, Consumer<S2CNativeEditResult> done) {
         NativeDraft d = drafts.get(k);
         if (d == null || !d.dirty() || d.submitting()) {
@@ -375,9 +364,7 @@ public final class NativeClientState {
         });
     }
 
-    /**
-     * 取模板清单，各页连着取、攒齐了再回调；有缓存且不要求刷新时直接回调缓存。structure 为空 = 按模板 ID 查找。
-     */
+    // 各页连着取、攒齐了再回调；structure 为空表示按模板 ID 查找
     public void requestTemplates(@Nullable ResourceLocation structure, String query, boolean refresh,
                                  Consumer<Templates> done) {
         String key = templateKey(structure, query);
@@ -433,7 +420,6 @@ public final class NativeClientState {
         fire();
     }
 
-    /** 模板改了状态（拿进库、顶替、撤销）之后清掉缓存，下次进内容页重取。 */
     public void invalidateTemplates(@Nullable ResourceLocation structure) {
         templates.keySet().removeIf(k -> k.startsWith(structure == null ? "?" : structure + "?"));
     }
@@ -453,8 +439,6 @@ public final class NativeClientState {
             fire();
         }
     }
-
-    // ---- 回包 ----
 
     public void onNativeList(S2CNativeList m) {
         if (m.page() == 0) {
@@ -586,7 +570,7 @@ public final class NativeClientState {
     }
 
     public void onNativeTemplates(S2CNativeTemplates m) {
-        // 同上：没人等的模板页不收
+        // 没人等的模板页不收
     }
 
     public void reset() {
@@ -612,7 +596,6 @@ public final class NativeClientState {
         fire();
     }
 
-    /** 下一次打开结构库时切到「游戏内结构」。 */
     public void requestNativeSource() {
         openNative = true;
     }
@@ -622,8 +605,6 @@ public final class NativeClientState {
         openNative = false;
         return v;
     }
-
-    // ---- 测试用 ----
 
     public void putDetailForTest(NativeDetail d) {
         details.put(new Key(d.kind(), d.id()), d);

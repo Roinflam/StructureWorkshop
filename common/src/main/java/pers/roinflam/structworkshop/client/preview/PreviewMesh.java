@@ -20,17 +20,12 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.lwjgl.opengl.GL11;
 
-/**
- * 一个烘焙好的预览网格（设计 10.6）：完整模型是五个方块层各一个 VertexBuffer，简化档是一个 POSITION_COLOR 的
- * VertexBuffer，外框档什么缓冲都没有。另外带着半透明排序状态、要每帧单独画的动画方块、计数和详细程度。
- *
- * <p>VertexBuffer 只能在渲染线程建、画、关；{@link PreviewCache} 负责到时候关掉，关掉后 {@link #closed()} 为真，
- * 拿着它的控件下一帧会重新要一份。
- */
+// VertexBuffer 只能在渲染线程建、画、关；PreviewCache 负责到时候关掉，关掉后 closed() 为真，
+// 拿着它的控件下一帧会重新要一份
 public final class PreviewMesh {
     public enum Detail { FULL, LOD, BOX }
 
-    /** 半透明四边形超过这么多就不重排了（重排是 CPU 排序，太多会卡）。 */
+    // 半透明四边形超过这么多就不重排：重排是 CPU 排序，太多会卡
     static final int RESORT_MAX_QUADS = 20000;
     static final long RESORT_MIN_INTERVAL_MS = 200;
     static final double RESORT_ANGLE_DEG = 12;
@@ -89,7 +84,6 @@ public final class PreviewMesh {
         this.generation = generation;
     }
 
-    /** 只画外框的网格（太大、只收到外框、烘焙出错）。 */
     static PreviewMesh box(int sx, int sy, int sz, PreviewStats stats, @Nullable String failure, int generation) {
         return new PreviewMesh(Detail.BOX, sx, sy, sz, new IdentityHashMap<>(), null, 0, 0, 0, null, null, List.of(),
                 List.of(), null, stats, Set.of(), failure, generation);
@@ -123,7 +117,6 @@ public final class PreviewMesh {
         return stats;
     }
 
-    /** 完整档才有网格（悬停取方块用）。 */
     @Nullable
     public BlockGrid grid() {
         return grid;
@@ -141,7 +134,6 @@ public final class PreviewMesh {
         return animatedSprites;
     }
 
-    /** 烘焙失败时的原因（只给日志和调试看），正常为 null。 */
     @Nullable
     public String failure() {
         return failure;
@@ -155,7 +147,6 @@ public final class PreviewMesh {
         lastUsed = System.currentTimeMillis();
     }
 
-    /** 渲染线程：关掉所有 VertexBuffer。多次调用没事。 */
     void close() {
         RenderSystem.assertOnRenderThread();
         if (closed) {
@@ -169,14 +160,7 @@ public final class PreviewMesh {
         }
     }
 
-    // ---- 绘制 ----
-
-    /**
-     * 画所有方块层（或简化档那一层）。调用方已经设好 viewport、深度测试和剔除；这里管纹理过滤和每层的混合。
-     *
-     * @param color ColorModulator（虚影用来调透明度、染红）
-     * @param clipY 模型空间的剖切高度，超过的片元丢弃
-     */
+    // 调用方已经设好 viewport、深度测试和剔除；这里管纹理过滤和每层的混合
     void drawLayers(Matrix4f modelView, Matrix4f proj, float[] color, float clipY, boolean translucentAll) {
         if (closed) {
             return;
@@ -244,10 +228,8 @@ public final class PreviewMesh {
         RenderSystem.depthMask(true);
     }
 
-    /**
-     * 相机转得够多时重排半透明层（设计 10.6「半透明重排」）：转角 &gt; 12° 或距离变化 &gt; 包围球半径 1/8，
-     * 且离上次 ≥ 200 ms。只传索引，很便宜；用渲染线程专用的内存，和后台烘焙互不干扰。
-     */
+    // 转角 > 12° 或距离变化 > 包围球半径 1/8，且离上次 ≥ 200 ms 才重排；
+    // 用渲染线程专用的内存，和后台烘焙互不干扰
     void maybeResort(Matrix4f view, boolean ortho, long now) {
         if (closed || sortState == null || translucentQuads <= 0 || translucentQuads > RESORT_MAX_QUADS) {
             return;
@@ -279,7 +261,6 @@ public final class PreviewMesh {
         lastSortTime = now;
     }
 
-    /** 透视按到相机的距离排；正交按视线方向的点积排（远的先画）。 */
     static VertexSorting sortingFor(Vector3f eye, @Nullable Vector3f forward) {
         if (forward == null) {
             return VertexSorting.byDistance(eye);

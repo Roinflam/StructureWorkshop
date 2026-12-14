@@ -35,14 +35,10 @@ import org.slf4j.Logger;
 import pers.roinflam.structworkshop.core.SwServices;
 import pers.roinflam.structworkshop.worldgen.LevelRegistry.LevelInfo;
 
-/**
- * 整座顶替会不会压到邻近结构（设计 17.6「顶替出来的建筑和邻近结构」）。
- * 邻居全按种子推算：每个结构集在附近的落点照原版 createStructures 的挑法跑一遍 Structure.generate，
- * 只用噪声和群系源，不读世界、不加载区块，所以结果和区块生成先后无关。
- */
+// 邻居全按种子推算：每个结构集在附近的落点照原版 createStructures 的挑法跑一遍 Structure.generate，只用噪声和群系源，不读世界、不加载区块，所以结果和区块生成先后无关
 public final class SubstituteClash {
     private static final Logger LOGGER = LogUtils.getLogger();
-    /** 别的结构从起点区块最多铺出多远：原版拼图 max_distance_from_center 的上限。再远的会漏判。 */
+    // 原版拼图 max_distance_from_center 的上限；再远的会漏判
     static final int REACH = 128;
     private static final int ANY_Y_MIN = -4096, ANY_Y_MAX = 4096;
     private static final ThreadLocal<int[]> PROBING = ThreadLocal.withInitial(() -> new int[1]);
@@ -53,7 +49,6 @@ public final class SubstituteClash {
     private SubstituteClash() {
     }
 
-    /** with = 被压到的结构，at = 它的起点区块。 */
     public record Clash(ResourceLocation with, ChunkPos at) {
     }
 
@@ -80,7 +75,7 @@ public final class SubstituteClash {
     private static final int CACHE_MAX = 4096;
     private static final ConcurrentHashMap<Key, Optional<Clash>> CACHE = new ConcurrentHashMap<>();
 
-    /** 正在推算邻居时为真：这时被问到的顶替承载结构直接给出顶替者本身，不再往下查，免得互相递归。 */
+    // 正在推算邻居时为真：被问到的顶替承载结构直接给出顶替者本身，不再往下查，免得互相递归
     static boolean probing() {
         return PROBING.get()[0] > 0;
     }
@@ -93,10 +88,7 @@ public final class SubstituteClash {
         return CLASHED.get();
     }
 
-    /**
-     * own 是顶替者的盒子；original 是被顶替的原结构（拿不到时为 null，这时任何重叠都算）。
-     * 原结构在这里本来就会压到的那几块不算：顶替得不比原来大，行为和原版一样。
-     */
+    // original 拿不到时为 null，这时任何重叠都算；原结构在这里本来就会压到的那几块不算：顶替得不比原来大，行为和原版一样
     @Nullable
     static Clash check(Holder<Structure> carrier, @Nullable Structure original, BoundingBox own,
                        Structure.GenerationContext ctx, LevelInfo li) {
@@ -192,7 +184,6 @@ public final class SubstituteClash {
         }
     }
 
-    /** 集里每种结构都能估出范围时取并集，有一种估不出就是 null。 */
     @Nullable
     static JigsawReach.Reach reach(StructureSet set, StructureTemplateManager mgr, Registry<StructureTemplatePool> pools) {
         JigsawReach.Reach out = null;
@@ -206,7 +197,6 @@ public final class SubstituteClash {
         return out;
     }
 
-    /** 这个集在 [minCx, maxCx] × [minCz, maxCz] 里会落起点的区块（含 frequency 和 exclusion）。 */
     static List<ChunkPos> starts(LevelInfo li, StructurePlacement pl, int minCx, int minCz, int maxCx, int maxCz) {
         List<ChunkPos> out = new ArrayList<>();
         long seed = li.seed();
@@ -245,7 +235,6 @@ public final class SubstituteClash {
         return p.x >= minCx && p.x <= maxCx && p.z >= minCz && p.z <= maxCz;
     }
 
-    /** 照原版 ChunkGenerator.createStructures 对一个集的挑法：按权重抽，失败的拿掉接着抽。 */
     @Nullable
     private static Hit simulate(StructureSet set, ChunkPos p, Structure.GenerationContext ctx, Run run) {
         List<StructureSet.StructureSelectionEntry> list = set.structures();
@@ -323,10 +312,7 @@ public final class SubstituteClash {
         }
     }
 
-    /**
-     * 放置时才按地面定高度的 piece，没放之前盒子 Y 是占位值（雪屋、沉船、海底废墟、埋藏的宝藏在 90，神庙、女巫小屋一类在 64），
-     * 这些只按水平方向比。
-     */
+    // 放置时才按地面定高度的 piece，没放之前盒子 Y 是占位值（雪屋、沉船、海底废墟、埋藏的宝藏在 90，神庙、女巫小屋一类在 64），这些只按水平方向比
     static BoundingBox footprint(StructurePiece piece) {
         BoundingBox b = piece.getBoundingBox();
         if (piece instanceof ScatteredFeaturePiece || piece instanceof IglooPieces.IglooPiece
@@ -355,7 +341,6 @@ public final class SubstituteClash {
         return false;
     }
 
-    /** b（起点 pb）是否排在 a（起点 pa）前面。 */
     static boolean before(ChunkPos pb, ResourceLocation b, ChunkPos pa, ResourceLocation a) {
         if (pb.x != pa.x) {
             return pb.x < pa.x;

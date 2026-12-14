@@ -11,12 +11,8 @@ import pers.roinflam.structworkshop.data.RemapSource;
 import pers.roinflam.structworkshop.data.Wire;
 import pers.roinflam.structworkshop.net.NetIo;
 
-/**
- * 按规则导入 / 处理一批（设计 15.4「网络流程」、15.5 第 43 号），回
- * {@link pers.roinflam.structworkshop.net.s2c.S2CRemapResult}。rulesJson 用 {@code RemapRule.toJson} 写，
- * 界面列出的每一种都要带上（保留的是 null）。names 和 rulesJson 合计超过 {@link #MAX_INLINE_BYTES} 时写端不发：
- * 规则表先分片上传（{@code UploadKind.EDIT}），这里 rulesJson 留空、uploadId 填上传号。
- */
+// names 和 rulesJson 合计超过 MAX_INLINE_BYTES 时写端不发：规则表先分片上传（UploadKind.EDIT），这里 rulesJson 留空、uploadId 填上传号。
+// 界面列出的每一种规则都要带上，保留的写 null。
 public record C2SRemapApply(int reqId, RemapSource source, List<String> names, String rulesJson, int uploadId) {
     public static final int MAX_NAMES = C2SRemapProbe.MAX_NAMES, MAX_NAME_BYTES = C2SRemapProbe.MAX_NAME_BYTES;
     public static final int MAX_INLINE_BYTES = 30000;
@@ -25,7 +21,6 @@ public record C2SRemapApply(int reqId, RemapSource source, List<String> names, S
         names = List.copyOf(names);
     }
 
-    /** names 和 rulesJson 的 UTF-8 字节数之和；超过 {@link #MAX_INLINE_BYTES} 就得走上传。 */
     public static int inlineBytes(List<String> names, String rulesJson) {
         int n = rulesJson.getBytes(StandardCharsets.UTF_8).length;
         for (String s : names) {
@@ -57,7 +52,6 @@ public record C2SRemapApply(int reqId, RemapSource source, List<String> names, S
         return new C2SRemapApply(reqId, source, names, rules, buf.readVarInt());
     }
 
-    /** 服务端收到：交给 library 模块的处理器，权限、限流这些检查都在那边统一做。 */
     public void handle(ServerPlayer sender) {
         SwServices.serverNet().handle(sender, this);
     }

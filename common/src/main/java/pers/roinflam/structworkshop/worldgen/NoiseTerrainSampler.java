@@ -16,11 +16,8 @@ import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.RandomState;
 
-/**
- * 起点判定阶段只有噪声数据：高度用 getBaseHeight（只能用 *_WG 高度图），竖列用 getBaseColumn，
- * 群系用 BiomeSource.getNoiseBiome。这几个原版就在 worker 线程和主线程（locate）上调，线程安全。
- * 洞穴只能找到噪声洞穴，雕刻器挖的洞在起点判定之后才有（和原版下界化石一样）。
- */
+// 高度用 getBaseHeight（只能用 *_WG 高度图），竖列用 getBaseColumn，群系用 BiomeSource.getNoiseBiome；这几个原版就在 worker 线程和主线程（locate）上调，线程安全。
+// 洞穴只能找到噪声洞穴，雕刻器挖的洞在起点判定之后才有（和原版下界化石一样）
 public final class NoiseTerrainSampler implements TerrainSampler {
     private final ChunkGenerator generator;
     private final RandomState rs;

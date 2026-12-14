@@ -4,7 +4,6 @@ import com.mojang.serialization.Codec;
 import java.util.Locale;
 import net.minecraft.util.StringRepresentable;
 
-/** 简易页「放在」六选一。序列化名是小写下划线。 */
 public enum SimplePlace implements StringRepresentable {
     SURFACE, SEABED, WATER_SURFACE, SKY, UNDERGROUND, CAVE;
 

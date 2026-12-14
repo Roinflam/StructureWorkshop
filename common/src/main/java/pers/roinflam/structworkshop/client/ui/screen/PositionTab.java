@@ -28,10 +28,7 @@ import pers.roinflam.structworkshop.data.SampleMode;
 import pers.roinflam.structworkshop.data.StructureEntry;
 import pers.roinflam.structworkshop.data.WaterRule;
 
-/**
- * 专业页「位置」（设计 10.2、3.3）：维度、群系的包含 / 排除，群系判定点，高度模式和随模式出现的字段。
- * 改高度模式时不悄悄动别的字段，只在下面给一行「推荐：融入地形 …、补地基 … [套用]」。
- */
+// 改高度模式时不悄悄动别的字段，只在下面给一行「推荐：融入地形 …、补地基 … [套用]」
 final class PositionTab extends DetailTab {
     private final List<SwChipGroup<?>> chipGroups = new ArrayList<>();
     private FieldRow sinkRow;
@@ -48,7 +45,6 @@ final class PositionTab extends DetailTab {
                 || (path.startsWith("morePlaces.") && path.contains(".position."));
     }
 
-    /** 正在看第几种放法（「放在」多选，设计 3.3a）。 */
     private int placeK() {
         return host instanceof PlaceView v ? v.k() : 0;
     }
@@ -64,7 +60,6 @@ final class PositionTab extends DetailTab {
     void build(SwPanel panel, StructureEntry e) {
         StructureEntry v = host.working();
         StructureEntry cur = v != null ? v : e;
-        // 图册：放法签条在页顶单独一行（原型「位置」页最顶上），不夹在高度组里
         SwPanel top = panel;
         if (book() && host instanceof PlaceView pv) {
             top = panel.add(new SwPanel().gap(0f).padding(0f));
@@ -79,7 +74,6 @@ final class PositionTab extends DetailTab {
                 group("offset", this::offsetRows)));
     }
 
-    /** 位置页的组都不能折叠，键是「position.组」，标题是 pro.section.组。 */
     private static SettingGroup group(String key, java.util.function.Consumer<SwPanel> rows) {
         return SettingGroup.of("position." + key, Names.t("pro.section." + key), rows);
     }
@@ -162,7 +156,6 @@ final class PositionTab extends DetailTab {
                 return;
             }
             try (UiBatch b = UiBatch.begin(g)) {
-                // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
                 b.textEllipsized(Names.t("pro.ground_delta", en.groundDelta(), en.template().groundLayer()), x, y, w,
                         TextRole.CAPTION, UiTheme.TEXT_TERTIARY);
             }
@@ -204,9 +197,6 @@ final class PositionTab extends DetailTab {
         }
     }
 
-    // ================================================================ 推荐
-
-    /** 各高度模式推荐的融入地形 / 补地基（和 3.2「放在」那张表一致）。 */
     static TerrainAdjustment recommendedAdapt(HeightMode m) {
         return m == HeightMode.SURFACE ? TerrainAdjustment.BEARD_THIN : TerrainAdjustment.NONE;
     }
@@ -224,7 +214,6 @@ final class PositionTab extends DetailTab {
             }
             HeightMode m = e.position().heightMode();
             try (UiBatch b = UiBatch.begin(g)) {
-                // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
                 b.icon(UiIcon.INFO, x, y + 2f, UiTheme.ICON_SMALL, UiTheme.AMBER);
                 b.textEllipsized(Names.t("pro.recommend", Names.enumName(recommendedAdapt(m)),
                                 Names.enumName(recommendedFoundation(m))), x + 12f, y + 2f, w - 12f, TextRole.CAPTION,
@@ -248,15 +237,12 @@ final class PositionTab extends DetailTab {
         return r;
     }
 
-    // ================================================================ 自动区间
-
     private void paintAutoRange(net.minecraft.client.gui.GuiGraphics g, float x, float y, float w, float h, float mx,
                                 float my, boolean hov) {
         StructureEntry e = host.working();
         ClientLevel level = Minecraft.getInstance().level;
         try (UiBatch b = UiBatch.begin(g)) {
             if (e == null || level == null) {
-                // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
                 b.textEllipsized(Names.t("pro.auto_range"), x, y, w, TextRole.CAPTION, UiTheme.TEXT_TERTIARY);
                 return;
             }
@@ -264,14 +250,11 @@ final class PositionTab extends DetailTab {
             boolean cave = e.position().heightMode() == HeightMode.CAVE_FLOOR;
             DimensionType t = level.dimensionType();
             int[] r = HeightRanges.auto(t.minY(), t.logicalHeight(), t.hasCeiling(), level.getSeaLevel(), cave);
-            // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
             b.textEllipsized(Names.t("pro.auto_range"), x, y, w, TextRole.CAPTION, UiTheme.TEXT_TERTIARY);
             b.textEllipsized(Names.t("pro.auto_range_here", Names.dim(here), r[0], r[1]), x,
                     y + UiText.lineHeight(TextRole.CAPTION), w, TextRole.CAPTION, UiTheme.TEXT_SECONDARY);
         }
     }
-
-    // ================================================================ chip 行
 
     private FieldRow dimChips(String path, boolean exclude) {
         FieldRow row = rows.stringChips(path, () -> {

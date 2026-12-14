@@ -58,7 +58,6 @@ import pers.roinflam.structworkshop.template.SwTemplate;
 import pers.roinflam.structworkshop.worldgen.PlaceJob;
 import pers.roinflam.structworkshop.worldgen.UndoStore;
 
-/** 撤销试放：分多 tick 放置时的记录、自己会变的方块实体、跳过的格另存。 */
 public final class TestUndo {
     private static final String XL = "empty_xl";
     private static final StructureEntry.TerrainRules BARE = new StructureEntry.TerrainRules(TerrainAdjustment.NONE,
@@ -108,7 +107,6 @@ public final class TestUndo {
         return n;
     }
 
-    /** 掉在 pos 附近的某种物品一共多少个，数完收走。 */
     static int collectDrops(ServerLevel level, BlockPos pos, Item item) {
         int n = 0;
         for (ItemEntity e : level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(3))) {
@@ -133,11 +131,6 @@ public final class TestUndo {
         }
     }
 
-    /**
-     * 每 tick 只放一片：放置途中有人从还没放到的别人箱子里拿走 2 个、往已经放下的模板箱子里放进 1 个、外圈箱子被漏斗加了 4 个。
-     * 撤销后别人的箱子是写到它那一刻的样子（拿走的不会变回来），放下后被动过的箱子和外圈箱子都不碰；
-     * 跳过的格另存一份，再撤销时把那只箱子打掉、东西掉在原地，再还原。
-     */
     @GameTest(template = XL, timeoutTicks = 300)
     public static void undoAcrossTicksKeepsItemCounts(GameTestHelper helper) {
         TestWorldgen.run(helper, () -> {
@@ -206,10 +199,6 @@ public final class TestUndo {
         });
     }
 
-    /**
-     * 熔炉烧着时计时自己会变，不算被人动过，撤销照常还原它盖掉的箱子；物品被换过的熔炉跳过，
-     * 它盖掉的箱子进剩余快照，再撤销时熔炉连同里面的东西掉在原地，箱子原样回来。
-     */
     @GameTest(template = XL, timeoutTicks = 200)
     public static void undoIgnoresSelfChangingData(GameTestHelper helper) {
         TestWorldgen.run(helper, () -> {
@@ -262,7 +251,6 @@ public final class TestUndo {
         });
     }
 
-    /** 试炼刷怪笼被玩家激活过（记了玩家、刷过怪、进了冷却），撤销照常拆掉它，不另存剩余快照。 */
     @GameTest(template = XL, timeoutTicks = 200)
     public static void undoIgnoresTrialSpawnerProgress(GameTestHelper helper) {
         TestWorldgen.run(helper, () -> {
@@ -302,7 +290,6 @@ public final class TestUndo {
         });
     }
 
-    /** 撤销一次；还剩快照（跳过的格另存的那份）就再撤一次。返回第二次是否真的撤了。 */
     private static boolean undoTwice(ServerLevel level, UUID owner, UndoStore store) throws Exception {
         UndoStore.Loaded loaded = store.claimLatest(owner).get(20, TimeUnit.SECONDS);
         check(loaded != null, "应该有一份撤销记录");
@@ -315,7 +302,6 @@ public final class TestUndo {
         return true;
     }
 
-    /** 掉在 pos 附近的物品按种类数个数，数完收走。 */
     private static java.util.Map<Item, Integer> drops(ServerLevel level, BlockPos pos) {
         java.util.Map<Item, Integer> out = new java.util.HashMap<>();
         for (ItemEntity e : level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(4))) {
@@ -325,10 +311,6 @@ public final class TestUndo {
         return out;
     }
 
-    /**
-     * 大箱子一半在结构里、另一半在结构外一格：放置把外面那半改成单箱（东西还在里面），之后有人从里面拿走 4 个。
-     * 撤销两次后，两半箱子里的、掉在地上的、被拿走的加起来还是原来的 13 个，箱子也还是两只。
-     */
     @GameTest(template = XL, timeoutTicks = 200)
     public static void undoTwiceKeepsNeighbourChestCount(GameTestHelper helper) {
         TestWorldgen.run(helper, () -> {
@@ -378,7 +360,6 @@ public final class TestUndo {
         });
     }
 
-    /** 铁栏杆、栅栏挨着被放置挖空的格：形状被改后有人拆掉，撤销两次不该多出一个。 */
     @GameTest(template = XL, timeoutTicks = 200)
     public static void undoTwiceKeepsShapeUpdatedNeighbours(GameTestHelper helper) {
         TestWorldgen.run(helper, () -> {
@@ -456,10 +437,6 @@ public final class TestUndo {
                 && tc.getKey().equals(key));
     }
 
-    /**
-     * 撤销收实体：没人动过的运输矿车清空再收、东西不掉出来；里面东西被换过的留着、计数写进回复；
-     * 没有物品的盔甲架照常收走。
-     */
     @GameTest(template = XL, timeoutTicks = 200)
     public static void undoEntitiesKeepChangedContainers(GameTestHelper helper) {
         TestWorldgen.run(helper, () -> {
@@ -502,7 +479,6 @@ public final class TestUndo {
         });
     }
 
-    /** 没有指纹的旧记录：装着东西的运输矿车一律留着（判断不了是谁的东西），盔甲架照旧收走。 */
     @GameTest(template = XL, timeoutTicks = 200)
     public static void undoLegacyRecordKeepsContainerEntities(GameTestHelper helper) {
         TestWorldgen.run(helper, () -> {
@@ -564,10 +540,6 @@ public final class TestUndo {
         return b.build().withHash(hash);
     }
 
-    /**
-     * 骑着的乘客记进撤销记录、跟载具一起收走，剑不掉出来；同一结构放两次不撞 UUID。
-     * 乘客的东西被换过就只留乘客，载具照收。
-     */
     @GameTest(template = XL, timeoutTicks = 200)
     public static void undoTakesRidersWithVehicle(GameTestHelper helper) {
         TestWorldgen.run(helper, () -> {
@@ -624,7 +596,6 @@ public final class TestUndo {
         });
     }
 
-    /** 自己放出来的乘客死了或下来了，载具照收；换成外来的乘客骑上去，载具才算被动过、留着。 */
     @GameTest(template = XL, timeoutTicks = 200)
     public static void undoVehicleIgnoresOwnRiderLeaving(GameTestHelper helper) {
         TestWorldgen.run(helper, () -> {
@@ -692,7 +663,6 @@ public final class TestUndo {
     private static final BlockState CHEST_N = Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING,
             Direction.NORTH);
 
-    /** 沿 x 排开的一行模板，null 是空位。 */
     private static SwTemplate row(String hash, BlockState... states) {
         SwTemplate.Builder b = SwTemplate.builder(new Vec3i(states.length, 1, 1));
         for (int x = 0; x < states.length; x++) {
@@ -714,10 +684,8 @@ public final class TestUndo {
         return level.getBlockState(pos).is(Blocks.CHEST) ? 1 : 0;
     }
 
-    /**
-     * 模组容器的一种常见写法：连接状态也存进 NBT，形状更新改状态时数据跟着变。
-     * failOnce 时下一次改状态抛出（状态已经改了），模拟模组代码在形状更新里出错。
-     */
+    // 模拟模组容器把连接状态也存进 NBT，形状更新改状态时数据跟着变；
+    // failOnce 时下一次改状态抛出（状态已经改了），模拟模组代码在形状更新里出错
     static final class LinkChest extends ChestBlockEntity {
         final boolean link;
         boolean failOnce;
@@ -754,7 +722,6 @@ public final class TestUndo {
         return be;
     }
 
-    /** 结构外那半大箱子被整个拆走（箱子和里面的东西都进了玩家手里）：撤销两次，箱子和钻石都不会多出来。 */
     @GameTest(template = XL, timeoutTicks = 200)
     public static void undoTwiceAfterNeighbourChestBroken(GameTestHelper helper) {
         TestWorldgen.run(helper, () -> {
@@ -791,10 +758,6 @@ public final class TestUndo {
         });
     }
 
-    /**
-     * 模板在原物上写了同种方块：内容不同的箱子没人动过时原物照常还原；双台阶被换成单台阶、单台阶又被拆掉，
-     * 两次撤销后双台阶回来；被盖掉的箱子位置有人自己补了一只同样内容的箱子，第二次撤销把补的那只连东西掉在原地，再还原原物。
-     */
     @GameTest(template = XL, timeoutTicks = 200)
     public static void undoRestoresOriginalsUnderSameBlock(GameTestHelper helper) {
         TestWorldgen.run(helper, () -> {
@@ -842,9 +805,6 @@ public final class TestUndo {
         });
     }
 
-    /**
-     * 结构外的混凝土粉末被模板的水变成混凝土：没人动的那块撤销时换回粉末；被挖走的那块撤销两次也不会凭空再还原一块粉末。
-     */
     @GameTest(template = XL, timeoutTicks = 200)
     public static void undoConcretePowderNotDuplicated(GameTestHelper helper) {
         TestWorldgen.run(helper, () -> {
@@ -882,7 +842,6 @@ public final class TestUndo {
         });
     }
 
-    /** 旧版本写的撤销记录（json 里没有格式版本、或者没有放置后的样子）：拒绝撤销并提示，文件留着、世界不动。 */
     @GameTest(template = XL, timeoutTicks = 200)
     public static void undoRefusesLegacyRecords(GameTestHelper helper) {
         TestWorldgen.run(helper, () -> {
@@ -911,7 +870,6 @@ public final class TestUndo {
                             "旧记录应该拒绝撤销并说明：" + u);
                     check(level.getBlockState(at).is(Blocks.STONE), "旧记录不该动世界：" + level.getBlockState(at));
                     check(store.count(owner).get(20, TimeUnit.SECONDS) == 1, "旧记录的文件应该留着");
-                    // 第二轮：有格式版本、但没有放置后的样子
                     o.addProperty("format", 2);
                     Files.writeString(json, o.toString(), java.nio.charset.StandardCharsets.UTF_8);
                     Files.deleteIfExists(d.resolve("1.after.swt"));
@@ -923,10 +881,6 @@ public final class TestUndo {
         });
     }
 
-    /**
-     * 分片放置：大箱子两半分在两个区块、都在结构里，两片之间有人从另一半里拿走 4 个，第二片再把它换成模板的石头。
-     * 这只箱子按模组容器的写法把连接状态存进 NBT。撤销两次后钻石、箱子都不多不少。
-     */
     @GameTest(template = XL, timeoutTicks = 200)
     public static void undoAcrossSlicesKeepsModdedChestCount(GameTestHelper helper) {
         TestWorldgen.run(helper, () -> {
@@ -971,7 +925,6 @@ public final class TestUndo {
         });
     }
 
-    /** 边缘形状更新改结构外那半箱子时模组代码抛出：放置以出错结束，之后从箱子里拿东西、撤销两次，不会多出来。 */
     @GameTest(template = XL, timeoutTicks = 200)
     public static void undoAfterShapeUpdateThrows(GameTestHelper helper) {
         TestWorldgen.run(helper, () -> {
@@ -1007,7 +960,6 @@ public final class TestUndo {
         });
     }
 
-    /** 模组容器把连接状态存进 NBT：结构外那半被形状更新改成单箱后有人拿走 4 个，撤销两次不会多出来，也不另存剩余快照。 */
     @GameTest(template = XL, timeoutTicks = 200)
     public static void undoTwiceKeepsModdedNeighbourCount(GameTestHelper helper) {
         TestWorldgen.run(helper, () -> {
@@ -1045,10 +997,6 @@ public final class TestUndo {
         });
     }
 
-    /**
-     * 撤销写完第一个区块就停了：关服、出错时还没写的区块另存一份接着撤；崩服时开服按进度记录另存。
-     * 已经写过的区块不再重放：还原后又被人拿走的东西不会再还原一次。
-     */
     @GameTest(template = XL, timeoutTicks = 300)
     public static void interruptedUndoKeepsTheRest(GameTestHelper helper) {
         TestWorldgen.run(helper, () -> {
@@ -1084,7 +1032,6 @@ public final class TestUndo {
                         "已经写过的区块不该重放：" + countIn(level, first));
                 check(store.count(owner).get(20, TimeUnit.SECONDS) == 0, "都还原了就不该再剩快照");
 
-                // 崩服：写完第一个区块进程就没了（这个活不收尾），开服时收拾
                 check(placeWithUndo(level, owner, t, origin, store).undoable(), "再放一次应该能撤销");
                 UndoStore.Loaded again = store.claimLatest(owner).get(20, TimeUnit.SECONDS);
                 PlaceJob.runSlices(PlaceJob.restore(level, owner, again, store), 2);

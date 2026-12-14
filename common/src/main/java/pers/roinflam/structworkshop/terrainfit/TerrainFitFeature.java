@@ -49,9 +49,7 @@ import pers.roinflam.structworkshop.platform.BeardHint;
 import pers.roinflam.structworkshop.platform.PlatformWorldgen;
 import pers.roinflam.structworkshop.worldgen.WorkshopPiece;
 
-/**
- * 每个区块在结构、植被、积雪都放完之后跑一次：读本区块和四周引用到的结构，逐列往下补，再看高出来的地面要不要削低（DESIGN 19.5）。
- */
+// 每个区块在结构、植被、积雪都放完之后跑一次
 public final class TerrainFitFeature extends Feature<NoneFeatureConfiguration> {
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(SwIds.MODID, "terrain_fit");
     public static final ResourceKey<PlacedFeature> PLACED = ResourceKey.create(Registries.PLACED_FEATURE, ID);
@@ -64,19 +62,19 @@ public final class TerrainFitFeature extends Feature<NoneFeatureConfiguration> {
     public interface HoverFn {
         int hover(BoundingBox box, int groundTop);
 
-        /** 裙边外面一圈地面；不知道地形时返回 null，裙边照固定坡度补、不收。soft 见 Landing.soft。 */
+        // 不知道地形时返回 null，裙边照固定坡度补、不收
         @Nullable
         default Landing landing(Fit f, List<BoundingBox> soft) {
             return null;
         }
 
-        /** 噪声地形在 (x, z) 的地面高度（最高一格 + 1，和 getHeight 同口径）；不知道时 Integer.MIN_VALUE。 */
+        // 最高一格 + 1，和 getHeight 同口径；不知道时 Integer.MIN_VALUE
         default int surface(int x, int z) {
             return Integer.MIN_VALUE;
         }
     }
 
-    /** 按噪声地形算，结果进缓存。正式生成和 /sw terrain here 共用，两边结论一致。 */
+    // 正式生成和 /sw terrain here 共用，两边结论一致
     public static HoverFn noiseHover(ResourceKey<net.minecraft.world.level.Level> dim, ChunkGenerator gen,
                                      LevelHeightAccessor heights, RandomState rs) {
         SurfaceCache surface = SurfaceCache.of(gen, rs, heights);
@@ -108,16 +106,12 @@ public final class TerrainFitFeature extends Feature<NoneFeatureConfiguration> {
         };
     }
 
-    /** /sw terrain here 用：每个 piece 为什么不补。 */
     @FunctionalInterface
     public interface Explain {
         void piece(StructureStart start, StructurePiece piece, @Nullable FitReason skipped);
     }
 
-    /**
-     * keep 是削高不碰的占地（本区块加四周 cutWidth 格里的 piece 盒子，只按 XZ 用）；
-     * soft 是其中随地形起伏的拼图块（村道这类），它们底下的地面削高照样当地面看。
-     */
+    // keep 只按 XZ 用；soft 是其中随地形起伏的拼图块（村道这类），它们底下的地面削高照样当地面看
     public record Collected(List<Fit> fits, List<BoundingBox> caps, List<BoundingBox> keep, List<BoundingBox> soft) {
     }
 
@@ -181,7 +175,6 @@ public final class TerrainFitFeature extends Feature<NoneFeatureConfiguration> {
         }
         int cutCols = 0, cutBlocks = 0;
         if (p.cut()) {
-            // 邻区块不在生成区域里时那几列当作读不到
             CutField.Area area = (x, z) -> region.hasChunk(SectionPos.blockToSectionCoord(x),
                     SectionPos.blockToSectionCoord(z)) ? col.at(x, z) : null;
             CutField.Result r = CutField.run(area, x0, z0, c.fits(), c.keep(), c.soft(), p, seed, minY);
@@ -242,11 +235,8 @@ public final class TerrainFitFeature extends Feature<NoneFeatureConfiguration> {
         }
     }
 
-    // 地面层的顶比噪声地形的顶高出几格；getBaseHeight 不含任何已放的方块，哪个区块来问都一样
-    /**
-     * 叠在同一结构另一块上面的部件（风车上半截、塔的上层）：脚下是那一块，不是地面。自己按半空的高度算裙边，
-     * 目标比地面高几十格，整列放弃，还会盖掉下面那块的坡。下面那块盖住它一半以上占地、顶面挨着它的底才算。
-     */
+    // 叠在同一结构另一块上的部件（风车上半截、塔的上层）脚下是那一块不是地面，按半空算裙边会整列放弃，还盖掉下面那块的坡。
+    // 下面那块盖住它一半以上占地、顶面挨着它的底才算
     static boolean stacked(StructureStart st, StructurePiece self) {
         BoundingBox box = self.getBoundingBox();
         long area = (long) box.getXSpan() * box.getZSpan();
@@ -298,9 +288,7 @@ public final class TerrainFitFeature extends Feature<NoneFeatureConfiguration> {
         }
     }
 
-    /**
-     * 把起点里的 piece 收成本区块要用的 Fit 表和封顶表。current[0] 记着正在看的结构，出错时写进日志。
-     */
+    // current[0] 记着正在看的结构，出错时写进日志
     public static Collected collect(Collection<StructureStart> starts, FitRules rules, ChunkPos cp, int seaLevel,
                                     HoverFn hoverFn, @Nullable Explain explain, @Nullable String[] current) {
         FitParams p = rules.params();
@@ -463,7 +451,7 @@ public final class TerrainFitFeature extends Feature<NoneFeatureConfiguration> {
         }
     }
 
-    /** 自存结构落下的那种放法说了算（DESIGN 19.6）；补的话返回 null。 */
+    // 补的话返回 null
     @Nullable
     public static FitReason ownReason(PieceData data) {
         if (!FitHooks.ownFit.test(data)) {

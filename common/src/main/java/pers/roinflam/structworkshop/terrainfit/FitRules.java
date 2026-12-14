@@ -24,10 +24,8 @@ import net.minecraft.world.level.levelgen.structure.TerrainAdjustment;
 import org.slf4j.Logger;
 import pers.roinflam.structworkshop.core.SwIds;
 
-/**
- * 管哪些结构的不可变快照（DESIGN 19.4 第 3～10 条按结构判好；总开关、维度、单设在生成时看）。
- * 只在主线程建，生成线程读 volatile 引用。
- */
+// 只在主线程建，生成线程读 volatile 引用。
+// 总开关、维度、单设在生成时才看，不在快照里
 public final class FitRules {
     private static final Logger LOGGER = LogUtils.getLogger();
 
@@ -85,7 +83,7 @@ public final class FitRules {
         this.verdicts = verdicts;
     }
 
-    /** 整个埋进地里的形态，不补土。1.21 起多了 ENCAPSULATE（试炼密室），找平时和 BURY 同算。 */
+    // 1.21 起多了 ENCAPSULATE（试炼密室），找平时和 BURY 同算
     public static boolean buried(TerrainAdjustment a) {
         return a == TerrainAdjustment.BURY || a == TerrainAdjustment.ENCAPSULATE;
     }
@@ -145,7 +143,7 @@ public final class FitRules {
         if (buried(s.terrainAdaptation())) {
             return FitReason.BURY;
         }
-        // 排除法：甜蜜魔法的地表房子在 raw_generation、铁魔法的城堡在 fluid_springs，只收地表那一步会漏
+        // 排除法：别的模组的地表房子可能在 raw_generation、城堡在 fluid_springs，只收地表那一步会漏
         if (UNDERGROUND.contains(s.step())) {
             return FitReason.UNDERGROUND_STEP;
         }
@@ -168,13 +166,12 @@ public final class FitRules {
         return logStats;
     }
 
-    /** 第 3、5～10 条的结论，不看总开关、维度和单设。 */
+    // 不看总开关、维度和单设
     public Verdict verdict(Structure s) {
         Verdict v = verdicts.get(s);
         return v == null ? Verdict.UNKNOWN : v;
     }
 
-    /** 加上单设之后的结论（生成时用）。 */
     public FitReason resolve(Verdict v) {
         if (v.id() == null || v.reason() == FitReason.OWN) {
             return v.reason();
@@ -233,7 +230,7 @@ public final class FitRules {
         }
     }
 
-    // 原版 1.20.1 的 ResourceLocation.isValidNamespace 是私有的，照它的字符集写一份
+    // 原版的 ResourceLocation.isValidNamespace 是私有的，照它的字符集写一份
     private static boolean validNamespace(String n) {
         for (int i = 0; i < n.length(); i++) {
             char c = n.charAt(i);

@@ -40,10 +40,7 @@ import pers.roinflam.structworkshop.worldgen.LevelRegistry.LevelInfo;
 import pers.roinflam.structworkshop.worldgen.WorkshopPiece;
 import pers.roinflam.structworkshop.worldgen.WorldgenServiceImpl;
 
-/**
- * 整座顶替的生成侧（设计 17.15 第 14 条里不靠套用的部分）和 avoid 加固（第 15 条）。
- * 规则由假的 OverridesApi 给；承载结构的群系由原版判，这里用 GenerationContext 的群系条件模拟套用后的结果。
- */
+// 规则由假的 OverridesApi 给；承载结构的群系由原版判，这里用 GenerationContext 的群系条件模拟套用后的结果
 public final class SubstituteTests {
     private static final String EMPTY = "empty";
     private static final ResourceLocation PYRAMID = ResourceLocation.fromNamespaceAndPath("minecraft", "desert_pyramid");
@@ -51,7 +48,6 @@ public final class SubstituteTests {
     private SubstituteTests() {
     }
 
-    /** 只认给定的几个承载结构，其余照 NOOP。 */
     static final class FakeOverrides implements OverridesApi {
         private final Map<ResourceLocation, SubRule> rules;
         private final OverridesSnapshot snapshot;
@@ -202,10 +198,7 @@ public final class SubstituteTests {
         });
     }
 
-    /**
-     * 列表里的 Holder 没有键（列表对象是新的、摆放对象是原来的）：键照样认得回来，
-     * avoid 照常生效，avoidAll 不把自己挡死，候选和带键的列表逐个相同。
-     */
+    // 列表里的 Holder 没有键，因为列表对象是新的、摆放对象是原来的
     @GameTest(template = EMPTY, timeoutTicks = 400)
     public static void avoidWorksWithKeylessHolders(GameTestHelper helper) {
         TestWorldgen.run(helper, () -> {
@@ -250,7 +243,6 @@ public final class SubstituteTests {
         });
     }
 
-    /** 只放这一个条目，逐个区块比两种列表的候选；返回 {网格命中数, 留下来的数}。 */
     private static int[] sweepCompare(WorldgenServiceImpl impl, WgTestWorld w, LevelInfo keyed, LevelInfo keyless,
                                       StructureEntry e) {
         try (FakeLibrary lib = FakeLibrary.install(List.of(e), Map.of())) {
@@ -280,7 +272,6 @@ public final class SubstituteTests {
         }
     }
 
-    /** refreshLevel 换一个新的 LevelInfo；插件卸载、没发 Unload 的世界连着两次扫不到就清掉。 */
     @GameTest(template = EMPTY)
     public static void refreshAndSweep(GameTestHelper helper) {
         TestWorldgen.run(helper, () -> {

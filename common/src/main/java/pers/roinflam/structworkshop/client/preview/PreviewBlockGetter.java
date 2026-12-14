@@ -17,11 +17,8 @@ import net.minecraft.world.level.chunk.LightChunkGetter;
 import net.minecraft.world.level.lighting.LevelLightEngine;
 import net.minecraft.world.level.material.FluidState;
 
-/**
- * 烘焙时给方块模型和液体渲染器看的假世界（设计 10.6「PreviewBlockGetter」）：方块从 {@link BlockGrid} 读，
- * 范围外一律空气（外表面全画）；没有方块实体；面明暗照 ClientLevel.getShade（下 0.5、上 1.0、南北 0.8、东西 0.6）；
- * 亮度一律 15；光照引擎是个空壳，只为不返回 null。群系染色用调用方给的群系，没有就用平原的常数。
- */
+// 面明暗照 ClientLevel.getShade（下 0.5、上 1.0、南北 0.8、东西 0.6），亮度一律 15；光照引擎是个空壳，只为不返回 null。
+// 群系染色用调用方给的群系，没有就用平原的常数
 final class PreviewBlockGetter implements BlockAndTintGetter {
     /** 没进世界、拿不到群系注册表时的默认色（平原）。 */
     static final int GRASS = 0x91BD59, FOLIAGE = 0x77AB2F, WATER = 0x3F76E4;

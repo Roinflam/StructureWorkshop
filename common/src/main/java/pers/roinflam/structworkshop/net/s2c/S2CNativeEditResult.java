@@ -12,7 +12,6 @@ import pers.roinflam.structworkshop.data.NativeKind;
 import pers.roinflam.structworkshop.data.Wire;
 import pers.roinflam.structworkshop.net.NetIo;
 
-/** 回 C2SNativeEdit。restartPaths 是这次改动里要重启后才生效的路径。 */
 public record S2CNativeEditResult(int reqId, NativeEditStatus status, NativeKind kind, ResourceLocation id,
                                   long newRev, List<FieldError> errors, List<String> conflictPaths,
                                   @Nullable String currentJson, List<String> restartPaths, String by, long at) {

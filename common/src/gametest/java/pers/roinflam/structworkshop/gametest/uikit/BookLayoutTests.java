@@ -14,10 +14,6 @@ import pers.roinflam.structworkshop.client.ui.theme.LayoutStrategy;
 import pers.roinflam.structworkshop.client.ui.theme.LibraryLayout;
 import pers.roinflam.structworkshop.client.ui.theme.LibraryLayout.Slot;
 
-/**
- * 图册版式和原型的区域尺寸表逐块相等（ui2/5 notes §6：960×540、427×240 两张表和两张小册子表），
- * 外加几条不变式：书下按钮排居中、各块不出书页、顶栏几个槽互不重叠。
- */
 public final class BookLayoutTests {
     private static final String EMPTY = "empty";
     private static final float[] FOUR = {0f, 0f, 0f, 0f};
@@ -120,7 +116,6 @@ public final class BookLayoutTests {
         return new Rect(a.x(), a.y(), z.right() - a.x(), a.h());
     }
 
-    /** 小册子：给正文高 = 表里的书高 − 49（正文上面的标题、双线，下面留的 4 和边距），位置和按钮排就该等于表。 */
     private static DialogStrategy.Box booklet(float uiW, float uiH, float designW, float tableH, int buttons) {
         float body = tableH - BookDialog.CHROME;
         return BookDialog.INSTANCE.compute(new DialogStrategy.Input(uiW, uiH, designW, new float[buttons],
@@ -174,22 +169,18 @@ public final class BookLayoutTests {
             booklet(427, 240, (Float) r[1], (Float) r[2], (Float) r[3], 4f, (Float) r[4], (Float) r[5],
                     (Float) r[6], "427 " + r[0]);
         }
-        // 正文再多也不超过书的最高（界面高 − 32），正文太少也不矮于 90
         DialogStrategy.Box tall = booklet(427, 240, 420, 900, 2);
         check(tall.panel().h() == 208 && tall.body().h() == 208 - BookDialog.CHROME, "正文太多：书高 208、中间滚动");
         DialogStrategy.Box tiny = booklet(960, 540, 220, 10, 2);
         check(tiny.panel().h() == BookDialog.MIN_H, "正文太少：最矮 90");
-        // 427 单行输入叠在别的册子上时按钮排后面垫的暗化条
         DialogStrategy.Box prompt = booklet(427, 240, 360, 90, 2);
         rect(BookDialog.buttonBacking(prompt.buttons()), 111, 96, 204, 24, "按钮排后面的暗化条");
-        // 标题、双线、正文的竖向位置
         DialogStrategy.Box conf = booklet(960, 540, 220, 90, 2);
         rect(conf.title(), 386, 224, 186, 10, "确认的标题");
         rect(conf.body(), 386, 244, 186, 90 - BookDialog.CHROME, "确认的正文");
         helper.succeed();
     }
 
-    /** 宽窗口、窄窗口和中间几档：各块不出书页，顶栏的槽互不重叠，按钮排居中（左右空余差不超过 1、多的在右）。 */
     @GameTest(template = EMPTY)
     public static void bookInvariants(GameTestHelper helper) {
         float[][] sizes = {{427, 240}, {480, 270}, {599, 360}, {600, 360}, {640, 360}, {854, 480}, {960, 540},

@@ -22,10 +22,6 @@ import pers.roinflam.structworkshop.library.LibraryStore;
 import pers.roinflam.structworkshop.library.TrashService;
 import pers.roinflam.structworkshop.library.Transfers;
 
-/**
- * 结构库的几处防护：撤销标记看结构 ID、文件操作进行中不收参数修改、ID 不以点结尾、恢复找不到文件时不删回收站目录、
- * 不覆盖磁盘上还没重载进来的同名文件、每人传输队列有上限。
- */
 public final class LibraryGuardTests {
     private static final String EMPTY = "empty";
 
@@ -44,12 +40,10 @@ public final class LibraryGuardTests {
                 EntryOps.Result dup = env.lib().ops().duplicate("hut", "hut_2", "T").join();
                 check(dup.ok() && store.get("hut_2").fileHash().equals(hash), "复制品应该和原件同一个模板");
 
-                // 删复制品并撤销：原件照常放，复制品的不放
                 check(env.lib().trash().delete("hut_2", "T", true).join().ok(), "删除复制品没成功");
                 check(!env.lib().isRevoked(hash, "hut"), "删的是复制品，原件的 piece 不该被撤销");
                 check(env.lib().isRevoked(hash, "hut_2"), "复制品的 piece 应该被撤销");
 
-                // 删原件并撤销，再从回收站恢复：恢复后照常放
                 check(env.lib().trash().delete("hut", "T", true).join().ok(), "删除原件没成功");
                 check(env.lib().isRevoked(hash, "hut"), "删了并撤销后原件的 piece 不该再放");
                 String key = env.lib().trash().listNow().stream().filter(i -> i.id().equals("hut")).findFirst()
@@ -102,7 +96,6 @@ public final class LibraryGuardTests {
         });
     }
 
-    /** Windows 设备名（带不带扩展名）不能当 ID、新 ID、恢复名；由名字推出来的 ID 自动避开。 */
     @GameTest(template = EMPTY)
     public static void idsRejectWindowsDeviceNames(GameTestHelper helper) {
         LbKit.run(helper, () -> {
@@ -168,7 +161,6 @@ public final class LibraryGuardTests {
             LbKit.writePair(root, "hut", "Hut", LbKit.sampleTemplate(0), true);
             LbKit.Env env = LbKit.start(helper, root);
             try {
-                // 启动之后才手动拷进来、还没重载的一对文件
                 Path s = root.resolve("structures");
                 Files.copy(s.resolve("hut.swt"), s.resolve("structure_001.swt"));
                 Files.copy(s.resolve("hut.json"), s.resolve("structure_001.json"));
@@ -209,7 +201,6 @@ public final class LibraryGuardTests {
                         "条数到上限后不该再排");
                 check(tr.queued(p.getUUID()) == Transfers.MAX_QUEUED, "队列长度不对：" + tr.queued(p.getUUID()));
 
-                // 字节上限：空队列总能排一个大的，之后没发出去的字节不许超过两倍
                 tr.forget(p.getUUID());
                 check(tr.enqueue(p, 1, "0123456789abcdef", TransferKind.EXPORT_FILE, "a.nbt", new byte[150_000],
                         size), "空队列应该能排一个大文件");

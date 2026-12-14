@@ -31,13 +31,8 @@ import pers.roinflam.structworkshop.overrides.EditResult;
 import pers.roinflam.structworkshop.overrides.OverridesSnapshot;
 import pers.roinflam.structworkshop.service.OverridesApi;
 
-/**
- * 五个内容动作，网络包和命令都从这里走。
- * <p>
- * C2SNativeAction.arg 是一个 JSON 对象（可以是空串），各动作认的键：
- * ADOPT_TEMPLATE {entry?: 想要的条目 ID}；APPLY_TEMPLATE {entry?: 条目 ID，缺省是 origin 指向这个模板的那个}；
- * SET_REPLACED_BY {entry: 条目 ID，空串或缺省 = 取消顶替}；REVERT_TEMPLATE、GENERATE_SAMPLE 不带参数。
- */
+// arg 是 JSON 对象（可以是空串）：ADOPT_TEMPLATE {entry?}、APPLY_TEMPLATE {entry?，缺省是 origin 指向这个模板的那个}、
+// SET_REPLACED_BY {entry，空串或缺省 = 取消顶替}，REVERT_TEMPLATE、GENERATE_SAMPLE 不带参数。
 public final class ContentActions {
     /** 顶替者最长水平边：整座顶替不走分块接力。 */
     public static final int MAX_REPLACER_WIDTH = 248;
@@ -138,7 +133,6 @@ public final class ContentActions {
         return chain.thenApply(ContentResult::merge);
     }
 
-    /** 整座顶替；entry 为 null = 取消。 */
     public static ContentResult setReplacedBy(Library lib, MinecraftServer server, ResourceLocation structure,
                                               @Nullable String entry) {
         OverridesApi api = SwServices.overrides();
@@ -202,7 +196,6 @@ public final class ContentActions {
         return ContentResult.ok(entry == null ? "" : entry, List.of(line));
     }
 
-    /** 改动表没收下时转成动作结果；收下了返回 null。 */
     static @Nullable ContentResult fromEdit(EditResult er) {
         if (er.status() == NativeEditStatus.OK || er.status() == NativeEditStatus.MERGED) {
             return null;

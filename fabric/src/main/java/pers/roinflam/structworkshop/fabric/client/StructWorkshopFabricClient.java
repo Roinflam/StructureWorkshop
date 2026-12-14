@@ -17,7 +17,6 @@ import pers.roinflam.structworkshop.core.SwClientConfig;
 import pers.roinflam.structworkshop.core.SwIds;
 import pers.roinflam.structworkshop.platform.fabric.FabricSwNet;
 
-/** 客户端的 Fabric 回调翻译成 {@link SwClientEntry} 的调用；Fabric 没有可取消版本的那几个时机在 mixin 里，经 {@link FabricClientHooks} 转过来。 */
 public final class StructWorkshopFabricClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {

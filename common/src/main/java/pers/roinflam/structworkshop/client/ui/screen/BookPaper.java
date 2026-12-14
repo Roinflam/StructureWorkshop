@@ -23,10 +23,6 @@ import pers.roinflam.structworkshop.client.ui.theme.PartState;
 import pers.roinflam.structworkshop.client.ui.theme.Tone;
 import pers.roinflam.structworkshop.client.ui.theme.Ui;
 
-/**
- * 图册纸上排版用的几样小件：行高 14 的选项行、10 的文字行、42 宽的标签列、小标题、淡线、可点文字、圈字。
- * 字顶离行顶：14 高的行 3，10 高的行 1；方框（10 高）在 14 高的行里下移 2。
- */
 final class BookPaper {
     static final float LABEL_W = 42f, OPT_H = 14f, LINE_H = 10f, SECTION_H = 19f, RULE_H = 9f;
 
@@ -42,7 +38,6 @@ final class BookPaper {
         return TestPlaceCard.line(h);
     }
 
-    /** 固定高的格子：子控件放在格子顶下 dy 处、高 ch，宽占满。 */
     static Box cell(SwWidget child, float h, float dy, float ch) {
         return new Box() {
             {
@@ -61,7 +56,6 @@ final class BookPaper {
         };
     }
 
-    /** 标签列 + 控件：标签在左边 labelW 宽里，控件占剩下的宽、顶对齐；整行至少 14 高，控件藏起来时整行不占地方。 */
     static Box labeled(Component label, BooleanSupplier enabled, float labelW, SwWidget control) {
         Paint lb = label(label, enabled);
         return new Box() {
@@ -93,7 +87,6 @@ final class BookPaper {
         return labeled(label, enabled, LABEL_W, control);
     }
 
-    /** 左右两栏、顶对齐：右栏固定宽 rightW，中间隔 gap。 */
     static Box columns(SwWidget left, SwWidget right, float rightW, float gap) {
         return new Box() {
             {
@@ -116,7 +109,6 @@ final class BookPaper {
         };
     }
 
-    /** 一段不折行的字，放不下截短补「…」。 */
     static Paint text(Supplier<Component> text, Supplier<Tone> tone, float dy, float h) {
         return new Paint(w -> h, (g, x, y, w, hh, mx, my, hov) -> {
             try (UiBatch b = UiBatch.begin(g)) {
@@ -126,7 +118,6 @@ final class BookPaper {
         });
     }
 
-    /** 选项行左边 42 宽的褪色墨标签（字顶下 3）；不适用时铅笔灰。 */
     static Paint label(Component t, BooleanSupplier enabled) {
         return text(() -> t, () -> enabled.getAsBoolean() ? Tone.SECONDARY : Tone.DISABLED, 3f, OPT_H);
     }
@@ -135,7 +126,6 @@ final class BookPaper {
         return label(t, () -> true);
     }
 
-    /** 折行的一段字，行距 10，左边缩进 indent；没有字时高 0。 */
     static Paint para(Supplier<Component> text, Supplier<Tone> tone, float indent) {
         return new Paint(w -> {
             Component t = text.get();
@@ -163,7 +153,7 @@ final class BookPaper {
         return para(text, () -> tone, indent);
     }
 
-    /** 文件路径：只在「/」后面折行（原型第二轮）；单独一段比整行还宽时才在段里断开。 */
+    // 只在「/」后面折行；单独一段比整行还宽时才在段里断开
     static List<String> wrapPath(String path, float w) {
         List<String> out = new ArrayList<>();
         StringBuilder line = new StringBuilder();
@@ -204,7 +194,6 @@ final class BookPaper {
         });
     }
 
-    /** 纸上的小标题：上空 7，褪色墨字，字后隔 4 一条淡线拉到头（线在字顶下 4），下空 4。 */
     static Paint section(Component title) {
         return Paint.fixed(SECTION_H, (g, x, y, w, h, mx, my, hov) -> {
             try (UiBatch b = UiBatch.begin(g)) {
@@ -217,7 +206,6 @@ final class BookPaper {
         });
     }
 
-    /** 能折的小标题：字前面一个 5 宽的蓝色小三角（朝下展开、朝右折起），隔 3 写字，点整行折叠；悬停字变黑。 */
     static Paint foldSection(Component title, BooleanSupplier open, java.util.function.Consumer<Boolean> toggle) {
         return new Paint(w -> SECTION_H, null) {
             @Override
@@ -260,7 +248,6 @@ final class BookPaper {
         };
     }
 
-    /** 分隔淡线：上下各空 4。 */
     static Paint rule() {
         return Paint.fixed(RULE_H, (g, x, y, w, h, mx, my, hov) -> {
             try (UiBatch b = UiBatch.begin(g)) {
@@ -274,7 +261,6 @@ final class BookPaper {
         return (float) Math.ceil(UiText.width(t, TextRole.BODY));
     }
 
-    /** 可点文字：蓝字 + 紧贴字下 1 像素同色下划线；悬停黑；危险红、轻危险橙；禁用铅笔灰。返回字宽。 */
     static float link(UiBatch b, Component label, float x, float ty, boolean hovered, boolean enabled, Tone base) {
         int c = Ui.text(!enabled ? Tone.DISABLED : hovered ? Tone.LINK_HOVER : base);
         b.text(label, x, ty, TextRole.BODY, c);
@@ -284,7 +270,6 @@ final class BookPaper {
         return w;
     }
 
-    /** 一行里只有一个可点文字（左缩进 indent，字顶下 dy）；只有字上能点。 */
     static Paint linkLine(Supplier<Component> label, Runnable action, BooleanSupplier enabled, float indent,
             float dy, float h) {
         return new Paint(w -> h, null) {
@@ -320,16 +305,11 @@ final class BookPaper {
         };
     }
 
-    /**
-     * 圈字一排（原型 .opts / .opt）：每项字宽左右各加 4、高 14，挨着排，放不下折行；选中的红圈，悬停灰圈。
-     * 多选时选了几项就圈几项。
-     */
     static Paint options(Supplier<List<Component>> labels, IntPredicate selected, IntConsumer click,
             BooleanSupplier enabled) {
         return options(labels, selected, i -> false, click, enabled);
     }
 
-    /** 同上，disabled 为真的那项不能选：字铅笔灰、中间一道删除线（原型 .opt.dis）。 */
     static Paint options(Supplier<List<Component>> labels, IntPredicate selected, IntPredicate disabled,
             IntConsumer click, BooleanSupplier enabled) {
         return new Paint(w -> OPT_H * rows(labels.get(), w), null) {
@@ -411,7 +391,6 @@ final class BookPaper {
     record Link(Component label, int color, BooleanSupplier enabled, Runnable action) {
     }
 
-    /** 一排可点文字（原型 .lnks）：行高 14、字顶下 3、项间隔 10；color 是平时的颜色（蓝、橙、红），悬停黑、禁用铅笔灰。 */
     static Paint links(List<Link> items) {
         return new Paint(w -> OPT_H, null) {
             private int at(double mx, double my) {
@@ -465,7 +444,6 @@ final class BookPaper {
         };
     }
 
-    /** 红墨水 1 像素框起来的一块（原型 .dz）：内边距上 3、左右 5、下 2。 */
     static Box dangerZone(SwWidget body) {
         return new Box() {
             {
@@ -493,7 +471,6 @@ final class BookPaper {
         };
     }
 
-    /** 一排方框多选（原型 .cks）：方框 11 + 隔 2 + 字，项间隔 8，放不下折行（行高 10、行距 2）。 */
     static Paint checks(Supplier<List<Component>> labels, IntPredicate selected, IntConsumer click,
             BooleanSupplier enabled) {
         return new Paint(w -> {
@@ -547,7 +524,6 @@ final class BookPaper {
         };
     }
 
-    /** 每项 [x, y, 宽]。 */
     private static float[][] checkBoxes(List<Component> ls, float x0, float y0, float w) {
         float[][] out = new float[ls.size()][];
         float cx = 0f;

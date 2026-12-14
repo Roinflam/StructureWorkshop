@@ -16,7 +16,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import pers.roinflam.structworkshop.platform.ItemView;
 import pers.roinflam.structworkshop.platform.Platform;
 
-/** 只转发：每组方法的实现在各自的类里，改实现不用碰这里。 */
 public final class NeoForgePlatform implements Platform {
     @Override
     public String name() {

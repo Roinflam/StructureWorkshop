@@ -18,10 +18,6 @@ import pers.roinflam.structworkshop.library.LibraryStore;
 import pers.roinflam.structworkshop.library.TrashService;
 import pers.roinflam.structworkshop.template.SwTemplateIO;
 
-/**
- * 结构库存储（设计 4.1~4.5）：新建 / 读回 / 改名 / 复制 / 删除进回收站 / 恢复 / 彻底删除，history 份数，
- * 手放进来的各种文件，参数文件语法错时保留上次读成功的版本，ID 生成与重名口径。
- */
 public final class LibraryStorageTests {
     private static final String EMPTY = "empty";
 
@@ -42,7 +38,6 @@ public final class LibraryStorageTests {
                 check(e.template().hash().equals(written.template().hash()) && e.meta().name().equals("海边小屋"),
                         "读回的参数和写的不一样");
 
-                // 复制：默认停用、换了位置种子、名称加序号
                 EntryOps.Result copy = env.lib().ops().duplicate("hut", null, "T").join();
                 check(copy.ok() && copy.id().equals("hut_2"), "复制应得到 hut_2，实际 " + copy);
                 StructureEntry c = store.entry("hut_2");
@@ -51,7 +46,6 @@ public final class LibraryStorageTests {
                 check(Files.isRegularFile(root.resolve("structures/hut_2.swt"))
                         && Files.isRegularFile(root.resolve("structures/hut_2.json")), "复制后应有一对文件");
 
-                // 改 ID：文件跟着改名，salt 不变
                 int salt = c.placement().salt();
                 EntryOps.Result ren = env.lib().ops().renameId("hut_2", "cabin", "T").join();
                 check(ren.ok() && store.contains("cabin") && !store.contains("hut_2"), "改名没生效");
@@ -59,7 +53,6 @@ public final class LibraryStorageTests {
                 check(!Files.exists(root.resolve("structures/hut_2.json"))
                         && Files.isRegularFile(root.resolve("structures/cabin.swt")), "改名后旧文件应不在、新文件应在");
 
-                // 删除进回收站 → 恢复
                 TrashService.Result del = env.lib().trash().delete("cabin", "T", false).join();
                 check(del.ok() && !store.contains("cabin"), "删除没生效");
                 List<TrashService.TrashItem> trash = env.lib().trash().listNow();
@@ -72,7 +65,6 @@ public final class LibraryStorageTests {
                 check(res.ok() && store.contains("cabin") && env.lib().trash().listNow().isEmpty(), "恢复没生效");
                 check(store.entry("cabin").template().hash().equals(written.template().hash()), "恢复后模板不对");
 
-                // 再删 → 彻底删除
                 env.lib().trash().delete("cabin", "T", false).join();
                 String key = env.lib().trash().listNow().get(0).key();
                 check(Ids.TRASH_KEY.matcher(key).matches(), "回收站键格式不对：" + key);
@@ -80,7 +72,6 @@ public final class LibraryStorageTests {
                 check(purged == 1 && env.lib().trash().listNow().isEmpty()
                         && !Files.exists(root.resolve("trash").resolve(key)), "彻底删除没生效");
 
-                // 重载一遍，状态和文件一致
                 int[] total = {-1};
                 store.reloadAll("T", s -> total[0] = s.total());
                 check(total[0] == 1 && store.contains("hut"), "重载后应只剩 hut，实际 " + total[0]);
@@ -120,20 +111,14 @@ public final class LibraryStorageTests {
         LbKit.run(helper, () -> {
             Path root = LbKit.newRoot();
             Path dir = root.resolve("structures");
-            // 只有 .swt
             LbKit.writePair(root, "only_swt", "x", LbKit.sampleTemplate(1), true);
             Files.delete(dir.resolve("only_swt.json"));
-            // 只有 .json
             LbKit.writePair(root, "only_json", "y", LbKit.sampleTemplate(2), true);
             Files.delete(dir.resolve("only_json.swt"));
-            // 文件名不合规
             Files.write(dir.resolve("小屋.swt"), SwTemplateIO.write(LbKit.sampleTemplate(3)).gzip());
-            // .swt 读不出来
             LbKit.writePair(root, "broken", "z", LbKit.sampleTemplate(0), true);
             Files.write(dir.resolve("broken.swt"), new byte[]{1, 2, 3, 4});
-            // 第一次就语法错、没有可用版本
             Files.writeString(dir.resolve("bad_first.json"), "{ \"format\": 1,\n  \"id\": ", StandardCharsets.UTF_8);
-            // 子文件夹忽略
             Files.createDirectories(dir.resolve("sub"));
             LbKit.writePair(root, "good", "好", LbKit.sampleTemplate(0), true);
 
@@ -164,7 +149,6 @@ public final class LibraryStorageTests {
                 Set<String> usable = Set.copyOf(store.snapshot().usable().stream().map(StructureEntry::id).toList());
                 check(usable.equals(Set.of("good")), "只有 good 应参与生成，实际 " + usable);
 
-                // .json 语法错：保留上次读成功的版本
                 StructureEntry before = store.entry("good");
                 Files.writeString(dir.resolve("good.json"), "{\n  \"format\": 1,\n  oops\n}", StandardCharsets.UTF_8);
                 store.reloadAll("T", s -> {

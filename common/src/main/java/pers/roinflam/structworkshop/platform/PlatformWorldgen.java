@@ -23,22 +23,17 @@ public interface PlatformWorldgen {
     /** 换掉实际在用的设置。原值调用方自己在第一次写之前记下，有的平台写过就取不回了。 */
     void setStructureSettings(Structure structure, Structure.StructureSettings settings);
 
-    /** 开服自检：上面两个方法能不能用。不能用时把缺的 accessor 名字加进 missing。 */
     boolean structureSettingsWritable(List<String> missing);
 
     /** 包含全部群系、以后新加的也算的集合；承载结构的群系为空时由 common 换上它。 */
     HolderSet<Biome> allBiomes(RegistryAccess access);
 
-    /**
-     * 新生成时建自己的部件。common 里不许直接 new 部件类：Forge 系要拿到带加载器找平接口的那个类，
-     * 否则自存结构脚下的找平悄悄退回原版默认。data 是部件数据对象，由实现认。
-     */
+    // common 里不许直接 new 部件类：Forge 系要拿到带加载器找平接口的那个类，否则自存结构脚下的找平悄悄退回原版默认。
     StructurePiece newPiece(Object data, BoundingBox box);
 
-    /** 读档时建自己的部件，给部件类型注册用；同样必须出带加载器接口的那个类。 */
+    // 同样必须出带加载器接口的那个类。
     StructurePiece readPiece(StructurePieceSerializationContext context, CompoundTag tag);
 
-    /** 任意部件（含别的模组的）声明的找平方式；没有声明返回 null。 */
     @Nullable
     BeardHint beardHint(StructurePiece piece);
 }

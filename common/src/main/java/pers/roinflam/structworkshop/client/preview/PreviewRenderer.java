@@ -20,20 +20,14 @@ import org.joml.Matrix4fStack;
 import org.lwjgl.opengl.GL11;
 import pers.roinflam.structworkshop.platform.ClientPlatform;
 
-/**
- * 把一个 {@link PreviewMesh} 画进当前绑定的目标（GUI 里的预览、缩略图离屏目标共用）。调用方先设好 viewport、
- * 清好深度；这里设深度测试、剔除，依次画方块层、动画方块、方块实体，最后把动过的全局状态还原（设计 10.6「每帧绘制」）。
- *
- * <p>GUI 里不能用 RenderType.translucent() / lines() 的 setupRenderState：Fabulous 画质下它们会绑到 levelRenderer 的离屏目标，
- * 画了看不见。所以方块层用自己的着色器、半透明状态手动设；线框用 Tesselator 立即提交 DEBUG_LINES + position_color。
- */
+// GUI 里不能用 RenderType.translucent() / lines() 的 setupRenderState：Fabulous 画质下它们会绑到 levelRenderer 的离屏目标，画了看不见。
+// 所以方块层用自己的着色器、半透明状态手动设；线框用 Tesselator 立即提交 DEBUG_LINES + position_color
 final class PreviewRenderer {
     private static final float[] WHITE = {1f, 1f, 1f, 1f};
 
     private PreviewRenderer() {
     }
 
-    /** 一次绘制的选项。 */
     record Options(float clipY, int clipLayer, boolean ortho, boolean blockEntities) {
     }
 
@@ -53,7 +47,7 @@ final class PreviewRenderer {
         RenderSystem.depthMask(true);
     }
 
-    /** 动画方块和（可选的）方块实体：走原版的实体渲染类型，所以要把投影、视图、光照都换成预览的。 */
+    // 走原版的实体渲染类型，所以要把投影、视图、光照都换成预览的
     private static void drawEntities(PreviewMesh mesh, Matrix4f view, Matrix4f proj, Options opt) {
         RenderSystem.backupProjectionMatrix();
         RenderSystem.setProjectionMatrix(proj, VertexSorting.DISTANCE_TO_ORIGIN);
@@ -94,7 +88,6 @@ final class PreviewRenderer {
         return out;
     }
 
-    /** 超出 512 个的动画方块画成半透明灰块（RenderSystem 的投影 / 视图已经是预览的）。 */
     private static void drawGrayBoxes(List<AnimatedBlocks.Entry> list) {
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
         RenderSystem.enableBlend();
@@ -115,9 +108,7 @@ final class PreviewRenderer {
         RenderSystem.depthMask(true);
     }
 
-    /**
-     * 线框盒：RenderSystem 的投影和视图要由调用方设成预览的。DEBUG_LINES 在任何 UiBatch 之外立即提交。
-     */
+    // RenderSystem 的投影和视图要由调用方设成预览的；DEBUG_LINES 在任何 UiBatch 之外立即提交
     static void drawBoxLines(float x0, float y0, float z0, float x1, float y1, float z1, int argb) {
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
         RenderSystem.enableBlend();
@@ -136,7 +127,6 @@ final class PreviewRenderer {
         BufferUploader.drawWithShader(b.buildOrThrow());
     }
 
-    /** 地面层：在 y 处画一块半透明平面加网格线。 */
     static void drawGround(int sx, int sz, float y, int planeArgb, int lineArgb) {
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
         RenderSystem.enableBlend();
@@ -170,7 +160,6 @@ final class PreviewRenderer {
         RenderSystem.enableCull();
     }
 
-    /** 让 RenderSystem 的投影和视图临时换成预览的（画线框、地面用），返回时调用 {@link #popMatrices}。 */
     static void pushMatrices(Matrix4f view, Matrix4f proj) {
         RenderSystem.backupProjectionMatrix();
         RenderSystem.setProjectionMatrix(proj, VertexSorting.DISTANCE_TO_ORIGIN);
@@ -187,10 +176,8 @@ final class PreviewRenderer {
         RenderSystem.restoreProjectionMatrix();
     }
 
-    /**
-     * 装了 Embeddium 且开着「只动画可见贴图」时，预览里的水、岩浆、火不在它眼里「可见」，不会动。
-     * 每帧把网格用到的精灵标成可见。
-     */
+    // 「只动画可见贴图」开着时，预览里的水、岩浆、火不在 Embeddium 眼里「可见」，不会动，
+    // 所以每帧把网格用到的精灵标成可见
     private static void markSprites(PreviewMesh mesh) {
         if (mesh.animatedSprites().isEmpty()) {
             return;

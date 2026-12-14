@@ -38,10 +38,6 @@ import pers.roinflam.structworkshop.platform.neoforge.NeoForgePermissions;
 import pers.roinflam.structworkshop.terrainfit.TerrainFitBiomeModifier;
 import pers.roinflam.structworkshop.terrainfit.TerrainFitFeature;
 
-/**
- * 服务端和通用的 NeoForge 事件翻译成 {@link SwEntry} 的调用。SwEntry 的列表每一项单独挂一个监听，
- * 同一事件的各项按列表先后登记（同一优先级内先登记先调），整个模组在总线上的监听和改成入口之前一一对应。
- */
 final class NeoForgeEvents {
     private NeoForgeEvents() {
     }
@@ -86,7 +82,7 @@ final class NeoForgeEvents {
         bus.addListener(EventPriority.NORMAL, false, RegisterCommandsEvent.class,
                 e -> SwEntry.registerCommands(e.getDispatcher(), e.getBuildContext()));
 
-        // 进服两步各挂一个监听，和拆开之前的两个监听一一对应；进服时载荷已经协商完，知道对端有没有装
+        // 进服时载荷已经协商完，知道对端有没有装
         bus.addListener(EventPriority.NORMAL, false, PlayerEvent.PlayerLoggedInEvent.class, e -> {
             if (e.getEntity() instanceof ServerPlayer p) {
                 SwEntry.playerJoin(p);
@@ -125,7 +121,7 @@ final class NeoForgeEvents {
                 e.setCancellationResult(result);
             }
         });
-        // 刷怪笼矿车给的是实体，没有坐标；试炼刷怪笼也算（1.20.1 没有它，撤销试放时一样该收走它刷的怪）
+        // 刷怪笼矿车给的是实体，没有坐标；试炼刷怪笼也算，撤销试放时一样该收走它刷的怪
         bus.addListener(EventPriority.LOWEST, false, FinalizeSpawnEvent.class, e -> {
             if (e.getSpawner() != null) {
                 BlockPos pos = e.getSpawner().left().map(BlockEntity::getBlockPos).orElse(null);
@@ -133,7 +129,6 @@ final class NeoForgeEvents {
             }
         });
 
-        // 模组总线：任一份配置都调的那几项先登记，只认通用配置的排在后面
         for (Runnable step : SwEntry.CONFIG_RELOADED) {
             modBus.addListener(EventPriority.NORMAL, false, ModConfigEvent.Reloading.class, e -> step.run());
         }
@@ -167,7 +162,7 @@ final class NeoForgeEvents {
         each(bus, EventPriority.NORMAL, type, steps, arg);
     }
 
-    /** arg 返回 null 表示这次事件不归入口管（比如 tick 开头、客户端的世界）。 */
+    // arg 返回 null 表示这次事件不归入口管（tick 开头、客户端的世界）
     private static <E extends Event, T> void each(IEventBus bus, EventPriority priority, Class<E> type,
                                                    List<Consumer<T>> steps, Function<E, T> arg) {
         for (Consumer<T> step : steps) {

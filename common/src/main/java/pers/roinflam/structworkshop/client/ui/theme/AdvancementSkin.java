@@ -6,11 +6,6 @@ import pers.roinflam.structworkshop.client.ui.kit.UiBatch;
 import java.util.List;
 import java.util.Map;
 
-/**
- * 进度主题：把结构库画成一个原版进度窗口（规格 3.3）。按钮、输入框、复选、滑条都从进度界面的标题条和进度框改出来，
- * 贴图在资源重载时从原版图派生（{@link SkinTextures}），派生不了时整套用代码画同样配色的框（{@link AdvancementPaint}）。
- * 不动画，滚动按整格，字带原版阴影（窗口框上的字除外）。
- */
 public final class AdvancementSkin implements UiSkin {
     public static final AdvancementSkin INSTANCE = new AdvancementSkin();
 
@@ -51,10 +46,6 @@ public final class AdvancementSkin implements UiSkin {
 
     private static final Motion MOTION = new Motion(false, 0, 0, 0, 0, 300, false, Motion.ToastMotion.SLIDE_RIGHT);
 
-    /**
-     * 规格 4.5 的原版物品图标（物品 ID），界面接图标来源时按这张表取：分类、详情页签、稀有度六档、更多菜单和详情「…」菜单、
-     * 提示条、预览工具条。
-     */
     public static final Map<String, String> ITEM_ICONS = Map.ofEntries(
             Map.entry("filter", "minecraft:hopper"),
             Map.entry("locate", "minecraft:compass"),
@@ -98,7 +89,6 @@ public final class AdvancementSkin implements UiSkin {
             Map.entry("preview.grid", "minecraft:map"),
             Map.entry("preview.select", "minecraft:wooden_axe"),
             Map.entry("preview.fullscreen", "minecraft:item_frame"),
-            // 原型没有这两样工具：方块实体用箱子，复位视角用钟
             Map.entry("preview.blockEntities", "minecraft:chest"),
             Map.entry("preview.reset", "minecraft:clock"),
             Map.entry("toast.saved", "minecraft:structure_block"),
@@ -144,10 +134,7 @@ public final class AdvancementSkin implements UiSkin {
         return Decor.NONE;
     }
 
-    /**
-     * 窗口框上的字（窗口标题、底部状态字）是 #404040 不带阴影；别处的字带原版阴影（字色 × 0.25，由 Font 自己算）。
-     * 按钮上的字白色、禁用 #A0A0A0；提示框第一行白、其余灰；提示条标题黄。
-     */
+    // 窗口框上的字（窗口标题、底部状态字）是 #404040 不带阴影；别处的字带原版阴影，字色 × 0.25，由 Font 自己算
     @Override
     public TextStyle text(Tone tone, Surface on) {
         if (on == Surface.CHROME) {
@@ -179,13 +166,11 @@ public final class AdvancementSkin implements UiSkin {
         return true;
     }
 
-    /** 原型的滚动条：6 宽黑槽常显，灰滑块，内容让出 8。 */
     @Override
     public float fixedScrollbar() {
         return 6f;
     }
 
-    /** 状态字在凹槽下面那条窗口框上，和窗口标题同色，不画分隔线。 */
     @Override
     public int footerText() {
         return CHROME;
@@ -196,31 +181,27 @@ public final class AdvancementSkin implements UiSkin {
         return 0;
     }
 
-    /** 原版风：所有字级都是一个字体像素合 s 个物理像素，标题不放大。 */
     @Override
     public int textScale(TextRole role, int s) {
         return s;
     }
 
-    /** 分类和详情页签是贴在窗口两边的 tabs.png 标签。 */
     @Override
     public TabColumn tabColumn() {
         return AdvancementTabs.INSTANCE;
     }
 
-    /** 按钮悬停 #FFFFA0、禁用 #A0A0A0、选中白字，都由控件按状态取。 */
     @Override
     public boolean stateText() {
         return true;
     }
 
-    /** 只传颜色的字：窗口框上的深灰字不带影，别的（都写在凹槽、暗条、提示框上）照原版带影。 */
+    // 窗口框上的深灰字不带影；别的字都写在凹槽、暗条、提示框上，照原版带影
     @Override
     public boolean shadowColorOnly(int argb) {
         return (argb & 0xFFFFFF) != (CHROME & 0xFFFFFF);
     }
 
-    /** 稀有度六档是一排 26 的进度框，隔 4（notes §4「稀有度」）。 */
     @Override
     public float stepCell() {
         return AdvancementPaint.STRUCT_ROW_H;

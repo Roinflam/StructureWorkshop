@@ -12,10 +12,8 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import pers.roinflam.structworkshop.platform.BeardHint;
 
-/**
- * Forge 的 PieceBeardifierModifier 在 Fabric 上的替身：实现了 BeardHint 的部件按自己给的盒子、融合方式和地面层偏移进刚体表，
- * 融合方式为 NONE 的不进表；别的部件照原版走。
- */
+// Forge 的 PieceBeardifierModifier 在 Fabric 上的替身。
+// 实现了 BeardHint 的部件才进刚体表，融合方式为 NONE 的不进，别的部件照原版走
 @Mixin(Beardifier.class)
 public abstract class BeardifierMixin {
     // method_42694 是 forStructuresInChunk 里逐个起点的那个 lambda；Mojang 映射不给 lambda 起名，开发环境和正式环境都是这个中间名

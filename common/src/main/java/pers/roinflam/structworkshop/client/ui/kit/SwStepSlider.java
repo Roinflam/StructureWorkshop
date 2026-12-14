@@ -11,16 +11,11 @@ import pers.roinflam.structworkshop.client.ui.theme.PartState;
 import pers.roinflam.structworkshop.client.ui.theme.Tone;
 import pers.roinflam.structworkshop.client.ui.theme.Ui;
 
-/**
- * 分档滑条（设计 10.5，稀有度六档那种）：等距档位点，轨道是各档颜色连起来的渐变（38% 透明度），
- * 当前档放大成滑块（奶白芯 + 档位色圈 + 一圈淡淡的光晕），档名写在下方，当前档名用档位色。
- * {@link #setIndex}(-1) = 都不选（自定义）：只画档位点、没有滑块。点击 / 拖动选最近的一档，←→ 一档，Home / End。
- */
+// setIndex(-1) 表示都不选（自定义）：只画档位点、没有滑块。
 public class SwStepSlider extends SwWidget {
     private static final float PLAIN_KNOB_W = 8f;
     private static final float LEGEND_GAP = 3f;
 
-    // 原版风的图例紧贴条下 2
     private float legendGap() {
         return plain() ? 2f : LEGEND_GAP;
     }
@@ -64,13 +59,11 @@ public class SwStepSlider extends SwWidget {
 
     private boolean cellName = true;
 
-    /** 方格画法时当前档的名字写不写在方格右边（进度主题的生成页另起一行写，关掉）。 */
     public SwStepSlider cellName(boolean v) {
         this.cellName = v;
         return this;
     }
 
-    /** plainControls 的主题下画成原版滑条，条上写「标签: 当前档」，下面一排等宽的档名图例。 */
     public SwStepSlider captioned(Component caption) {
         this.caption = caption;
         return this;
@@ -91,9 +84,6 @@ public class SwStepSlider extends SwWidget {
         return colors[Math.max(0, Math.min(colors.length - 1, i))];
     }
 
-    // ================================================================ 几何
-
-    /** 两端各留出半个档名的宽度，首尾的字不出界。 */
     private float inset() {
         if (plain()) {
             return PLAIN_KNOB_W / 2f;
@@ -129,12 +119,10 @@ public class SwStepSlider extends SwWidget {
         return 14f +UiText.lineHeight(TextRole.BODY) + 2f;
     }
 
-    /** 方格模式下第 i 格的左边（取整）。 */
     private float cellX(int i) {
         return (float) Math.floor(fx()) + i * (Ui.skin().stepCell() + Ui.skin().stepGap());
     }
 
-    /** 方格模式下 mx 落在第几格（落在缝里算左边那格，出了两头算首尾）。 */
     private int cellAt(double mx) {
         float step = Ui.skin().stepCell() + Ui.skin().stepGap();
         int i = (int) Math.floor((mx - Math.floor(fx())) / step);
@@ -151,8 +139,6 @@ public class SwStepSlider extends SwWidget {
     protected Cursor hoverCursor(float mx, float my) {
         return interactive() ? Cursor.HAND : null;
     }
-
-    // ================================================================ 事件
 
     @Override
     protected boolean onMouseDown(double mx, double my, int button) {
@@ -227,8 +213,6 @@ public class SwStepSlider extends SwWidget {
         return true;
     }
 
-    // ================================================================ 绘制
-
     @Override
     protected void draw(GuiGraphics g, float mx, float my, float pt) {
         float hover = hoverAmount();
@@ -248,7 +232,6 @@ public class SwStepSlider extends SwWidget {
         try (UiBatch b = UiBatch.begin(g)) {
             float th = 4f;
             float y0 = b.snap(ty - th / 2f);
-            // 轨道：各档颜色连成的渐变
             float x0 = xOfIndex(0);
             float x1 = xOfIndex(n - 1);
             UiDraw.roundRect(b, x0 - th / 2f, y0, x1 - x0 + th, th, th / 2f, UiTheme.withAlpha(colorOf(0), 0.38f));
@@ -260,7 +243,6 @@ public class SwStepSlider extends SwWidget {
                 b.tri(a, y0, ca, a, y0 + th, ca, c, y0 + th, cc);
                 b.tri(a, y0, ca, c, y0 + th, cc, c, y0, cc);
             }
-            // 档位点：彩色小圆 + 一圈面板色描边，压在轨道上
             for (int i = 0; i < n; i++) {
                 float cx = xOfIndex(i);
                 Ui.paint(b, Part.STEP_NODE, PartState.NORMAL.withTint(colorOf(i)), cx - 3.5f, ty - 3.5f, 7f, 7f);
@@ -301,7 +283,6 @@ public class SwStepSlider extends SwWidget {
             PartState ks = PartState.of(isHovered, dragging, isHovered ? 1f : 0f, 0f, !live, showFocusRing(), false);
             SwSlider.paintCaptionedTrack(b, x, y, w, trackH(), t, ks,
                     Component.translatable("structworkshop.classic.slider", caption, cur), live);
-            // 图例按等宽列居中，余数不分给哪一列，列宽取整后整排仍以 x 起
             float col = w / n;
             float ly = y + trackH() + legendGap();
             for (int i = 0; i < n; i++) {
@@ -318,7 +299,6 @@ public class SwStepSlider extends SwWidget {
         }
     }
 
-    /** 一排方格（进度主题的六个进度框）：当前档选中，悬停的那格高亮；不可用时整排压暗。当前档的名字写在方格右边。 */
     private void drawCells(GuiGraphics g, float mx, float my) {
         float size = Ui.skin().stepCell();
         int n = labels.size();

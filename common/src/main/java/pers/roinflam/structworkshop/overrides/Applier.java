@@ -39,10 +39,7 @@ import pers.roinflam.structworkshop.overrides.access.StructurifyCompat;
 import pers.roinflam.structworkshop.overrides.access.VanillaAccess;
 import pers.roinflam.structworkshop.platform.PlatformWorldgen;
 
-/**
- * 把有效值写进原版对象（17.5）。都在服务端主线程上跑。
- * 开服时世界还没建、没有读方，直接写；之后间距和间隔分三步写，每步隔 {@link #STEP_TICKS} tick。
- */
+// 开服时世界还没建、没有读方，直接写；之后分步写，每步隔 STEP_TICKS tick。
 public final class Applier {
     private static final Logger LOGGER = LogUtils.getLogger();
     // 一次判定里读间距、读间隔之间停顿不会超过 1 秒，隔 20 tick 足够把跨两步的读排除掉
@@ -63,7 +60,6 @@ public final class Applier {
     private boolean ringsScaled;
     private int foreignTicks;
     private final Map<ResourceLocation, SetTarget> applied = new HashMap<>();
-    // 写过群系的结构（含承载结构）→ 写进去的 ID 列表
     private final Map<ResourceLocation, List<ResourceLocation>> appliedBiomes = new HashMap<>();
     private final Map<ResourceLocation, StructureSet> ownSets = new HashMap<>();
     // 自带摆放类型和其它摆放的间距只在开服时解进对象，运行中改了也还是这个值
@@ -110,30 +106,25 @@ public final class Applier {
         return applied.get(setId);
     }
 
-    /** 自带摆放类型 / 其它摆放的集开服时实际用上的间距、间隔；不是这两种或没记到返回 null。 */
     public @Nullable int[] spacingAtStart(ResourceLocation setId) {
         int[] v = spacingAtStart.get(setId);
         return v == null ? null : v.clone();
     }
 
-    /** 网格摆放（JSON 里有 offset 的）开服时实际用上的 offset；没有返回 null。 */
     public @Nullable Integer offsetAtStart(ResourceLocation setId) {
         return offsetAtStart.get(setId);
     }
 
-    /** 间距三步还没走完。 */
     public boolean stepping() {
         return !goals.isEmpty();
     }
 
 
-    /** 开服时：建完基线之后、世界建出来之前，一次写完。 */
     public void applyAtStart(OverridesSnapshot snap) {
         applyAll(snap, true);
         started = true;
     }
 
-    /** 运行中：改动表换了快照之后。 */
     public void applyRuntime(OverridesSnapshot snap) {
         if (!started) {
             return;
@@ -195,7 +186,6 @@ public final class Applier {
         }
     }
 
-    /** 返回结构集对象换没换。 */
     private boolean applySet(BaselineData.SetBase b, SetTarget t, boolean atStart) {
         Optional<Holder.Reference<StructureSet>> oh = setReg.getHolder(ResourceKey.create(Registries.STRUCTURE_SET,
                 b.id()));
@@ -403,7 +393,6 @@ public final class Applier {
     }
 
 
-    /** 服务端每 tick 末尾。 */
     public void tick() {
         if (reconcileIn > 0 && --reconcileIn == 0) {
             reconcile();
@@ -446,7 +435,7 @@ public final class Applier {
         reconcileIn = 1;
     }
 
-    /** 把有改动记录的字段读回来比；被别的模组改掉的记成外部默认，再改回结构工坊的值。没改过的字段从来不碰。 */
+    // 被别的模组改掉的记成外部默认，再改回结构工坊的值；没有改动记录的字段从来不碰。
     public void reconcile() {
         if (!reconcileEnabled || !started) {
             return;
@@ -515,7 +504,6 @@ public final class Applier {
     }
 
 
-    /** 运行中改了哪些路径要等重启（17.3、18.4、18.5）。 */
     public boolean restart(NativeKind kind, ResourceLocation id, String path) {
         if (OverridePaths.restart(kind, path)) {
             return true;
@@ -567,7 +555,6 @@ public final class Applier {
         return false;
     }
 
-    /** 关服、换世界前：清自己的状态（对象本身随注册表一起扔掉）。 */
     public void clear() {
         goals.clear();
         applied.clear();

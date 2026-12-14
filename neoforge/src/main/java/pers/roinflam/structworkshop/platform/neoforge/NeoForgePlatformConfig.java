@@ -33,10 +33,8 @@ import pers.roinflam.structworkshop.platform.ConfigReloadResult;
 import pers.roinflam.structworkshop.platform.Platform;
 import pers.roinflam.structworkshop.platform.PlatformConfig;
 
-/**
- * 照配置监视线程的做法重读：FML 自己的读档、补正、套用和 Reloading 事件都走 ConfigTracker.loadConfig，
- * 它不公开，这里反射调它，各模块原有的热改处理照常跑。
- */
+// FML 自己的读档、补正、套用和 Reloading 事件都走 ConfigTracker.loadConfig，它不公开，
+// 这里反射调它，各模块原有的热改处理照常跑
 public final class NeoForgePlatformConfig implements PlatformConfig {
     private static final Logger LOGGER = LogUtils.getLogger();
     @Nullable
@@ -114,7 +112,6 @@ public final class NeoForgePlatformConfig implements PlatformConfig {
         }
     }
 
-    /** 每个键现在的值，键是「节.键」。 */
     private static Map<String, Object> values() {
         Map<String, Object> out = new LinkedHashMap<>();
         walk(SwConfig.SPEC.getValues(), "", out);

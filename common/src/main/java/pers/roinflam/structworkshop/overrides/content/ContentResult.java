@@ -6,7 +6,6 @@ import net.minecraft.network.chat.Component;
 import pers.roinflam.structworkshop.data.NativeActionStatus;
 import pers.roinflam.structworkshop.net.s2c.S2CNativeActionResult;
 
-/** 内容动作的结果，网络和命令共用。 */
 public record ContentResult(NativeActionStatus status, String entryId, List<Component> lines, int done, int failed) {
     public ContentResult {
         lines = List.copyOf(lines);
@@ -40,7 +39,6 @@ public record ContentResult(NativeActionStatus status, String entryId, List<Comp
         return new S2CNativeActionResult(reqId, status, e, lines, done, failed);
     }
 
-    /** 几个结果合成一个（一次撤销几个模板这类）：状态取第一个不成功的，行按顺序接起来。 */
     public static ContentResult merge(List<ContentResult> all) {
         if (all.size() == 1) {
             return all.get(0);

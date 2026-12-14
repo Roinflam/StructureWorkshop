@@ -17,15 +17,13 @@ import net.minecraft.world.level.block.entity.SpawnerBlockEntity;
 import pers.roinflam.structworkshop.platform.ItemView;
 import pers.roinflam.structworkshop.platform.Platform;
 
-/**
- * 撤销时判断「放下以后有没有人动过」：方块实体自己会走的计时（熔炉烧着、漏斗冷却、蜂进出……）不算动过。
- * 原版方块实体比完整 NBT，去掉下表里的键；别的模组的方块实体只比物品栏（放置时另存一份在 {@link #INV}）。
- */
+// 方块实体自己会走的计时（熔炉烧着、漏斗冷却、蜂进出……）不算动过。
+// 原版方块实体比完整 NBT，去掉下表里的键；别的模组的方块实体只比物品栏（放置时另存一份在 INV）
 final class UndoCompare {
-    /** 放置后样子里给模组方块实体另存的物品栏。旧快照没有这个键，照完整 NBT 比。 */
+    // 旧快照没有这个键，照完整 NBT 比
     static final String INV = "structworkshop:inv";
     private static final Set<String> ALL = Set.of("*");
-    /** 方块实体类型 → 自己会变的键。要加新的往这里加；ALL 表示只比方块。 */
+    // 要加新的往这里加；ALL 表示只比方块
     private static final Map<String, Set<String>> SELF_CHANGING = Map.ofEntries(
             Map.entry("minecraft:furnace", Set.of("BurnTime", "CookTime", "CookTimeTotal")),
             Map.entry("minecraft:blast_furnace", Set.of("BurnTime", "CookTime", "CookTimeTotal")),
@@ -48,10 +46,10 @@ final class UndoCompare {
             // 玩家走近就激活、记下玩家和刷出的怪、进冷却；宝库记着附近的玩家和开过的人，配置都来自结构
             Map.entry("minecraft:trial_spawner", ALL),
             Map.entry("minecraft:vault", ALL));
-    /** 物品栏超过这么多格就不另存，退回比完整 NBT（大仓库、网络接口这类，比物品栏也太大）。 */
+    // 超过这么多格就不另存，退回比完整 NBT（大仓库、网络接口这类，比物品栏也太大）
     private static final int MAX_SLOTS = 1024;
 
-    /** 放下以后自己会换成别的方块的：草被压成泥土、泥土长草、冰化雪融。不算有人动过，不然每次撤销都剩几格。 */
+    // 草被压成泥土、泥土长草、冰化雪融，不算有人动过，不然每次撤销都剩几格
     private static final Map<Block, Set<Block>> TURNS_INTO = Map.of(
             Blocks.GRASS_BLOCK, Set.of(Blocks.DIRT),
             Blocks.MYCELIUM, Set.of(Blocks.DIRT),
@@ -73,7 +71,6 @@ final class UndoCompare {
         return s != null && s.contains(now);
     }
 
-    /** 放置后样子里存的方块实体数据。 */
     static CompoundTag record(BlockEntity be) {
         CompoundTag t = be.saveWithoutMetadata(be.getLevel().registryAccess());
         if (!vanilla(be)) {
@@ -85,7 +82,6 @@ final class UndoCompare {
         return t;
     }
 
-    /** stored 是 {@link #record} 存下的（或旧快照的完整 NBT），live 是现在这格的方块实体。 */
     static boolean same(@Nullable CompoundTag stored, @Nullable BlockEntity live) {
         if (stored == null || live == null) {
             return stored == null && live == null;
@@ -123,7 +119,6 @@ final class UndoCompare {
         return id != null ? id.toString() : null;
     }
 
-    /** 物品栏：实现 Container 的按格读，否则读无朝向的物品能力。都没有返回空表，太大返回 null。 */
     @Nullable
     private static ListTag inventory(BlockEntity be) {
         ListTag out = new ListTag();

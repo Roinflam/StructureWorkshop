@@ -7,9 +7,6 @@ import pers.roinflam.structworkshop.core.ClientSession;
 import pers.roinflam.structworkshop.core.SwClientServices;
 import pers.roinflam.structworkshop.service.ScreenOpener;
 
-/**
- * 结构库、保存框等界面的模块入口：登记库客户端服务（回包落脚处）和界面打开器，登出时清掉草稿和缓存。
- */
 public final class ScreensModule {
     private ScreensModule() {
     }

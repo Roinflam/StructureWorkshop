@@ -5,7 +5,6 @@ import javax.annotation.Nullable;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
-/** 试放 / 撤销的结果。checks 最多 64 行。 */
 public record PlaceOutcome(PlaceStatus status, List<CheckLine> checks, @Nullable BoundingBox box, boolean undoable) {
     public static final int MAX_CHECKS = 64;
 

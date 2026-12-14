@@ -35,7 +35,6 @@ import pers.roinflam.structworkshop.net.c2s.C2SNativeTemplates;
 import pers.roinflam.structworkshop.net.s2c.S2CNativeTemplates;
 import pers.roinflam.structworkshop.net.s2c.S2CRequestFailed;
 
-/** 模板列表和顶替、样品这类动作。只收 NativeAction.content() 为真的动作。 */
 public final class NativeContentNet {
     private static final Logger LOGGER = LogUtils.getLogger();
     public static final int PAGE = S2CNativeTemplates.MAX_ITEMS;
@@ -96,7 +95,6 @@ public final class NativeContentNet {
         }, lib.main());
     }
 
-    /** structure 为空时按模板 ID 查找 query。数池的引用数也放在后台线程上做。 */
     public static CompletableFuture<TemplateIndex.Listing> listing(MinecraftServer server,
                                                                    @Nullable ResourceLocation structure,
                                                                    String query) {
@@ -118,7 +116,6 @@ public final class NativeContentNet {
         }, Util.backgroundExecutor());
     }
 
-    /** 主线程上调：查顶替状态和拿进库后的条目。filter 的每个词都要出现在模板 ID 里。 */
     public static List<NativeTemplateInfo> infos(Library lib, MinecraftServer server, TemplateIndex.Listing l,
                                                  String filter) {
         Map<String, String> adopted = adoptedTemplates(lib);
@@ -146,7 +143,6 @@ public final class NativeContentNet {
     record Shown(TemplateIndex.Row row, TemplateState state) {
     }
 
-    /** 清单按原样列，再叠上改动表里的池记录：改过的权重、拿掉的标出来，新加的补在后面。 */
     static List<Shown> rows(MinecraftServer server, TemplateIndex.Listing l) {
         Map<ResourceLocation, PoolRecord> pools = SwServices.overrides().snapshot().pools();
         List<Shown> out = new ArrayList<>();
@@ -188,7 +184,6 @@ public final class NativeContentNet {
         return true;
     }
 
-    /** 模板 ID → 拿进库后的条目（同一个模板拿进过几次取 ID 排最前的）。 */
     static Map<String, String> adoptedTemplates(Library lib) {
         Map<String, String> out = new HashMap<>();
         for (LibraryStore.StoredItem it : lib.store().items()) {

@@ -43,17 +43,12 @@ import pers.roinflam.structworkshop.library.SmartAir;
 import pers.roinflam.structworkshop.template.SwTemplate;
 import pers.roinflam.structworkshop.template.SwTemplateIO;
 
-/**
- * 抓取（设计 6.2）与保存（6.3）：带门洞的小屋按列判断空气、命令方块和结构方块剥离、capture.remap 换方块、
- * 实体过滤四档、分 tick 读取期间改方块不崩；从选区保存出一对文件、哈希对得上，纯中文名的递增 ID 和重名。
- */
 public final class LibraryCaptureTests {
     private static final String XL = "empty_xl";
 
     private LibraryCaptureTests() {
     }
 
-    /** 跑一次抓取直到结束（测试里 IO 和回调都是同步的，所以回调一定在循环里发生）。 */
     static RegionCapturer.Result capture(LbKit.Env env, GameTestHelper h, BlockPos relA, BlockPos relB,
                                          RegionCapturer.Options opts, Runnable betweenTicks) {
         RegionCapturer.Result[] out = new RegionCapturer.Result[1];
@@ -78,7 +73,6 @@ public final class LibraryCaptureTests {
         return RegionCapturer.Options.of(air, ent, List.of(), stripStructure, "Roinflam");
     }
 
-    /** 7×7 的木地板、圆石墙（北墙中间一个两格高的门洞）、木板屋顶。 */
     private static void buildHouse(GameTestHelper h) {
         for (int x = 10; x <= 16; x++) {
             for (int z = 10; z <= 16; z++) {
@@ -128,7 +122,6 @@ public final class LibraryCaptureTests {
         });
     }
 
-    /** 自动嵌入层数只算以天然地形为主的底层：刷铁塔的平滑石地板、砖砌地基和实心平台不算埋在地里。 */
     @GameTest(template = XL)
     public static void groundLayerCountsOnlyTerrain(GameTestHelper helper) {
         LbKit.run(helper, () -> {
@@ -142,7 +135,6 @@ public final class LibraryCaptureTests {
                     for (int y = 1; y < 5; y++) {
                         tower.set(x, y, z, Blocks.STONE_BRICKS.defaultBlockState());
                     }
-                    // 房子的地板层：圆石地板占了一大半，泥土不到一半，不算地面以下
                     house.set(x, 2, z, x == 0 || z == 0 ? Blocks.DIRT.defaultBlockState()
                             : Blocks.COBBLESTONE.defaultBlockState());
                 }
@@ -211,8 +203,7 @@ public final class LibraryCaptureTests {
 
     @GameTest(template = XL, timeoutTicks = 200)
     public static void entityFilters(GameTestHelper helper) {
-        // 测试区跨好几个区块，刚开服时有的区块实体还没读完（区段不可访问），getEntities 看不到那里新放的实体；
-        // 四个角都能访问了再开测
+        // 测试区跨好几个区块，刚开服时有的区块实体还没读完，getEntities 看不到新放的实体；四个角都能访问了再开测
         helper.startSequence().thenWaitUntil(() -> {
             for (BlockPos p : List.of(new BlockPos(20, 2, 20), new BlockPos(28, 2, 20), new BlockPos(20, 2, 28),
                     new BlockPos(28, 2, 28))) {
@@ -340,7 +331,6 @@ public final class LibraryCaptureTests {
                 check(second.status() == SaveStatus.OK && second.id().equals("structure_002"),
                         "另存为新的应用下一个编号：" + second);
 
-                // 更新模板：参数保留，旧模板进 history
                 env.lib().edits().patch("structure_001", e.revision(), Map.of("placement.spacing",
                         new com.google.gson.JsonPrimitive(48)), false, "T");
                 helper.setBlock(new BlockPos(13, 3, 13), Blocks.GOLD_BLOCK.defaultBlockState());
@@ -363,10 +353,6 @@ public final class LibraryCaptureTests {
             }
         });
     }
-    /**
-     * 只有 ID 撞上、名称不同：不算重名，自动换新 ID，绝不去动占着这个 ID 的结构；
-     * 覆盖模板只认表单点名、并且名称相同的那一个。
-     */
     @GameTest(template = XL)
     public static void saveIdCollisionNeverOverwritesOther(GameTestHelper helper) {
         LbKit.run(helper, () -> {
@@ -380,7 +366,6 @@ public final class LibraryCaptureTests {
                 check(first.status() == SaveStatus.OK && first.id().equals("structure_001"), "第一个应是 structure_001");
                 String houseHash = env.lib().store().entry("structure_001").template().hash();
 
-                // 没拿到列表的客户端自己编了 structure_001，名称却是另一个
                 helper.setBlock(new BlockPos(13, 3, 13), Blocks.GOLD_BLOCK.defaultBlockState());
                 SaveService.Outcome tower = saveNow(env, p, form("structure_001", "山顶塔", ConflictPolicy.ASK));
                 check(tower.status() == SaveStatus.OK && tower.id().equals("structure_002"),
@@ -391,7 +376,6 @@ public final class LibraryCaptureTests {
                 check(env.lib().store().entry("structure_002").meta().name().equals("山顶塔"), "新结构名称不对");
                 String towerHash = env.lib().store().entry("structure_002").template().hash();
 
-                // 编号式 ID 撞上的结构名称不同，不能当成「覆盖它」
                 helper.setBlock(new BlockPos(13, 3, 13), Blocks.DIAMOND_BLOCK.defaultBlockState());
                 SaveService.Outcome wrong = saveNow(env, p, form("structure_001", "山顶塔", ConflictPolicy.OVERWRITE));
                 check(wrong.status() == SaveStatus.NAME_TAKEN && wrong.id().equals("structure_002"),
@@ -404,7 +388,6 @@ public final class LibraryCaptureTests {
                         "没有同名结构时也不能覆盖点名的那个");
                 check(!Files.exists(env.root().resolve("structures/structure_003.json")), "失败的覆盖不应新建结构");
 
-                // 名称相同才算重名：回的 id 是同名的那个，建议的新 ID 没人用
                 SaveService.Outcome same = saveNow(env, p, form("structure_001", " 山顶塔 ", ConflictPolicy.ASK));
                 check(same.status() == SaveStatus.NAME_TAKEN && same.id().equals("structure_002")
                                 && same.suggestedId().equals("structure_003"),
@@ -414,7 +397,6 @@ public final class LibraryCaptureTests {
                                 && !env.lib().store().usedIds().contains(sameAuto.suggestedId()),
                         "服务端分配 ID 时同名也应回 NAME_TAKEN 和一个没人用的建议：" + sameAuto);
 
-                // 点名、名称一致的才覆盖
                 SaveService.Outcome upd = saveNow(env, p, form("structure_002", "山顶塔", ConflictPolicy.OVERWRITE));
                 check(upd.status() == SaveStatus.OK && upd.id().equals("structure_002")
                                 && !env.lib().store().entry("structure_002").template().hash().equals(towerHash),
@@ -429,7 +411,6 @@ public final class LibraryCaptureTests {
         });
     }
 
-    /** /sw save 的 entities 开关：不写不带；写了按档收，刷怪笼刷的照旧不收；不带时能数出落下了几个。 */
     @GameTest(template = XL, timeoutTicks = 200)
     public static void commandSaveEntities(GameTestHelper helper) {
         helper.startSequence().thenWaitUntil(() -> {

@@ -72,10 +72,7 @@ import pers.roinflam.structworkshop.terrainfit.TerrainFitFeature;
 import pers.roinflam.structworkshop.terrainfit.TerrainFitSelfCheck;
 import pers.roinflam.structworkshop.worldgen.WorkshopPiece;
 
-/**
- * 地形贴合（DESIGN 19.11）：列目标、填充、规则、挂载和配置。测试服是超平坦，不生成噪声区块，
- * 只测纯逻辑和注册表；真地形的效果看回归图。
- */
+// 纯逻辑和注册表，不依赖噪声区块；真地形的效果这里不测
 public final class TerrainFitTests {
     private static final String EMPTY = "empty";
     private static final FitParams P = FitParams.DEFAULT;
@@ -108,8 +105,6 @@ public final class TerrainFitTests {
         }
     }
 
-    // ---- 1 占地内的列
-
     @GameTest(template = EMPTY)
     public static void footprintTargetsBelowBox(GameTestHelper helper) {
         run(helper, () -> {
@@ -123,8 +118,6 @@ public final class TerrainFitTests {
             check(t2 != null && t2.top() == 74, "两个 piece 叠在同一列取较高的：" + t2);
         });
     }
-
-    // ---- 2 封顶、非刚性不进封顶表
 
     @GameTest(template = EMPTY)
     public static void capsStopSkirtUnderNeighbour(GameTestHelper helper) {
@@ -150,8 +143,6 @@ public final class TerrainFitTests {
             check(why.equals(List.of(FitReason.NOT_RIGID)), "原因应是 NOT_RIGID：" + why);
         });
     }
-
-    // ---- 3 接缝
 
     @GameTest(template = EMPTY)
     public static void seamMatchesAcrossChunks(GameTestHelper helper) {
@@ -195,10 +186,6 @@ public final class TerrainFitTests {
         }
     }
 
-    // ---- 4 坡形：见 TerrainSlopeTests
-
-    // ---- 5 小件
-
     @GameTest(template = EMPTY)
     public static void tinyPiecesHaveNoSkirt(GameTestHelper helper) {
         run(helper, () -> {
@@ -210,8 +197,6 @@ public final class TerrainFitTests {
             check(t != null && t.floor() == 69 - FitParams.TINY_DEPTH && !t.fill(), "小件占地列最多补 2 格、不填空腔：" + t);
         });
     }
-
-    // ---- 6 自存结构
 
     @GameTest(template = EMPTY)
     public static void ownStructureSkirtOnlyAndRelayMerged(GameTestHelper helper) {
@@ -238,8 +223,6 @@ public final class TerrainFitTests {
             check(ColumnPlan.plan(5, 13, c.fits(), c.caps(), P, SEED, -64) != null, "外沿应有裙边");
         });
     }
-
-    // ---- 7 填充材料
 
     @GameTest(template = EMPTY)
     public static void fillerMaterials(GameTestHelper helper) {
@@ -269,8 +252,6 @@ public final class TerrainFitTests {
         });
     }
 
-    // ---- 8 放弃的几种
-
     @GameTest(template = EMPTY)
     public static void fillerGivesUp(GameTestHelper helper) {
         run(helper, () -> {
@@ -288,8 +269,6 @@ public final class TerrainFitTests {
             check(ColumnFiller.fill(grassland(), least, 10) < 0, "补的格数少于 least 应放弃");
         });
     }
-
-    // ---- 8b 别的结构的小物件不埋、不清
 
     @GameTest(template = EMPTY)
     public static void fillerKeepsStructureBits(GameTestHelper helper) {
@@ -331,8 +310,6 @@ public final class TerrainFitTests {
         });
     }
 
-    // ---- 9 空腔
-
     @GameTest(template = EMPTY)
     public static void pocketUnderShell(GameTestHelper helper) {
         run(helper, () -> {
@@ -352,8 +329,6 @@ public final class TerrainFitTests {
             check(ColumnFiller.fill(off, noFill, 10) < 0 && off.get(66).isAir(), "fill 为假时不动");
         });
     }
-
-    // ---- 10 雪
 
     @GameTest(template = EMPTY)
     public static void snowOnNewGround(GameTestHelper helper) {
@@ -376,8 +351,6 @@ public final class TerrainFitTests {
             check(wet.get(65).is(Blocks.DIRT), "水下的顶面应是泥土");
         });
     }
-
-    // ---- 11 规则
 
     @GameTest(template = EMPTY)
     public static void rulesOnRealStructures(GameTestHelper helper) {
@@ -432,8 +405,6 @@ public final class TerrainFitTests {
         check(got == want, key.location() + " 应是 " + want + "，实际 " + got);
     }
 
-    // ---- 13 挂载
-
     @GameTest(template = EMPTY)
     public static void featureMountedLastInEveryBiome(GameTestHelper helper) {
         run(helper, () -> {
@@ -447,7 +418,6 @@ public final class TerrainFitTests {
             int freeze = indexOf(top, ResourceLocation.fromNamespaceAndPath("minecraft", "freeze_top_layer"));
             check(freeze >= 0 && freeze < top.size() - 1, "应排在 freeze_top_layer 后面");
 
-            // 测试服主世界是普通地形，应能过；不开装饰的超平坦要报 NOT_IN_BIOMES
             TerrainFitSelfCheck.Result r = TerrainFitSelfCheck.check(server);
             if (server.overworld().getChunkSource().getGenerator() instanceof FlatLevelSource) {
                 check(!r.available() && r.reasonCode() == TerrainFitSelfCheck.NOT_IN_BIOMES,
@@ -455,7 +425,6 @@ public final class TerrainFitTests {
             } else {
                 check(r.available() && r.reasonCode() == TerrainFitSelfCheck.OK, "普通地形自检应通过：" + r);
             }
-            // 超平坦那一支另用一个不开装饰的生成器直接核
             FlatLevelGeneratorSettings fs = FlatLevelGeneratorSettings.getDefault(
                     server.registryAccess().lookupOrThrow(Registries.BIOME),
                     server.registryAccess().lookupOrThrow(Registries.STRUCTURE_SET),
@@ -475,8 +444,6 @@ public final class TerrainFitTests {
         }
         return -1;
     }
-
-    // ---- 14 配置
 
     @GameTest(template = EMPTY)
     public static void configReloadAndClamp(GameTestHelper helper) {
@@ -500,8 +467,6 @@ public final class TerrainFitTests {
         });
     }
 
-    // ---- 15 噪声
-
     @GameTest(template = EMPTY)
     public static void noiseIsStableAndContinuous(GameTestHelper helper) {
         run(helper, () -> {
@@ -515,8 +480,6 @@ public final class TerrainFitTests {
             }
         });
     }
-
-    // ---- 17 上限
 
     @GameTest(template = EMPTY)
     public static void fillNeverClimbsIntoBox(GameTestHelper helper) {
@@ -546,8 +509,6 @@ public final class TerrainFitTests {
         });
     }
 
-    // ---- 18 不可信 piece 的裙边只在区块矩形里
-
     @GameTest(template = EMPTY)
     public static void untrustedSkirtStaysInChunkRect(GameTestHelper helper) {
         run(helper, () -> {
@@ -572,8 +533,6 @@ public final class TerrainFitTests {
         });
     }
 
-    // ---- 19 水
-
     @GameTest(template = EMPTY)
     public static void waterCountsByFluid(GameTestHelper helper) {
         run(helper, () -> {
@@ -587,8 +546,6 @@ public final class TerrainFitTests {
             check(sea.get(56).is(Blocks.WATER), "新顶上方的海草应换成水：" + sea.dump(52, 58));
         });
     }
-
-    // ---- 20 别的模组部件的找平声明
 
     @GameTest(template = EMPTY)
     public static void beardifierModifierPieces(GameTestHelper helper) {
@@ -617,8 +574,6 @@ public final class TerrainFitTests {
             check(none.fits().size() == 1 && none.fits().get(0).rect() != null, "NONE 应按不可信");
         });
     }
-
-    // ---- 工具
 
     static Fit trusted(BoundingBox box, int groundTop, int hover) {
         return Fit.of(box, groundTop, hover, P, false, true);

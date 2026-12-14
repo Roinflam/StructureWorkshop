@@ -9,10 +9,6 @@ import pers.roinflam.structworkshop.client.ui.theme.PartState;
 import pers.roinflam.structworkshop.client.ui.theme.Ui;
 import pers.roinflam.structworkshop.client.ui.theme.Variant;
 
-/**
- * 卡片：底由主题画（{@link Part#SECTION_BODY}），里面一个纵向面板。tone 不为 0 时按那个颜色强调（警告、出错、
- * 试放结果）；dashed 是引导条（「想要更细的控制？」）；danger 是危险操作区（{@link Part#DANGER_ZONE}）。
- */
 public class Card extends Box {
     private final SwPanel content;
     private float pad = UiTheme.S4;
@@ -44,7 +40,6 @@ public class Card extends Box {
         return this;
     }
 
-    /** 不画底、不留内边距，内容直接排在外面的框里（进度主题的逐个容器）。 */
     public Card bare(boolean v) {
         this.bare = v;
         if (v) {

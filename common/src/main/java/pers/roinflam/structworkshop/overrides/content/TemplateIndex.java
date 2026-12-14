@@ -44,20 +44,17 @@ import pers.roinflam.structworkshop.data.ContentClass;
 import pers.roinflam.structworkshop.overrides.ContentClassifier;
 import pers.roinflam.structworkshop.overrides.access.mixin.JigsawStructureAccessor;
 
-/**
- * 列一个结构用到的模板。拼图类从起始池往下走（池的内容用公开的 codec 编成 JSON 读），
- * 按模板摆的原版结构按模板目录前缀取，代码生成的没有模板。结果只存摘要，数据包重载时清掉。
- */
+// 拼图类从起始池往下走（池的内容用公开的 codec 编成 JSON 读），按模板摆的原版结构按模板目录前缀取，
+// 代码生成的没有模板。结果只存摘要，数据包重载时清掉。
 public final class TemplateIndex {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final ResourceLocation EMPTY = ResourceLocation.fromNamespaceAndPath("minecraft", "empty");
 
-    /** pool 是清单按哪个池列出它的，weight 是在那个池里的权重（同一个池里出现几次就加起来），-1 = 不在池里。 */
+    // weight 是在那个池里的权重，同一个池里出现几次就加起来，-1 = 不在池里。
     public record Row(ResourceLocation id, @Nullable TemplateReader.Summary summary, @Nullable ResourceLocation pool,
                       int weight) {
     }
 
-    /** pools 是拼图类清单走过的池（按走到的顺序），新加进池里的小块按它补行。 */
     public record Listing(ContentClass klass, List<Row> rows, boolean truncated, List<ResourceLocation> pools) {
         public Listing {
             rows = List.copyOf(rows);
@@ -92,7 +89,6 @@ public final class TemplateIndex {
         structurePools = null;
     }
 
-    /** 这个结构拼的时候会走到的池；还没扫完时用已经列过的清单，都没有是空的。 */
     public static Set<ResourceLocation> poolsOf(ResourceLocation structure) {
         Map<ResourceLocation, Set<ResourceLocation>> m = structurePools;
         if (m != null) {
@@ -106,7 +102,6 @@ public final class TemplateIndex {
         return structurePools != null;
     }
 
-    /** 后台扫一遍所有拼图结构走到的池，扫完在服务端线程上调 done。已经扫过或正在扫时什么也不做。 */
     public static void scanPools(MinecraftServer server, Runnable done) {
         if (structurePools != null || !SCANNING.compareAndSet(false, true)) {
             return;
@@ -146,7 +141,6 @@ public final class TemplateIndex {
         });
     }
 
-    /** 模板内容换过（顶替、撤销、开服同步）之后调。 */
     public static void forget(ResourceLocation template) {
         SUMMARIES.remove(template);
         LISTINGS.clear();
@@ -157,7 +151,6 @@ public final class TemplateIndex {
         return s == null ? null : ContentClassifier.classify(s, server.registryAccess());
     }
 
-    /** 结构不存在时结果是 null。重活在后台线程上做，回调前别碰世界。 */
     public static CompletableFuture<Listing> list(MinecraftServer server, ResourceLocation structure) {
         Listing cached = LISTINGS.get(structure);
         if (cached != null) {
@@ -181,7 +174,6 @@ public final class TemplateIndex {
         }, Util.backgroundExecutor());
     }
 
-    /** 按模板 ID 查找：每个词都要出现在 ID 里；给认不出类别的模组结构、地物用的模板用。 */
     public static CompletableFuture<Listing> search(MinecraftServer server, String query) {
         int limit = SwConfig.NATIVES_TEMPLATE_SCAN_LIMIT.get();
         String[] words = query.toLowerCase(Locale.ROOT).trim().split("\\s+");
@@ -315,10 +307,8 @@ public final class TemplateIndex {
 
     private static final ResourceLocation ANY_ALIAS = ResourceLocation.fromNamespaceAndPath("structworkshop", "any_alias");
 
-    /**
-     * 别名 → 可能指向的池。随机组里每组绑的别名可以不同，抽几次把出现过的别名都收进来；
-     * 认不出是哪个别名的池名按 {@link #ANY_ALIAS} 取全部目标。
-     */
+    // 随机组里每组绑的别名可以不同，抽几次把出现过的别名都收进来；
+    // 认不出是哪个别名的池名按 ANY_ALIAS 取全部目标。
     private static Map<ResourceLocation, Set<ResourceLocation>> aliasTargets(Structure s) {
         if (!(s instanceof JigsawStructure)) {
             return Map.of();
@@ -360,7 +350,6 @@ public final class TemplateIndex {
         }
     }
 
-    /** 池里每个元素用到的模板；列表元素里的每个都算，地物、空元素没有模板。 */
     public static List<PoolEntry> entries(JsonObject poolJson) {
         List<PoolEntry> out = new ArrayList<>();
         JsonElement els = poolJson.get("elements");
@@ -389,7 +378,7 @@ public final class TemplateIndex {
         }
         JsonObject o = el.getAsJsonObject();
         ResourceLocation loc = idOf(o.get("location"));
-        // minecraft:empty 是空元素的占位名，不是模板（莫氏修道院的池里有）
+        // minecraft:empty 是空元素的占位名，不是模板
         if (loc != null && !loc.equals(EMPTY)) {
             out.add(loc);
         }
@@ -407,7 +396,6 @@ public final class TemplateIndex {
                 ? ResourceLocation.tryParse(e.getAsString()) : null;
     }
 
-    /** 每个模板被几个池引用（全部模板池一起数，一次算好缓存着）。 */
     public static Map<ResourceLocation, Integer> poolRefs(MinecraftServer server) {
         Map<ResourceLocation, Integer> m = poolRefs;
         if (m != null) {

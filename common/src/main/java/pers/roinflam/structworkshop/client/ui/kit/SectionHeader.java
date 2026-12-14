@@ -8,10 +8,6 @@ import javax.annotation.Nullable;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 
-/**
- * 分组标题（可折叠）：16 高；可折叠的最前面一个箭头（展开朝下、收起朝右），然后是两色小方块（琥珀 / 铜暗）、
- * 次级色标题，后面接一条图纸蓝的虚线拉到行尾。整行可点，Space / Enter 也能切换。
- */
 public class SectionHeader extends SwWidget {
     private final boolean collapsible;
     private boolean bar;
@@ -35,7 +31,6 @@ public class SectionHeader extends SwWidget {
         this.expanded = v;
     }
 
-    /** 行尾的小字（例如这一组有几项），虚线停在它前面。 */
     public SectionHeader trailing(@Nullable Component text) {
         this.trailing = text;
         return this;
@@ -69,7 +64,6 @@ public class SectionHeader extends SwWidget {
         return bar && Ui.skin().sectionBars();
     }
 
-    /** 标题条的高；条上面隔开上一节的空（sectionBars 主题用）。 */
     public static final float BAR_H = 20f, BAR_GAP = 6f;
 
     @Override
@@ -77,7 +71,7 @@ public class SectionHeader extends SwWidget {
         if (barred()) {
             return firstInPanel() ? BAR_H : BAR_H + BAR_GAP;
         }
-        // 经典菜单的段头字顶在 4，原型字下到下一块只空 7（再加块距 6），比别的主题矮 3
+        // 经典菜单的段头字顶在 4，字下到下一块只空 7（再加块距 6），比别的主题矮 3
         return plainCentered() ? 13f : 16f;
     }
 
@@ -117,7 +111,6 @@ public class SectionHeader extends SwWidget {
                 drawFocus(b, Part.SECTION_HEADER, x, y, fw(), h);
             }
             if (barred()) {
-                // 条由详情页画在底下，这里只写字：白字离条左 6（折叠的先画箭头），尾字灰色靠右 6
                 float by = y + h - BAR_H;
                 float cx = x;
                 if (collapsible) {
@@ -137,8 +130,6 @@ public class SectionHeader extends SwWidget {
                 return;
             }
             if (plainCentered()) {
-                // 经典菜单的段头：黄字在整行里居中，不画小方块和虚线
-                // 能折叠的前面一个 5 宽的黄三角，三角和字一起居中
                 Component t = getMessage();
                 float lead = collapsible ? TRI + TRI_GAP : 0f;
                 float tw = Math.min(UiText.width(t, TextRole.BODY), fw() - lead);
@@ -164,7 +155,6 @@ public class SectionHeader extends SwWidget {
                         UiTheme.ICON_SMALL, UiTheme.lerp(Ui.text(Tone.HINT), Ui.text(Tone.SECONDARY), hover));
                 cx += UiTheme.ICON_SMALL + UiTheme.S2;
             }
-            // 图册的分组只是褪色墨小标题 + 一条拉到头的实线，没有前面的小方块
             boolean book = Ui.skin() instanceof pers.roinflam.structworkshop.client.ui.theme.BookSkin;
             if (!book) {
                 float mark = 3f;

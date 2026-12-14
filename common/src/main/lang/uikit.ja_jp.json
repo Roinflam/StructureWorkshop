@@ -210,6 +210,8 @@
   "structworkshop.ui.theme.advancement.desc": "アドバンスト・ウィンドウ・フレーム",
   "structworkshop.ui.theme.workshop": "ワークショップ",
   "structworkshop.ui.theme.workshop.desc": "銅のトリムが付いている炭",
+  "structworkshop.ui.theme.moonlit": "月夜ピクセル",
+  "structworkshop.ui.theme.moonlit.desc": "夕暮れと月夜が移り変わるピクセルの窓景",
   "structworkshop.ui.theme.current": "使用中",
   "structworkshop.ui.theme.not_ready": "準備ができていません",
   "structworkshop.ui.theme.not_ready_tip": "このテーマは、まだ終了していません。 ワークショップのみが利用可能になりました。",

@@ -34,7 +34,6 @@ import pers.roinflam.structworkshop.net.s2c.S2CNativeList;
 import pers.roinflam.structworkshop.net.s2c.S2CNativeState;
 import pers.roinflam.structworkshop.net.s2c.S2CNativeTemplates;
 
-/** 17.15 第 17 条的逻辑部分：客户端缓存、草稿、分组搜索筛选排序。 */
 public final class NativeLogicTests {
     private static final String EMPTY = "empty";
 
@@ -114,7 +113,6 @@ public final class NativeLogicTests {
         check(st.loaded() && !st.loading() && st.revision() == 9L, "new list replaces the old one");
         check(st.detailStale(k), "details cached before the refetch are stale");
 
-        // 开面板这一步真的会把全局那份标过期
         NativeClientState global = NativeClientState.get();
         global.onNativeList(new S2CNativeList(0, 1L, 0, 1, List.of(), List.of(villages), List.of(), List.of()));
         try {
@@ -321,7 +319,6 @@ public final class NativeLogicTests {
         check(NativeQuery.scopes(List.of(pooled, plain), 0, c, b -> b.name()).get(1).count() == 1,
                 "modified bucket count");
 
-        // 池详情带原权重：「↺」后显示原值，不是清单里叠过记录的值
         JsonObject o = JsonParser.parseString("""
                 {"default": {"weights.minecraft:village/plains/houses/a": 2},
                  "override": {"weights.minecraft:village/plains/houses/a": 9}}

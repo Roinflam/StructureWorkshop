@@ -30,7 +30,6 @@ import pers.roinflam.structworkshop.core.SwIds;
 import pers.roinflam.structworkshop.platform.neoforge.NeoForgeClientPlatform;
 import pers.roinflam.structworkshop.platform.neoforge.NeoForgeSwNet;
 
-/** 客户端的 NeoForge 事件翻译成 {@link SwClientEntry} 的调用，只在客户端加载。列表每一项单独挂一个监听。 */
 final class NeoForgeClientEvents {
     private NeoForgeClientEvents() {
     }
@@ -69,7 +68,7 @@ final class NeoForgeClientEvents {
         modBus.addListener(EventPriority.NORMAL, false, FMLClientSetupEvent.class,
                 e -> e.enqueueWork(SwClientEntry::clientSetup));
 
-        // 进服时载荷已经协商完，判得出服务端装没装（单人是内存连接），进服两步连着走
+        // 进服时载荷已经协商完，判得出服务端装没装（单人是内存连接）
         bus.addListener(EventPriority.NORMAL, false, ClientPlayerNetworkEvent.LoggingIn.class, e -> {
             SwClientEntry.join();
             if (NeoForgeSwNet.remotePresent(e.getConnection())) {
@@ -88,7 +87,7 @@ final class NeoForgeClientEvents {
         for (Runnable step : SwClientEntry.BEFORE_SCREEN_RENDER) {
             bus.addListener(EventPriority.NORMAL, false, ScreenEvent.Render.Pre.class, e -> step.run());
         }
-        // 1.21.1 这两个阶段的 PoseStack 都是 null，视图矩阵只能在 AFTER_LEVEL 取（纯相机旋转），一段式交给入口
+        // 1.21.1 这两个阶段的 PoseStack 都是 null，视图矩阵只能在 AFTER_LEVEL 取（纯相机旋转）
         bus.addListener(EventPriority.NORMAL, false, RenderLevelStageEvent.class, e -> {
             if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
                 SwClientEntry.renderLevel(e.getCamera(), e.getModelViewMatrix(), null, e.getProjectionMatrix());

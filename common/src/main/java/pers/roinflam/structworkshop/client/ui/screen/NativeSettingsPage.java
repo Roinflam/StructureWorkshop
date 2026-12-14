@@ -29,10 +29,7 @@ import pers.roinflam.structworkshop.core.Perm;
 import pers.roinflam.structworkshop.data.NativeAction;
 import pers.roinflam.structworkshop.data.NativeKind;
 
-/**
- * 「统一设置」那一页：上面倍率卡、中间地形贴合一组、底下一行统计和「全部恢复默认」。没有管理权限时整页只读
- * （参数行按 Key.global() 判权限，自己就是只读的）。
- */
+// 没有管理权限时整页只读：参数行按 Key.global() 判权限，自己就是只读的
 final class NativeSettingsPage {
     private final NativeDetailPanel panel;
     private final NativeClientState st = NativeClientState.get();
@@ -42,7 +39,6 @@ final class NativeSettingsPage {
         this.panel = panel;
     }
 
-    /** 统一设置的参数行（绑 Key.global()），倍率卡、地形贴合组都用这一份。 */
     NativeParamRows rows() {
         if (rows == null) {
             rows = panel.rows(Key.global());
@@ -93,7 +89,6 @@ final class NativeSettingsPage {
         return Names.t("native.settings.scale_stats", excluded, scaledCount());
     }
 
-    /** 地形贴合一组（标题、开关、说明、警告，前后各一条 UiDecor.dashedHLine），由地形贴合那条线填；这里不读它的状态。 */
     void terrainGroup(SwPanel panel) {
         new NativeTerrainGroup(this.panel).build(panel);
     }
@@ -123,7 +118,6 @@ final class NativeSettingsPage {
                         r -> this.panel.view().report(r, true)));
     }
 
-    /** 统计文字在左、按钮在右；窄到字放不下一行半时按钮换到字下面，靠左。off 是按钮不可用时的悬停说明。 */
     private static final class ActionRow extends Box {
         private static final float STACK_BELOW = 260f;
         private final Supplier<Component> text;

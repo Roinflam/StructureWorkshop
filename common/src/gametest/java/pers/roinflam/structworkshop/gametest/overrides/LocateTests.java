@@ -27,14 +27,12 @@ import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 import pers.roinflam.structworkshop.overrides.NativeLocate;
 
-/** 分 tick、有时限的结构搜索（/locate structure 接管、/sw native locate）。 */
 public final class LocateTests {
     private static final String EMPTY = "empty";
 
     private LocateTests() {
     }
 
-    // 拆成一步一个候选以后，搜到的和原版一口气搜到的必须是同一处
     @GameTest(template = EMPTY, timeoutTicks = 600)
     public static void splitSearchMatchesVanilla(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -58,7 +56,6 @@ public final class LocateTests {
             for (BlockPos p : from) {
                 NativeLocate.Search s = new NativeLocate.Search(level, set, p, NativeLocate.RADIUS, false);
                 int steps = 0;
-                // 截止时间早已过去，逼它每看一个候选就停下再接着搜
                 while (!s.step(Long.MIN_VALUE)) {
                     steps++;
                     check(steps < 5_000_000, "搜不完：" + set);
@@ -76,7 +73,7 @@ public final class LocateTests {
         helper.succeed();
     }
 
-    // 时限到了就停下，回超时提示和换位置的建议；正在搜时再发命令回「正忙」。两段放在一个用例里，免得并行的用例互相占着
+    // 两段放在一个用例里，免得并行的用例互相占着搜索。
     @GameTest(template = EMPTY, timeoutTicks = 400)
     public static void locateCommandTimesOutAndBusy(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -90,7 +87,6 @@ public final class LocateTests {
         String target = level.getChunkSource().getGeneratorState()
                 .getPlacementsForStructure(structures.getHolderOrThrow(key("mansion"))).isEmpty()
                 ? "minecraft:stronghold" : "minecraft:mansion";
-        // 时限 1 纳秒、命令里只看一个候选：看完就超时
         NativeLocate.limitOverride = 1L;
         NativeLocate.firstSliceOverride = 0L;
         int ret;
@@ -109,7 +105,7 @@ public final class LocateTests {
                 || hasKey(sink.lines.get(0), "structworkshop.native.locate.timeout_early"), "第一行应是超时");
         check(hasKey(sink.lines.get(1), "structworkshop.native.locate.timeout_hint"), "第二行应是提示");
 
-        // 先放一次分到后面 tick 里的搜索（要塞只有有限个落点，一定搜得完），这时再发命令回正忙
+        // 用要塞：落点有限，一定搜得完。
         Registry<Structure> reg = level.registryAccess().registryOrThrow(Registries.STRUCTURE);
         boolean[] done = {false};
         NativeLocate.firstSliceOverride = 0L;

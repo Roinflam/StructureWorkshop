@@ -11,27 +11,17 @@ import pers.roinflam.structworkshop.data.CategoryOp;
 import pers.roinflam.structworkshop.data.CategoryStatus;
 import pers.roinflam.structworkshop.data.StructureEntry;
 
-/**
- * 分类表的五种操作（设计 15.2「操作」），都在服务端主线程上一次做完，做完调一次 {@link LibraryStore#publish}，
- * 表和结构的变动由它一起推出去。不带版本号、不判冲突：操作都按键说话，重复做结果一样。
- *
- * <p>改名、删除、合并的 key 可以是表里的自建分类，也可以是有结构在用、却进不了表的名字（旧版本留下的
- * {@code @Home}、表满之后才出现的名字），这样它们也能一次改走。改结构走 {@link EntryOps#setCategory}：
- * 只读、正在挪文件、JSON 正在手修（语法错）的结构跳过、计入 failed，结果回 {@code PARTIAL}；
- * 没改成的结构还挂着旧名，下一次发布的对账会把旧名补回表尾。
- */
+// 都在服务端主线程上一次做完，做完发布一次，表和结构的变动一起推出去；不带版本号、不判冲突，操作按键说话，重复做结果一样。
+// 改结构走 EntryOps.setCategory，只读、正在挪文件、JSON 手修出错的结构跳过计入 failed；没改成的仍挂旧名，下次发布的对账会把旧名补回表尾。
 public final class CategoryService {
-    /** 操作结果：key 是结果的键（{@code EXISTS} 时是撞上的那个），moved / failed 是改成了、没改成的结构个数。 */
     public record Outcome(CategoryStatus status, String key, int moved, int failed) {
         static Outcome of(CategoryStatus s, String key) {
             return new Outcome(s, key, 0, 0);
         }
     }
 
-    /**
-     * 自带分类的中英文显示名。服务端不知道玩家用哪种语言，命令建分类时两种都拦；
-     * 和语言文件里 {@code category.preset.*} 的值保持一致（有测试比对）。
-     */
+    // 服务端不知道玩家用哪种语言，命令建分类时两种名字都拦；
+    // 要和语言文件里 category.preset.* 一致（有测试比对）。
     public static final Map<String, List<String>> PRESET_NAMES = presetNames();
 
     private static Map<String, List<String>> presetNames() {
@@ -67,7 +57,6 @@ public final class CategoryService {
         return o;
     }
 
-    /** 有没有结构的分类正好是 key。 */
     public boolean inUse(String key) {
         for (LibraryStore.StoredItem it : store.items()) {
             StructureEntry e = it.entry();
@@ -78,12 +67,10 @@ public final class CategoryService {
         return false;
     }
 
-    /** 改名 / 删除 / 合并能不能对 key 下手：不是未分类、不是认得的自带分类，在表里或有结构在用。 */
     private boolean operable(String key) {
         return !key.isEmpty() && !CategoryKeys.knownPreset(key) && (table.contains(key) || inUse(key));
     }
 
-    /** 和 name 同名（不分大小写）的已有分类：先找表里的，再找结构在用、表里没有的；except 除外。 */
     private @Nullable String sameAnywhere(String name, String except) {
         String hit = table.findSame(name, except);
         if (hit != null) {
@@ -102,12 +89,10 @@ public final class CategoryService {
         return null;
     }
 
-    /**
-     * 新名字的检查顺序（设计 15.2）：先看是不是认得的自带分类（是就回 {@code EXISTS} 带这个键，客户端选中它 /
-     * 问要不要并进去）；其余 {@code @} 开头的、不合规的回 {@code INVALID}；和自带分类的显示名同名的也当作撞上那个
-     * 自带分类回 {@code EXISTS}，不然列表里会出现两个一样的名字。返回 null 表示名字可用，name[0] 是去掉
-     * 首尾空白后的名字。
-     */
+    // 先看是不是认得的自带分类，是就回 EXISTS 带这个键，客户端选中它或问要不要并进去；
+    // 其余 @ 开头的、不合规的回 INVALID；
+    // 和自带分类的显示名同名的也当作撞上那个自带分类回 EXISTS，不然列表里会出现两个一样的名字；
+    // 返回 null 表示名字可用，name[0] 是去掉首尾空白后的名字。
     private @Nullable Outcome checkName(String raw, String[] name) {
         String t = raw == null ? "" : raw.strip();
         if (CategoryKeys.knownPreset(t)) {
@@ -125,7 +110,6 @@ public final class CategoryService {
         return null;
     }
 
-    /** 名字和哪个自带分类的显示名同名（任一种语言）；都不撞时为 null。 */
     public static @Nullable String presetNamed(String name) {
         for (Map.Entry<String, List<String>> e : PRESET_NAMES.entrySet()) {
             for (String shown : e.getValue()) {
@@ -216,17 +200,13 @@ public final class CategoryService {
         return Outcome.of(CategoryStatus.OK, key);
     }
 
-    /**
-     * 记改名，客户端据此把筛选里的旧键换成新键。用它的结构一个都没改成（全是只读、正在手修的）时不记：
-     * 结构都还挂着旧名，客户端不该换键。没有结构用的空分类改名照记。
-     */
+    // 用它的结构一个都没改成时不记：结构还挂着旧名，客户端不该换键；没有结构用的空分类改名照记
     private void noteRenamed(String from, String to, int[] r) {
         if (r[0] > 0 || r[1] == 0) {
             table.noteRenamed(from, to);
         }
     }
 
-    /** 把分类是 from 的结构逐个改成 to；返回 {改成了几个, 没改成几个}。 */
     private int[] moveStructures(String from, String to, String by) {
         List<String> ids = new ArrayList<>();
         int failed = 0;

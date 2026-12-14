@@ -26,28 +26,18 @@ import pers.roinflam.structworkshop.data.PlacementMode;
 import pers.roinflam.structworkshop.data.StructureEntry;
 import pers.roinflam.structworkshop.worldgen.LevelRegistry.LevelInfo;
 
-/**
- * 固定坐标 / 环形分布（设计 5.5，P1）。
- * <p>
- * 每个点在中心区块 c0 周围 8 区块内按螺旋顺序找第一个「完整判定通过」的区块（出生点距离、avoid、地形判定；
- * 不和别的结构比重叠——固定点之间的重叠在候选阶段按排序裁决，网格结构一律让固定点）。
- * 第一次有区块问到这附近时才求；同一个点并发问到时只算一次。
- * <p>
- * <b>解出来就落盘</b>到 {@code <world>/structworkshop/fixed.json}（IO 线程写），开服时读回；之后不管参数怎么改都不再重算——
- * 不然改了参数、重启后按新快照重解可能落到另一个区块，旧解所在区块已经生成过，「全世界就 3 个」就变成 4 个。
- * 要按新参数重选只能手动 {@link #relocate}（「重新选址」）。没找到合格区块的点不落盘（这次开服内记着，参数改了再试）。
- */
+// 每个点在中心区块 c0 周围 8 区块内按螺旋顺序找第一个「完整判定通过」的区块；不和别的结构比重叠——固定点之间的重叠在候选阶段按排序裁决，网格结构一律让固定点。
+// 解出来就落盘到 <world>/structworkshop/fixed.json（IO 线程写），开服时读回，之后不管参数怎么改都不再重算：
+// 不然改了参数、重启后按新快照重解可能落到另一个区块，旧解所在区块已经生成过，「全世界就 3 个」就变成 4 个。
+// 要按新参数重选只能手动 relocate；没找到合格区块的点不落盘（这次开服内记着，参数改了再试）
 public final class FixedResolver {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
-    /** 每个点往外找的半径（区块）。 */
     public static final int SEARCH = 8;
 
-    /** 一个点解在了哪个区块。 */
     public record Solution(GenEntry entry, int point, int cx, int cz) {
     }
 
-    /** 落盘的一条：区块坐标 + 解出时的 revision。 */
     public record Stored(int cx, int cz, int revision) {
     }
 
@@ -55,12 +45,11 @@ public final class FixedResolver {
     private final Path file;
     private final ConcurrentHashMap<String, Stored> stored = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, CompletableFuture<Stored>> solving = new ConcurrentHashMap<>();
-    /** 这次开服里没解出来的点：键 → 当时的 revision。 */
     private final ConcurrentHashMap<String, Integer> unsolved = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, long[]> rings = new ConcurrentHashMap<>();
     private final AtomicBoolean saveQueued = new AtomicBoolean();
 
-    /** @param file 落盘位置；null 表示只在内存里（测试用） */
+    // file 为 null 时只在内存里（测试用）
     public FixedResolver(@Nullable Path file) {
         this.file = file;
         if (file != null && Files.isRegularFile(file)) {
@@ -78,10 +67,7 @@ public final class FixedResolver {
         }
     }
 
-    /**
-     * 只在内存里的副本：带着已经解出的点，之后新解出的不落盘。定位、估算拿草稿算时用，
-     * 免得把还没应用的参数解出来的点写进这个世界的 fixed.json。
-     */
+    // 定位、估算拿草稿算时用，免得把还没应用的参数解出来的点写进这个世界的 fixed.json
     public FixedResolver overlay() {
         FixedResolver copy = new FixedResolver(null);
         copy.stored.putAll(stored);
@@ -97,12 +83,10 @@ public final class FixedResolver {
         return li.dim().location() + "|" + id + "|" + point;
     }
 
-    /** 已经落盘的解（只读视图）。 */
     public Map<String, Stored> stored() {
         return java.util.Collections.unmodifiableMap(stored);
     }
 
-    /** 这个条目有没有按旧 revision 解出来的点（列表挂黄点「固定点是按旧参数选的址」）。 */
     public boolean staleFor(String id, int revision) {
         String mid = "|" + id + "|";
         for (Map.Entry<String, Stored> e : stored.entrySet()) {
@@ -113,7 +97,6 @@ public final class FixedResolver {
         return false;
     }
 
-    /** 「重新选址」：清掉这个条目在所有维度的记录，下次问到时按当前参数重算。 */
     public void relocate(String id) {
         String mid = "|" + id + "|";
         stored.keySet().removeIf(k -> k.contains(mid));
@@ -122,11 +105,6 @@ public final class FixedResolver {
         scheduleSave();
     }
 
-    // ------------------------------------------------------------------
-    // 点
-    // ------------------------------------------------------------------
-
-    /** 这个条目在本维度的各个点的中心区块（打包的 x / z），下标就是点序号。 */
     public long[] points(LevelInfo li, GenEntry e) {
         if (e.mode == PlacementMode.FIXED) {
             List<StructureEntry.FixedPoint> fixed = e.src.placement().fixed();
@@ -148,11 +126,8 @@ public final class FixedResolver {
         return new long[0];
     }
 
-    /**
-     * 环形分布的各点：照原版 ChunkGeneratorStructureState.generateRingPositions 的排法
-     * （半径 4·distance + distance·圈号·6 ± 抖动，第一圈 spread 个、之后每圈递增），随机源用 seed ^ salt；
-     * 不做原版按群系挪位置那步，改由求解时的螺旋查找。
-     */
+    // 照原版 ChunkGeneratorStructureState.generateRingPositions 的排法（半径 4·distance + distance·圈号·6 ± 抖动，第一圈 spread 个、之后每圈递增），随机源用 seed ^ salt；
+    // 不做原版按群系挪位置那步，改由求解时的螺旋查找
     public static long[] ringPositions(long seed, StructureEntry.Rings rings) {
         return ringPositions(seed, rings.count(), rings.distance(), rings.spread());
     }
@@ -185,14 +160,7 @@ public final class FixedResolver {
         return out;
     }
 
-    // ------------------------------------------------------------------
-    // 求解
-    // ------------------------------------------------------------------
-
-    /**
-     * 本维度所有固定 / 环形条目里，解落在 (cx, cz) 周围 maxR 区块里的那些。
-     * solve 为假时只看已经解出来的（REENTRY 守卫里的便宜路径用）。
-     */
+    // solve 为假时只看已经解出来的（REENTRY 守卫里的便宜路径用）
     public List<Solution> solutionsNear(LevelInfo li, GenSnapshot snap, GenSnapshot.DimIndex dim, int cx, int cz,
                                         int maxR, boolean solve) {
         List<Solution> out = null;
@@ -223,7 +191,7 @@ public final class FixedResolver {
         return out == null ? List.of() : out;
     }
 
-    /** 本维度这个条目全部点的解（定位、估算用；会触发求解）。没解出来的点跳过。 */
+    // 定位、估算用，会触发求解
     public List<Solution> allSolutions(LevelInfo li, GenSnapshot snap, GenSnapshot.DimIndex dim, GenEntry e) {
         List<Solution> out = new ArrayList<>();
         long[] pts = points(li, e);
@@ -273,7 +241,7 @@ public final class FixedResolver {
         return result;
     }
 
-    /** 螺旋找第一个合格区块：一圈一圈往外，每圈从左下角起逆时针走。最多 17×17 = 289 次判定。 */
+    // 一圈一圈往外，每圈从左下角起逆时针走；最多 17×17 = 289 次判定
     @Nullable
     private Stored search(LevelInfo li, GenSnapshot.DimIndex dim, GenEntry e, int c0x, int c0z) {
         for (int ring = 0; ring <= SEARCH; ring++) {
@@ -311,10 +279,6 @@ public final class FixedResolver {
         return Evaluator.evaluate(e, li.seed(), dim.info(), ts, cx, cz, null, null, null, false).passed();
     }
 
-    // ------------------------------------------------------------------
-    // 落盘
-    // ------------------------------------------------------------------
-
     private void scheduleSave() {
         if (file == null) {
             return;
@@ -327,7 +291,6 @@ public final class FixedResolver {
         }
     }
 
-    /** 同步写一次（关服时、测试里用）。 */
     public synchronized void saveNow() {
         if (file == null) {
             return;

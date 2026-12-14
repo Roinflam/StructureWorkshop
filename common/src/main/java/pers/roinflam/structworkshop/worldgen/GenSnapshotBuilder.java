@@ -31,15 +31,8 @@ import pers.roinflam.structworkshop.data.PlacementMode;
 import pers.roinflam.structworkshop.data.StructureEntry;
 import pers.roinflam.structworkshop.overrides.OverridesSnapshot;
 
-/**
- * 把结构库快照编译成 {@link GenSnapshot}（设计 5.4）。只在服务端主线程上跑，毫秒级。
- * <ul>
- *   <li>维度列表开服时取 LEVEL_STEM（这时 ServerLevel 还没建），再补上已经存在的世界（动态维度）；</li>
- *   <li>维度条件在这里就分进各维度；总开关关掉或维度在黑名单里时该维度为空；</li>
- *   <li>群系条件展开成 Holder 集合，结构集解析成 Holder，不认识的记进 warnings；</li>
- *   <li>水平尺寸超过 248 的同样进快照，生成时分块接力（{@link RelayResolver}）。</li>
- * </ul>
- */
+// 维度列表开服时取 LEVEL_STEM（这时 ServerLevel 还没建），再补上已经存在的世界（动态维度）；
+// 水平尺寸超过 248 的同样进快照，生成时分块接力（RelayResolver）
 public final class GenSnapshotBuilder {
     /** 本模组自己的结构集，avoid / avoidAll 遍历时一律跳过。 */
     public static final ResourceKey<StructureSet> OWN_SET = ResourceKey.create(Registries.STRUCTURE_SET,
@@ -48,7 +41,6 @@ public final class GenSnapshotBuilder {
     private GenSnapshotBuilder() {
     }
 
-    /** 服务端用：维度、配置都从服务器和 structworkshop-common.toml 取。 */
     public static GenSnapshot forServer(MinecraftServer server, Collection<StructureEntry> usable) {
         RegistryAccess access = server.registryAccess();
         Map<ResourceKey<Level>, DimInfo> dims = serverDims(server);
@@ -62,7 +54,6 @@ public final class GenSnapshotBuilder {
         return build(access, usable, dims, SwConfig.WORLDGEN_ENABLED.get(), blacklist);
     }
 
-    /** 开服时 ServerLevel 还没建，维度取 LEVEL_STEM；之后再补上已经加载的世界。 */
     public static Map<ResourceKey<Level>, DimInfo> serverDims(MinecraftServer server) {
         Map<ResourceKey<Level>, DimInfo> dims = new LinkedHashMap<>();
         Registry<LevelStem> stems = server.registryAccess().registryOrThrow(Registries.LEVEL_STEM);
@@ -123,7 +114,6 @@ public final class GenSnapshotBuilder {
                 ov.global().scale(), ov.global().own());
     }
 
-    /** 定位 / 估算用：把草稿（或停用的条目）换进指定维度，同 ID 的旧条目让位。 */
     public static GenSnapshot withDraft(GenSnapshot base, GenEntry draft, ResourceKey<Level> dim, DimInfo info) {
         GenSnapshot.DimIndex old = base.dim(dim);
         List<GenEntry> list = new ArrayList<>();
@@ -169,10 +159,7 @@ public final class GenSnapshotBuilder {
         return new GenSnapshot.DimIndex(info, grid.toArray(new GenEntry[0]), other.toArray(new GenEntry[0]));
     }
 
-    /**
-     * 这个条目在不在这个维度生成。固定坐标按各点自己写的维度走（点写在哪个维度就在哪个维度），
-     * 其余按「只在这些维度 / 不在这些维度」。
-     */
+    // 固定坐标按各点自己写的维度走（点写在哪个维度就在哪个维度），其余按「只在这些维度 / 不在这些维度」
     public static boolean allowedIn(StructureEntry e, ResourceKey<Level> dim) {
         StructureEntry.Where w = e.where();
         ResourceLocation id = dim.location();
@@ -194,7 +181,7 @@ public final class GenSnapshotBuilder {
         return compile(e, access, warnings, SwServices.overrides().snapshot(), WorldgenServiceImpl.ringsGlobal());
     }
 
-    /** 环形用的倍率：条目单设的照用，跟随的取开服时记下的全局值（18.5，运行中改了不动）。 */
+    // 条目单设的照用，跟随的取开服时记下的全局值，运行中改了不动
     public static float ringScale(StructureEntry e, @Nullable OverridesSnapshot.Global ringsGlobal) {
         if (ringsGlobal == null) {
             return 1f;

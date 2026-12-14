@@ -43,13 +43,9 @@ import pers.roinflam.structworkshop.data.Severity;
 import pers.roinflam.structworkshop.data.StructureEntry;
 import pers.roinflam.structworkshop.template.SwTemplate;
 
-/**
- * 概览页（设计 10.2）：四格数据卡、生成摘要、主要材料前 8 种、分类、备注、测试区、元信息、问题列表。
- */
 final class OverviewTab extends DetailTab {
     private static final int MATERIALS = 8;
 
-    /** 每个模板哈希的材料统计（后台算一次）。 */
     private static final Map<String, CompletableFuture<List<Material>>> MATERIAL_CACHE = new HashMap<>();
 
     record Material(Block block, long count) {
@@ -83,12 +79,10 @@ final class OverviewTab extends DetailTab {
             buildAdvancement(panel);
             return;
         }
-        // 经典菜单的四个数写在预览下面（DetailPanel 的摘要位），页里不再画数据卡，摘要放页顶
         boolean classic = Ui.skin().plainControls();
         if (!classic) {
             panel.add(Paint.fixed(book() ? BOOK_STATS_H : 40f, this::paintStats));
         }
-        // 图册摊开时没有右边那张生成摘要卡，摘要照原型写在四格下面
         if (!host.screen().layout().sideBySide() || book() || classic) {
             panel.add(new Paint(w -> summaryHeight(w), this::paintSummary));
         }
@@ -117,14 +111,9 @@ final class OverviewTab extends DetailTab {
         panel.add(new Paint(this::problemsHeight, this::paintProblems));
     }
 
-    /**
-     * 图册照原型 pageOverview 排：四格、摘要、分类（标签列 32 同一行）、备注、主要材料、测试、文件。
-     * 块距按原型逐个给（面板不加间距），纸上的小标题 7 + 8 + 4。
-     */
     private void buildBook(SwPanel panel) {
         panel.gap(0f);
         panel.add(Paint.fixed(BOOK_STATS_H, this::paintStats));
-        // 纸窄时摘要写在详情头里（图版右边），页里不再写
         if (host.screen().layout().sideBySide()) {
             panel.add(gap(4f));
             panel.add(new Paint(w -> summaryHeight(w), this::paintSummary));
@@ -162,10 +151,6 @@ final class OverviewTab extends DetailTab {
         panel.add(new Paint(this::problemsHeight, this::paintProblems));
     }
 
-    /**
-     * 进度主题照原型 pageOverview 一节一块：概况（标签 56 + 值，一行 8 隔 2）、生成（摘要白字一行 10）、
-     * 分类与备注（表单行）、文件（灰字四行 + 导出 / 删除）、主要材料、测试。节与节之间的条和框由页面按节画。
-     */
     private void buildAdvancement(SwPanel panel) {
         panel.add(DetailTab.section(Names.t("overview.adv.stats")));
         panel.add(Paint.fixed(5 * ADV_KV - ADV_KV_GAP, this::paintAdvStats));
@@ -291,7 +276,6 @@ final class OverviewTab extends DetailTab {
         return n * ADV_LINE;
     }
 
-    /** 摘要白字、问题黄字，行高 10、字顶下 1（原型 .par）。 */
     private void paintAdvSummary(GuiGraphics g, float x0, float y0, float w, float h, float mx, float my, boolean hov) {
         StructureEntry e = host.working();
         if (e == null) {
@@ -318,7 +302,6 @@ final class OverviewTab extends DetailTab {
         return e == null ? List.of() : e.meta().tags();
     }
 
-    /** 标签一个金条 14 高、字左右空 5，隔 2 排开，放不下折行；没有时灰字「没有标签」（字顶下 3）。 */
     private float advTagsHeight(float w) {
         List<String> tags = advTags();
         if (tags.isEmpty()) {
@@ -360,7 +343,6 @@ final class OverviewTab extends DetailTab {
         }
     }
 
-    /** 原型主要材料：名称白字占满，数量灰字，48×6 黑槽里 4 高蓝条（顶上一行亮蓝），百分比右对齐在 24 宽里。 */
     private void paintMaterialsAdv(GuiGraphics g, float x0, float y0, float w, float my, boolean hov,
                                    List<Material> m, long total) {
         float x = (float) Math.floor(x0), y = (float) Math.floor(y0);
@@ -398,7 +380,6 @@ final class OverviewTab extends DetailTab {
     }
 
     private static final float BOOK_LABEL_W = 32f, BOOK_SECTION_H = 19f;
-    /** 图册的「文件」照原型四行（作者、保存于、文件、修订号），不写模板哈希。 */
     private static final int META_LINES = 4;
 
     private static Paint gap(float h) {
@@ -406,7 +387,6 @@ final class OverviewTab extends DetailTab {
         });
     }
 
-    /** 纸上的小标题：上空 7，褪色墨字，字后隔 4 一条淡线拉到头（线在字顶下 4），下空 4。 */
     private static Paint bookSection(Component title) {
         return Paint.fixed(BOOK_SECTION_H, (g, x, y, w, h, mx, my, hov) -> {
             try (UiBatch b = UiBatch.begin(g)) {
@@ -444,7 +424,6 @@ final class OverviewTab extends DetailTab {
         category.setValue(cur, false);
     }
 
-    /** 「新建分类…」：先在分类表里建出来（设计 15.2），回来的键再写进这个结构。 */
     private void newCategory() {
         syncCategory();
         TextPromptModal.open(host.screen(), Names.t("overview.new_category"), Names.param("meta.category"), "",
@@ -460,8 +439,6 @@ final class OverviewTab extends DetailTab {
             test.close();
         }
     }
-
-    // ================================================================ 数据卡、摘要
 
     private void paintStats(GuiGraphics g, float x, float y, float w, float h, float mx, float my, boolean hov) {
         StructureEntry e = host.working();
@@ -482,9 +459,12 @@ final class OverviewTab extends DetailTab {
         try (UiBatch b = UiBatch.begin(g)) {
             for (int i = 0; i < 4; i++) {
                 float cx = x + i * (cw + gap);
-                // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
-                UiDraw.roundRect(b, cx, y, cw, h, UiTheme.R_MD, UiTheme.SURFACE_2);
-                UiDraw.roundRectStroke(b, cx, y, cw, h, UiTheme.R_MD, 1f, UiTheme.BORDER_SUBTLE);
+                if (pers.roinflam.structworkshop.client.ui.theme.MoonlitKit.on()) {
+                    pers.roinflam.structworkshop.client.ui.theme.MoonlitKit.card(b, cx, y, cw, h);
+                } else {
+                    UiDraw.roundRect(b, cx, y, cw, h, UiTheme.R_MD, UiTheme.surface2());
+                    UiDraw.roundRectStroke(b, cx, y, cw, h, UiTheme.R_MD, 1f, UiTheme.BORDER_SUBTLE);
+                }
                 b.textEllipsized(labels[i], cx + UiTheme.S3, y + UiTheme.S3, cw - 2 * UiTheme.S3, TextRole.CAPTION,
                         UiTheme.TEXT_TERTIARY);
                 // 窄的时候（SM 下一张卡约 48 宽）「11×10×9」放不下：先一级级收窄内边距，再不行换小一号字，最后才省略
@@ -499,7 +479,6 @@ final class OverviewTab extends DetailTab {
                 if (UiText.width(v, role) > cw - 2 * pad) {
                     role = TextRole.CAPTION;
                 }
-                // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
                 b.textEllipsized(v, cx + pad, y + h - UiText.lineHeight(role) - UiTheme.S2, cw - 2 * pad, role,
                         UiTheme.HIGHLIGHT);
             }
@@ -524,7 +503,6 @@ final class OverviewTab extends DetailTab {
             return;
         }
         if (book() || Ui.skin().plainControls()) {
-            // 经典菜单同图册：不套卡片，白字一行 10 直接写
             boolean bk = book();
             try (UiBatch b = UiBatch.begin(g)) {
                 float ly = (float) Math.floor(y) + (bk ? BOOK_GAP : CLASSIC_TOP);
@@ -541,15 +519,12 @@ final class OverviewTab extends DetailTab {
             // 方块按小字字形高居中：倍数 3、4 时小字按整数物理像素缩，固定偏移会压到下面的正文
             float mark = UiDecor.SECTION_MARK;
             UiDecor.sectionMark(b, x + UiTheme.S4, capY + (UiText.glyphHeight(TextRole.CAPTION) - mark) / 2f, mark);
-            // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
             b.text(Names.t("overview.summary.title"), x + UiTheme.S4 + UiDecor.sectionMarkAdvance(), capY, TextRole.CAPTION,
                     UiTheme.TEXT_TERTIARY);
             b.lines(UiText.wrap(SummaryText.sentence(e), w - 2 * UiTheme.S4, TextRole.BODY), x + UiTheme.S4,
                     y + UiTheme.S4 + UiText.lineHeight(TextRole.CAPTION) + 2f, TextRole.BODY, UiTheme.TEXT_PRIMARY);
         }
     }
-
-    // ================================================================ 主要材料
 
     @Nullable
     private List<Material> materials() {
@@ -573,7 +548,6 @@ final class OverviewTab extends DetailTab {
         return f.isDone() && !f.isCompletedExceptionally() ? f.join() : null;
     }
 
-    /** 按调色板计数，再按方块合并（不同朝向的楼梯算一种），空气和结构空位不算。 */
     static List<Material> count(SwTemplate t) {
         long[] perIndex = new long[t.paletteSize()];
         long vol = t.volume();
@@ -625,7 +599,6 @@ final class OverviewTab extends DetailTab {
         List<Material> m = materials();
         if (m == null) {
             try (UiBatch b = UiBatch.begin(g)) {
-                // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
                 b.text(Names.t("overview.materials_wait"), x, y, TextRole.CAPTION, UiTheme.TEXT_TERTIARY);
             }
             return;
@@ -666,35 +639,34 @@ final class OverviewTab extends DetailTab {
                 Material mt = m.get(i);
                 float ry = y + i * lh;
                 Component name = mt.block().getName();
-                // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
                 b.textEllipsized(name, x + 16f, UiText.centerY(ry, lh, TextRole.CAPTION), barX - x - 70f,
                         TextRole.CAPTION, UiTheme.TEXT_PRIMARY);
                 Component cnt = Component.literal(Names.grouped(mt.count()));
                 b.text(cnt, barX - 6f - UiText.width(cnt, TextRole.CAPTION), UiText.centerY(ry, lh, TextRole.CAPTION),
                         TextRole.CAPTION, UiTheme.TEXT_SECONDARY);
                 float frac = total == 0 ? 0f : mt.count() / (float) total;
-                UiDraw.roundRect(b, barX, ry + lh / 2f - 2f, barW, 4f, 2f, UiTheme.SURFACE_WELL);
-                UiDraw.roundRect(b, barX, ry + lh / 2f - 2f, Math.max(2f, barW * frac), 4f, 2f, UiTheme.accent());
+                if (pers.roinflam.structworkshop.client.ui.theme.MoonlitKit.on()) {
+                    pers.roinflam.structworkshop.client.ui.theme.MoonlitKit.blocks(b, barX, (float) Math.floor(ry + lh / 2f - 3f),
+                            barW, Math.max(3f / Math.max(1f, barW - 4f), frac), UiTheme.accent());
+                } else {
+                    UiDraw.roundRect(b, barX, ry + lh / 2f - 2f, barW, 4f, 2f, UiTheme.surfaceWell());
+                    UiDraw.roundRect(b, barX, ry + lh / 2f - 2f, Math.max(2f, barW * frac), 4f, 2f, UiTheme.accent());
+                }
                 if (hov && my >= ry && my < ry + lh) {
                     host.screen().offerTooltip(mt.block(), new SwTooltip(name, Names.t("overview.material_tip",
                             Names.grouped(mt.count()), Math.round(frac * 1000) / 10.0), null));
                 }
             }
             if (m.size() > MATERIALS) {
-                // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
                 b.text(Names.t("overview.more_materials", m.size() - MATERIALS), x + 16f, y + n * lh,
                         TextRole.CAPTION, UiTheme.TEXT_TERTIARY);
             }
         }
     }
 
-    // ================================================================ 图册的画法
-
-    /** 图册：四格并排、共用 1 像素淡线框，每格宽 = 字宽 + 左 5 右 6，高 24；上面褪色墨标签，下面黑字数值。
-     * 摘要离四格 6：正文块间距 4 再加 BOOK_GAP。 */
+    // 摘要离四格 6：正文块间距 4 再加 BOOK_GAP
     static final float BOOK_STATS_H = 24f, BOOK_LINE = 10f, BOOK_GAP = 2f;
     private static final float CELL_PAD_L = 5f, CELL_PAD_R = 6f, CELL_PAD_T = 3f, CELL_LINE_GAP = 2f;
-    /** 占比那一列右对齐、宽 26；点线和两边各隔 3、最短 4，每 2 像素一点、从右往左排。 */
     private static final float SHARE_W = 26f, LEADER_PAD = 3f, LEADER_MIN = 4f;
 
     private static boolean book() {
@@ -716,7 +688,6 @@ final class OverviewTab extends DetailTab {
                 float cw = (float) Math.ceil(Math.max(UiText.width(labels[i], TextRole.BODY),
                         UiText.width(v, TextRole.BODY))) + CELL_PAD_L + CELL_PAD_R;
                 b.quad(cx, y, cx + 1f, y + h, BookSkin.RULE);
-                // 原型 .st：上空 3，字行 8，两行隔 2
                 b.text(labels[i], cx + CELL_PAD_L, y + CELL_PAD_T, TextRole.BODY, sepia);
                 b.text(v, cx + CELL_PAD_L, y + CELL_PAD_T + 8f + CELL_LINE_GAP, TextRole.BODY, ink);
                 cx += cw;
@@ -727,9 +698,7 @@ final class OverviewTab extends DetailTab {
         }
     }
 
-    /** 经典菜单：一行 20，左边 18 的物品格放 16 的物品，名字在格右 4，右端灰字「N 块 · P%」。 */
     private static final float CLASSIC_MAT_ROW = 20f, CLASSIC_SLOT = 18f;
-    /** 原型里概览首行比页顶低 5。 */
     private static final float CLASSIC_TOP = 5f;
 
     private void paintMaterialsClassic(GuiGraphics g, float x0, float y0, float w, float my, boolean hov,
@@ -807,8 +776,6 @@ final class OverviewTab extends DetailTab {
         }
     }
 
-    // ================================================================ 元信息、问题
-
     private void paintMeta(GuiGraphics g, float x, float y, float w, float h, float mx, float my, boolean hov) {
         StructureEntry e = host.working();
         if (e == null) {
@@ -836,7 +803,6 @@ final class OverviewTab extends DetailTab {
             int c = bk ? pers.roinflam.structworkshop.client.ui.theme.Ui.text(
                     pers.roinflam.structworkshop.client.ui.theme.Tone.SECONDARY) : UiTheme.TEXT_SECONDARY;
             for (int i = 0; i < (bk ? META_LINES : lines.length); i++) {
-                // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
                 b.textEllipsized(lines[i], (float) Math.floor(x), (float) Math.floor(y) + i * lh + (bk ? 1f : 0f), w,
                         bk ? TextRole.BODY : TextRole.CAPTION, c);
             }
@@ -885,7 +851,6 @@ final class OverviewTab extends DetailTab {
             return;
         }
         try (UiBatch b = UiBatch.begin(g)) {
-            // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
             UiDraw.roundRect(b, x, y, w, h, UiTheme.R_MD, UiTheme.WARNING_SOFT);
             UiDraw.roundRectStroke(b, x, y, w, h, UiTheme.R_MD, 1f, UiTheme.withAlpha(UiTheme.AMBER, 0.5f));
             float cy = y + UiTheme.S3;

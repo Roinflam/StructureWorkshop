@@ -31,10 +31,8 @@ import pers.roinflam.structworkshop.platform.fabric.FabricPlatformWorldgen;
 import pers.roinflam.structworkshop.platform.fabric.FabricSwNet;
 import pers.roinflam.structworkshop.terrainfit.TerrainFitFeature;
 
-/**
- * 服务端和通用的 Fabric 回调翻译成 {@link SwEntry} 的调用。Fabric 没有优先级，多模块的时机用 SwEntry 里按列表顺序连调的汇总方法。
- * 不接的：找出生点前（只为混合端补漏）、OP 等级变化（Fabric 没有这个事件，靠每 40 刻重算兜底）。
- */
+// Fabric 没有优先级，多模块的时机用 SwEntry 里按列表顺序连调的汇总方法。
+// 不接的：找出生点前（只为混合端补漏）、OP 等级变化（Fabric 没有这个事件，靠每 40 刻重算兜底）
 final class FabricEvents {
     private static final Logger LOGGER = LogUtils.getLogger();
 

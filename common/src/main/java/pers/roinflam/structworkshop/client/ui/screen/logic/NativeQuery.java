@@ -19,19 +19,15 @@ import pers.roinflam.structworkshop.data.NativeStructureSummary;
 import pers.roinflam.structworkshop.data.OrphanInfo;
 import pers.roinflam.structworkshop.data.PlacementKind;
 
-/** 「游戏内结构」列表的分组、搜索、筛选、排序（17.10）。纯逻辑，不碰客户端类。 */
 public final class NativeQuery {
     public static final String VANILLA = "minecraft";
-    /** 列表行的键：统一设置那一行、结构行、没找到的记录行。 */
     public static final String GLOBAL_ROW = "global";
     private static final String STRUCTURE_PREFIX = "s:", ORPHAN_PREFIX = "o:";
 
-    /** 左栏最上面那四行。 */
     public enum Bucket { ALL, MODIFIED, DISABLED, ORPHANS }
 
     public enum Sort { NAME, SPACING, MOD }
 
-    /** 左栏选中的是一个桶或一个命名空间（ns 非空时 bucket 不看）。 */
     public record Scope(Bucket bucket, @Nullable String ns) {
         public static final Scope ALL = new Scope(Bucket.ALL, null);
 
@@ -79,21 +75,18 @@ public final class NativeQuery {
         }
     }
 
-    /** 左栏一行。 */
     public record ScopeRow(Scope scope, String label, int count) {
     }
 
     public record Group(String ns, String label, List<NativeStructureSummary> items) {
     }
 
-    /** 列表第二行用到的分布信息：第一个集的有效间距等。 */
     public record SpreadInfo(@Nullable NativeSetSummary set, PlacementKind kind) {
         public boolean natural() {
             return set != null;
         }
     }
 
-    /** 一份列表要的上下文：集的摘要、命名空间的显示名、单设了倍率的集。 */
     public record Context(Map<ResourceLocation, NativeSetSummary> sets, Map<String, String> labels,
                           Set<ResourceLocation> scaledSets) {
         public String label(String ns) {
@@ -104,8 +97,6 @@ public final class NativeQuery {
 
     private NativeQuery() {
     }
-
-    // ---- 行键 ----
 
     public static String structureKey(ResourceLocation id) {
         return STRUCTURE_PREFIX + id;
@@ -125,8 +116,6 @@ public final class NativeQuery {
         return key.startsWith(ORPHAN_PREFIX);
     }
 
-    // ---- 单个结构 ----
-
     public static boolean modified(NativeStructureSummary s, Context ctx) {
         if (ownModified(s)) {
             return true;
@@ -135,7 +124,6 @@ public final class NativeQuery {
         return sp.set() != null && (sp.set().flags() & NativeSetSummary.FLAG_MODIFIED) != 0;
     }
 
-    /** 结构自己的记录，或者它拼图用到的池改过。 */
     public static boolean ownModified(NativeStructureSummary s) {
         return (s.flags() & (NativeStructureSummary.FLAG_MODIFIED | NativeStructureSummary.FLAG_POOLS_MODIFIED)) != 0;
     }
@@ -154,7 +142,6 @@ public final class NativeQuery {
         return k == PlacementKind.RANDOM_SPREAD || k == PlacementKind.RANDOM_SPREAD_OWN;
     }
 
-    /** 稀有度徽标的档位（同 RarityBadge.tier，按有效间距和概率）；不是网格分布时返回 -1。 */
     public static int tier(NativeStructureSummary s, Context ctx) {
         SpreadInfo sp = spread(s, ctx);
         if (sp.set() == null || !gridSpread(sp.kind())) {
@@ -246,7 +233,6 @@ public final class NativeQuery {
         return out;
     }
 
-    /** 命名空间的显示顺序：原版第一，其余按显示名。 */
     public static Comparator<String> nsOrder(Context ctx) {
         Collator collator = Collator.getInstance(Locale.CHINA);
         return (a, b) -> {
@@ -264,7 +250,6 @@ public final class NativeQuery {
         };
     }
 
-    /** 按模组分组；组按 {@link #nsOrder} 排，组内保持传进来的顺序，空组不出现。 */
     public static List<Group> group(List<NativeStructureSummary> sorted, Context ctx) {
         Map<String, List<NativeStructureSummary>> by = new LinkedHashMap<>();
         for (NativeStructureSummary s : sorted) {
@@ -279,7 +264,6 @@ public final class NativeQuery {
         return out;
     }
 
-    /** 左栏：四个桶，再每个命名空间一行（原版第一）。 */
     public static List<ScopeRow> scopes(Collection<NativeStructureSummary> all, int orphans, Context ctx,
                                         Function<Bucket, String> bucketName) {
         int modified = 0, disabled = 0;
@@ -306,7 +290,6 @@ public final class NativeQuery {
         return out;
     }
 
-    /** 统一设置页最下面那行的数：改过的结构、改过的集、顶替的模板、整座顶替的结构。 */
     public record Totals(int structures, int disabled, int modifiedStructures, int modifiedSets,
                          int templatesReplaced, int structuresReplaced) {
     }
@@ -334,7 +317,6 @@ public final class NativeQuery {
         return new Totals(all.size(), dis, mod, modSets, tpl, rep);
     }
 
-    /** 筛选弹层能选的内容类别、摆放种类。 */
     public static Set<ContentClass> allClasses() {
         return EnumSet.allOf(ContentClass.class);
     }

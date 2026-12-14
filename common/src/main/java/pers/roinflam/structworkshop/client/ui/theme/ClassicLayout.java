@@ -7,37 +7,23 @@ import pers.roinflam.structworkshop.client.ui.theme.LibraryLayout.Slot;
 import java.util.EnumMap;
 import java.util.Map;
 
-/**
- * 经典菜单的结构库版式：整屏泥土，上标题区 48、下按钮栏 36，中间暗带里分三栏（宽 ≥ 860）、两栏加小预览（600～859）
- * 或单栏（&lt; 600，列表、详情二选一）。所有坐标都是整界面像素，一排等宽按钮整数均分、余数给最后一个。
- * 新建、导入、更多、关闭、新建分类、返回列表在底栏；搜索、筛选、排序、简易 / 专业在标题下一排。
- * 纯算术，GameTest 直接调。
- */
+// 整屏泥土，上标题区 48、下按钮栏 36，中间暗带里宽 ≥ 860 分三栏、600～859 两栏加小预览、不到 600 单栏；
+// 一排等宽按钮整数均分、余数给最后一个
 public final class ClassicLayout implements LayoutStrategy {
     public static final ClassicLayout INSTANCE = new ClassicLayout();
 
-    /** 标题区高、底栏高、栏间距、屏幕边距、主体最宽。 */
     public static final int TOP_H = 48, FOOT_H = 36, GAP = 8, EDGE = 8, MAX_W = 1200;
-    /** 标题字的 y、标题下那一排控件的 y、底栏按钮离底。 */
     public static final int TITLE_Y = 8, ROW_Y = 22, FOOT_BTN_FROM_BOTTOM = 28;
-    /** 栏头一行（标题区下 6）、栏内容起点（标题区下 30）。 */
     public static final int HEAD_DY = 6, CONTENT_DY = 30;
     public static final int ROW_H = 20;
-    /** 宽窗口、中等宽度的下限。 */
     public static final int WIDE_FROM = 860, MID_FROM = 600;
-    /** 顶排四样的宽：搜索、筛选、排序下拉、简易 / 专业（两个 39 隔 2）；窄窗口的分类下拉和筛选。 */
     public static final int SEARCH_W = 200, FILTER_W = 60, SORT_W = 104, MODE_W = 80, ROW_GAP = 4;
     public static final int NARROW_CAT_W = 110, NARROW_FILTER_W = 56;
-    /** 页内容右边让给滚动条（6 宽 + 离行 2），表单最宽。 */
     public static final int SCROLL_RESERVE = 8, FORM_MAX = 400;
-    /** 中等宽度和窄窗口的小预览块边长、它到右边详情头的距离。 */
     public static final int SMALL_PREVIEW = 64, SMALL_PREVIEW_GAP = 8;
-    /** 宽窗口预览高要给下面的工具条（4 + 20）和两行数字（6 + 18 + 26）让出的高。 */
     public static final int PREVIEW_BELOW = 74;
-    /** 应用条离暗带底的距离（26 = 20 高 + 6）、有应用条时页内容让出的高。 */
     public static final int APPLY_FROM_BOTTOM = 26, APPLY_RESERVE = 28;
 
-    /** SwList 的行内缩和滚动条宽。 */
     public static final int LIST_INSET = 3, LIST_BAR = 6;
 
     private static Rect listControl(int x, int y, int w, int h) {
@@ -53,7 +39,6 @@ public final class ClassicLayout implements LayoutStrategy {
         return uiW >= WIDE_FROM ? Mode.WIDE : uiW >= MID_FROM ? Mode.MID : Mode.NARROW;
     }
 
-    /** n 个按钮共 total 宽、隔 gap：每个 ⌊(total − gap·(n − 1)) / n⌋，除不尽的给最后一个。 */
     public static int[] row(int n, int total, int gap) {
         int[] out = new int[n];
         int w = Math.floorDiv(total - gap * (n - 1), n);
@@ -63,17 +48,14 @@ public final class ClassicLayout implements LayoutStrategy {
         return out;
     }
 
-    /** 表单两列每列宽：⌊(min(400, 页宽 − 8) − 8) / 2⌋。 */
     public static int formColumn(int pageW) {
         return Math.floorDiv(Math.min(FORM_MAX, pageW - SCROLL_RESERVE) - GAP, 2);
     }
 
-    /** 表单宽 = 两列 + 列间。 */
     public static int formWidth(int pageW) {
         return 2 * formColumn(pageW) + GAP;
     }
 
-    /** 表单在页内容里离左边多少（超出 400 的部分两边均分）。 */
     public static int formOffset(int pageW) {
         return Math.max(0, Math.floorDiv(pageW - SCROLL_RESERVE - formWidth(pageW), 2));
     }
@@ -171,8 +153,7 @@ public final class ClassicLayout implements LayoutStrategy {
             tabs = new Rect(tabX + off, r0, formW, ROW_H);
             pageY = c0 + SMALL_PREVIEW + 4 + ROW_H + 4;
         } else if (showDetail) {
-            // 窄窗口：标题下那一排换成页签，ID ｜ 在世界中生成 ｜「…」一行在暗带顶上
-            // 详情区从页签那一排算起，页签才落在详情面板里（点得到、按详情面板裁剪）
+            // 窄窗口：详情区从页签那一排算起，页签才落在详情面板里（点得到、按详情面板裁剪）；
             // 预览块和工具条压在页内容顶上，只有概览页显示，页内容往下让（DetailPanel 按「预览落在页内容里」判断）
             detail = new Rect(x0, ROW_Y, bigW, y1 - ROW_Y);
             int bx = tabX + off;
@@ -223,12 +204,10 @@ public final class ClassicLayout implements LayoutStrategy {
     private static Map<Slot, Rect> slots(TopBar bar, Mode mode, int gw, int gh, int x0, int bigW, int catX, int catW,
                                          int listX, int listW, int detX, int detW, boolean showDetail) {
         Map<Slot, Rect> out = new EnumMap<>(Slot.class);
-        // 不给 TITLE 槽：那个槽是工坊「徽标 + 标题 + 数量」的一条，这里标题没有徽标、在整屏顶上居中（y = TITLE_Y），
-        // 由界面按 UiSkin.centeredTitle() 另画
+        // 不给 TITLE 槽：那个槽是工坊「徽标 + 标题 + 数量」的一条，这里标题没有徽标、在整屏顶上居中，由界面按 UiSkin.centeredTitle() 另画
         int fy = gh - FOOT_BTN_FROM_BOTTOM;
         boolean noMode = LibraryLayout.unused(bar, Slot.MODE);
         if (mode != Mode.NARROW) {
-            // 来源切换排在这一行最左，整行一起居中；放不下时先压搜索框（最窄 100）
             int srcW = gw >= LibraryLayout.SOURCE_CLASSIC_FROM ? (int) Math.ceil(LibraryLayout.sourceW(bar)) : 0;
             int searchW = SEARCH_W;
             int total = searchW + FILTER_W + SORT_W + 2 * ROW_GAP + (noMode ? 0 : MODE_W + ROW_GAP)

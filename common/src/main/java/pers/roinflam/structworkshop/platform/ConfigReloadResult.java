@@ -10,7 +10,6 @@ public record ConfigReloadResult(String file, List<Change> changes, boolean corr
         return error == null;
     }
 
-    /** key 是「节.键」。 */
     public record Change(String key, String before, String after, boolean needsRestart) {
     }
 }

@@ -14,20 +14,16 @@ import static pers.roinflam.structworkshop.client.ui.theme.BookSkin.RULE;
 import static pers.roinflam.structworkshop.client.ui.theme.BookSkin.SEPIA;
 import static pers.roinflam.structworkshop.client.ui.theme.BookSkin.WELL;
 
-/**
- * 图册各部件的画法。圈、框线、下划线、分隔线都是 1 界面像素的实心块（不用带抗锯齿的描边），坐标在入口按物理像素吸附：
- * 左上 snap、右下 snap 后相减，动画给的小数坐标也落在整物理像素上。悬停、按下只看 {@link PartState#look()}，
- * 不做渐变。
- */
+// 圈、框线、下划线、分隔线都是 1 界面像素的实心块，不用带抗锯齿的描边；
+// 坐标在入口按物理像素吸附：左上 snap、右下 snap 后相减，动画给的小数坐标也落在整物理像素上
 final class BookPaint {
     static final SpriteRef WIDGETS_N = new SpriteRef(ClassicPaint.BUTTON, 200, 20, 0, 0, 200, 20);
     static final SpriteRef WIDGETS_H = new SpriteRef(ClassicPaint.BUTTON_HI, 200, 20, 0, 0, 200, 20);
     static final SpriteRef WIDGETS_D = new SpriteRef(ClassicPaint.BUTTON_OFF, 200, 20, 0, 0, 200, 20);
     /** 书下按钮比贴图窄时右边只取贴图最右 3 列（原版按钮也这样拼，右边那道高光和暗边才在）。 */
     static final int BUTTON_RIGHT = 3;
-    /** 原版物品提示框：底和渐变内边（内边比原版浓一点，纸色背景上才看得清）。 */
+    // 内边比原版浓一点，纸色背景上才看得清
     static final int TOOLTIP_BG = 0xF0100010, TOOLTIP_EDGE_TOP = 0x805000FF, TOOLTIP_EDGE_BOTTOM = 0x8028007F;
-    /** 索引签：没翻到 / 悬停 / 按下的底，没翻到时的字色由界面取 SECONDARY，边线。 */
     static final int TAB_BG = 0xFFE0D2AE, TAB_HOVER = 0xFFF9EED0, TAB_PRESS = 0xFFD1BFA1, TAB_EDGE = 0xFF1C0F00;
 
     private BookPaint() {
@@ -68,7 +64,6 @@ final class BookPaint {
                 }
             }
             case INPUT -> {
-                // 纸上的输入只是一条横线，底不画
             }
             case INPUT_EDGE -> {
                 int c = st.error() ? RED : st.disabled() ? PALE : st.focused() ? INK : SEPIA;
@@ -94,7 +89,6 @@ final class BookPaint {
             }
             case TOGGLE -> box(b, st, x, y, w, h);
             case RADIO -> {
-                // 主题对话框那一行整行画圈，前面的圆点不画
             }
             case SLIDER_TRACK -> ruler(b, st.disabled() ? PALE : SEPIA, x, y, w, h);
             case SLIDER_FILL -> {
@@ -124,12 +118,10 @@ final class BookPaint {
                 default -> SEPIA;
             });
             default -> {
-                // PANEL、SECTION_HEADER、SECTION_BODY、SEGMENT_TRACK、STEP_TRACK、DIALOG_FOOTER、DIALOG_EDGE：纸上不分面板，不画
             }
         }
     }
 
-    /** 键盘焦点：纸上套一圈 1 像素黑墨线；书下按钮换悬停贴图（在 {@link #button} 里），输入框是横线变黑。 */
     static void focus(UiBatch b, Part part, float x0, float y0, float w0, float h0) {
         if (part == Part.INPUT || part == Part.INPUT_EDGE) {
             return;
@@ -142,9 +134,6 @@ final class BookPaint {
         frame(b, x, y, b.snap(x0 + w0) + 1f - x, b.snap(y0 + h0) + 1f - y, INK);
     }
 
-    // ================================================================ 书和纸
-
-    /** 主界面那本书：比单页最宽还宽就是摊开的两页（左页镜像），否则单页。 */
     private static void window(UiBatch b, float x, float y, float w, float h) {
         if (w > BookLayout.MAX_PAGE_W) {
             float pw = (float) Math.floor(w / 2f);
@@ -155,7 +144,6 @@ final class BookPaint {
         }
     }
 
-    /** 纸条：纸面平铺 + 1 像素褪色墨内框 + 右下 1 像素硬影。 */
     private static void slip(UiBatch b, float x, float y, float w, float h) {
         b.quad(x + 1f, y + h, x + w + 1f, y + h + 1f, SEPIA);
         b.quad(x + w, y + 1f, x + w + 1f, y + h, SEPIA);
@@ -168,7 +156,6 @@ final class BookPaint {
         hline(b, x, x + w, y + 2f, SEPIA);
     }
 
-    /** 图版的 8 像素淡方格：从框的左上起，每 8 一条。 */
     private static void grid(UiBatch b, float x, float y, float w, float h) {
         for (float gx = x + 8f; gx < x + w - 1f; gx += 8f) {
             vline(b, gx, y + 1f, y + h - 1f, WELL);
@@ -179,7 +166,6 @@ final class BookPaint {
     }
 
     private static void tooltip(UiBatch b, float x, float y, float w, float h) {
-        // 原版画法：底比框各缩进 1 画一个十字形（四角空着），内边是上紫下深紫的竖向渐变
         b.quad(x + 1f, y, x + w - 1f, y + h, TOOLTIP_BG);
         b.quad(x, y + 1f, x + w, y + h - 1f, TOOLTIP_BG);
         hline(b, x + 1f, x + w - 1f, y + 1f, TOOLTIP_EDGE_TOP);
@@ -188,12 +174,6 @@ final class BookPaint {
         gradient(b, x + w - 2f, y + 2f, 1f, h - 4f, TOOLTIP_EDGE_TOP, TOOLTIP_EDGE_BOTTOM);
     }
 
-    // ================================================================ 按钮和可点文字
-
-    /**
-     * 比书下按钮矮的和 LINK 是可点文字：没有底，按下垫一块纸面暗部（下划线和字由按钮画）。
-     * 其余是书下面的原版按钮：普通 / 悬停（含键盘焦点）/ 禁用三张贴图，按下仍是普通那张（字变黄由按钮取色）。
-     */
     private static void button(UiBatch b, Variant v, PartState st, float x, float y, float w, float h) {
         if (BookSkin.INSTANCE.linkButton(v, h)) {
             if (st.pressed() && !st.disabled()) {
@@ -205,7 +185,6 @@ final class BookPaint {
         vanillaButton(b, s, x, y, w, h);
     }
 
-    /** 左边取 w − 3、右边取贴图最右 3；比 200 宽的中间段平铺；高不是 20 时上下各取一半。 */
     static void vanillaButton(UiBatch b, SpriteRef s, float x, float y, float w, float h) {
         float th = Math.min(h, s.h());
         float top = (float) Math.ceil(th / 2f);
@@ -239,15 +218,11 @@ final class BookPaint {
                     x + leftW, r[0], rightW, r[2], 0xFFFFFFFF);
         }
         if (h > th) {
-            // 比 20 高的按钮（几乎没有）中间垫普通贴图的中间那行
             b.sprite(new SpriteRef(s.tex(), s.texW(), s.texH(), s.u(), s.v() + s.h() / 2, s.w(), 1), x, y + top,
                     w, h - th, 0xFFFFFFFF);
         }
     }
 
-    // ================================================================ 纸上的选择
-
-    /** 圈：八边形 1 像素线（四条边各缩进 2，四角各一个斜点）。没选不画；悬停提示灰、按下褪色墨、选中红；禁用里选中的铅笔灰。 */
     static void ring(UiBatch b, PartState st, float x, float y, float w, float h) {
         int c;
         if (st.selected() || st.multi()) {
@@ -279,10 +254,6 @@ final class BookPaint {
         dot(b, x + w - 2f, y + h - 2f, c);
     }
 
-    /**
-     * 方框 11×10（9×9 的框在左下，勾尖甩出右上角），在控件给的矩形里居中：框褪色墨，悬停框黑，按下框黑 + 底垫暗部，
-     * 选中打黑勾，排除打红叉，禁用整个铅笔灰。开关也画成这个方框。
-     */
     private static void box(UiBatch b, PartState st, float x, float y, float w, float h) {
         float bx = x + (float) Math.floor((w - 11f) / 2f);
         float by = y + (float) Math.floor((h - 10f) / 2f);
@@ -299,7 +270,6 @@ final class BookPaint {
         }
     }
 
-    /** 刻度尺：底线在矩形竖直中线往下 2 处，每 10% 一短格（2 高）、每 50% 一长格（5 高）。 */
     private static void ruler(UiBatch b, int c, float x, float y, float w, float h) {
         float base = rulerBase(y, h);
         hline(b, x, x + w, base, c);
@@ -314,7 +284,6 @@ final class BookPaint {
         return y + (float) Math.floor(h / 2f) + 2f;
     }
 
-    /** 指针 5×3 的小三角，尖朝上顶在尺子底线下面：平时红、拖着黑、禁用铅笔灰。 */
     private static void pointer(UiBatch b, PartState st, float x, float y, float w, float h) {
         int c = st.disabled() ? PALE : st.pressed() ? INK : RED;
         float cx = x + (float) Math.floor(w / 2f);
@@ -324,7 +293,6 @@ final class BookPaint {
         }
     }
 
-    /** 稀有度一档：火漆印 9×9 居中，颜色是数据色 tint；当前档外面画红圈，停用（禁用）只剩压痕。 */
     private static void seal(UiBatch b, PartState st, float x, float y, float w, float h) {
         int tint = st.tint();
         int[] colors = st.disabled() || tint == 0 ? BookMasks.SEAL_OFF_COLORS
@@ -339,7 +307,6 @@ final class BookPaint {
         }
     }
 
-    /** 签条：1 像素框；标签褪色墨，选中 / 排除红框，悬停框黑；「添加」（GHOST）没有框。 */
     private static void chip(UiBatch b, Variant v, PartState st, float x, float y, float w, float h) {
         if (v == Variant.GHOST) {
             if (st.pressed()) {
@@ -351,11 +318,7 @@ final class BookPaint {
         frame(b, x, y, w, h, c);
     }
 
-    /**
-     * 索引签 13×25（翻到的 27 宽、向左伸 14）：底色按状态，1 像素深棕边，右边两个角各切 1 像素。
-     * 横着排的页签（比索引签矮）只画选中那张下面一条红线，和 TAB_INDICATOR 一样。
-     * 不能按宽高比判：翻到的那张 27×25 本来就比高宽。
-     */
+    // 横着排的页签（比索引签矮）只画选中那张下面一条红线；不能按宽高比判，翻到的那张 27×25 本来就比高宽
     private static void tab(UiBatch b, PartState st, float x, float y, float w, float h) {
         if (h < BookLayout.TAB_H) {
             if (st.selected()) {
@@ -372,8 +335,6 @@ final class BookPaint {
             vline(b, x, y + 1f, y + h - 1f, TAB_EDGE);
         }
     }
-
-    // ================================================================ 小工具
 
     static void mask(UiBatch b, Mask m, int[] colors, float x, float y) {
         for (Mask.Run r : m.runs()) {

@@ -77,7 +77,6 @@ public final class AccessTests {
             a.setSalt(p, 77);
             a.setFrequency(p, 0.4F);
             a.setSpreadType(p, RandomSpreadType.TRIANGULAR);
-            // 开启全局倍率后，公开读数应和按目标值新建的摆放对象一致，底层字段仍是未缩放的值。
             RandomSpreadStructurePlacement expected = new RandomSpreadStructurePlacement(51, 13, RandomSpreadType.TRIANGULAR, 77);
             check(a.readSpacing(p) == 51 && p.spacing() == expected.spacing(), "间距读回不一致");
             check(a.readSeparation(p) == 13 && p.separation() == expected.separation(), "间隔读回不一致");
@@ -92,8 +91,8 @@ public final class AccessTests {
         });
     }
 
-    // 17.5 的三步：间隔写成 min(P0, P1) → 间距写成 S1 → 间隔写成 P1。相邻两步之间读方可能一新一旧地拼，
-    // 每种拼法都得满足间距 > 间隔，否则 spacing - separation 不是正数，nextInt 抛异常
+    // 三步写：间隔先写成新旧值里较小的，再写间距，最后写间隔。相邻两步之间读方可能一新一旧地拼，
+    // 每种拼法都得满足间距 > 间隔，否则 spacing - separation 不是正数，nextInt 抛异常。
     @GameTest(template = EMPTY, timeoutTicks = 200)
     public static void threeStepWriteNeverInvalid(GameTestHelper helper) {
         run(helper, () -> {
@@ -200,7 +199,6 @@ public final class AccessTests {
         });
     }
 
-    // 维度的两张表、定位缓存、模板池：拿现有内容原样写回，只核 accessor 能走通、写回后内容不变
     @GameTest(template = EMPTY)
     public static void levelTablesAndPoolRoundTrip(GameTestHelper helper) {
         run(helper, () -> {

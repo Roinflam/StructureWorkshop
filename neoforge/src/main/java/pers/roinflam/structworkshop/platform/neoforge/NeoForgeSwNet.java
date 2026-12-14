@@ -28,10 +28,8 @@ import pers.roinflam.structworkshop.core.SwIds;
 import pers.roinflam.structworkshop.platform.PacketDef;
 import pers.roinflam.structworkshop.platform.SwNet;
 
-/**
- * 两个载荷 structworkshop:c2s / structworkshop:s2c，载荷体是「序号字节 + 包体」，和 1.20.1 的 SimpleChannel 帧一样。
- * 一个方向一个 id：同一个 id 登记两个方向时 NeoForge 和 Fabric 处理得不一样，没验过。
- */
+// 载荷体是「序号字节 + 包体」，和 1.20.1 的 SimpleChannel 帧一样。
+// 一个方向一个 id：同一个 id 登记两个方向时 NeoForge 和 Fabric 处理得不一样，没验过
 public final class NeoForgeSwNet implements SwNet {
     public static final CustomPacketPayload.Type<Envelope> C2S = new CustomPacketPayload.Type<>(SwIds.id("c2s"));
     public static final CustomPacketPayload.Type<Envelope> S2C = new CustomPacketPayload.Type<>(SwIds.id("s2c"));
@@ -43,7 +41,7 @@ public final class NeoForgeSwNet implements SwNet {
 
     private static int registered;
 
-    /** 线上的包对象。单人内存连接不编解码，处理体直接拿到这个对象。 */
+    // 单人内存连接不编解码，处理体直接拿到这个对象
     public record Envelope(PacketDef<?> def, Object msg) implements CustomPacketPayload {
         @Override
         public Type<Envelope> type() {
@@ -82,7 +80,7 @@ public final class NeoForgeSwNet implements SwNet {
     }
 
     private static void onRegisterPayloads(RegisterPayloadHandlersEvent event) {
-        // optional：没装本模组的一端照样能进（D.5）；双方都装了而版本串不同时 NeoForge 照样拒连
+        // optional：没装本模组的一端照样能进；双方都装了而版本串不同时 NeoForge 照样拒连
         PayloadRegistrar registrar = event.registrar(SwIds.PROTOCOL).optional();
         registrar.playToServer(C2S, codec(TO_SERVER), (env, ctx) -> {
             if (ctx.player() instanceof ServerPlayer sender) {
@@ -166,10 +164,8 @@ public final class NeoForgeSwNet implements SwNet {
         return remotePresent(c);
     }
 
-    /**
-     * 连接另一端有没有本模组的载荷；客户端查服务端也走这里。协商在配置阶段就做完了，进游戏阶段时查是准的。
-     * 对方没有这个载荷时 NeoForge 发包会直接抛异常，所以发之前必须先查。
-     */
+    // 协商在配置阶段就做完了，进游戏阶段时查是准的。
+    // 对方没有这个载荷时 NeoForge 发包会直接抛异常，所以发之前必须先查
     public static boolean remotePresent(Connection c) {
         if (c.isMemoryConnection()) {
             return true;

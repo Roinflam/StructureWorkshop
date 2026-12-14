@@ -6,10 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import org.slf4j.Logger;
 
-/**
- * 开服时在 config/structworkshop/ 下写一份 README.txt，说明每个文件是干什么的（程序不读它）。
- * 内容和上一次一样就不重写，免得每次开服都改文件时间。
- */
+// 内容和上一次一样就不重写，免得每次开服都改文件时间
 public final class ReadmeWriter {
     private static final Logger LOGGER = LogUtils.getLogger();
 

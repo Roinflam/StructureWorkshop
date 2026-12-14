@@ -22,45 +22,36 @@ import org.joml.Matrix4f;
 import pers.roinflam.structworkshop.core.SwClientConfig;
 import pers.roinflam.structworkshop.template.SwTemplate;
 
-/**
- * 缩略图图集（设计 10.6「缩略图」）：一张 1024×1024 的离屏目标，10×10 格、每格 96 px（四周各留 2 px），LRU 100 个。
- *
- * <p>{@link #draw} 是在列表行渲染里调的，这时列表的裁剪已经开着；GL 的 scissor 是全局状态，切到离屏目标后照样生效，
- * 格子会被裁掉，生成完又没人恢复列表的裁剪。所以 draw 只画已有的格子、并登记「这一帧想要哪些」，自己不生成；
- * 真正生成放在 {@link #generateOne}，由 PreviewModule 在 ScreenEvent.Render.Pre 里调（这时界面还没开任何裁剪），每帧最多一个。
- * 只给 ≤ 50k 方块的结构生成；模板不在内存里时，列表正在显示的这几行一次只去要一个
- * （磁盘缓存有就从磁盘读，没有才向服务端要），不然新进存档时列表里全是占位条，要一个个点开才有缩略图。
- */
+// 一张 1024×1024 的离屏目标，10×10 格、每格 96 px（四周各留 2 px），LRU 100 个。
+// draw 在列表行渲染里调，这时列表的裁剪已经开着；GL 的 scissor 是全局状态，切到离屏目标后照样生效，格子会被裁掉、生成完又没人恢复。
+// 所以 draw 只画已有的格子并登记想要哪些，生成放在 generateOne（PreviewModule 在 ScreenEvent.Render.Pre 里调，这时没有裁剪），每帧最多一个。
+// 只给 ≤ 50k 方块的结构生成；模板不在内存里时一次只要一个（磁盘缓存有就读磁盘，没有才向服务端要），不然新进存档时列表里全是占位条
 public final class ThumbnailAtlas {
     private static final ThumbnailAtlas INSTANCE = new ThumbnailAtlas();
 
     static final int SIZE = 1024, CELL = 96, PAD = 2, GRID = 10, CAPACITY = GRID * GRID;
     static final long MAX_BLOCKS = 50_000;
-    /** 缩略图固定视角：等轴斜视。 */
     private static final float YAW = 225f, PITCH = 30f;
 
     @Nullable
     private TextureTarget target;
-    /** 哈希 → 格子号，按最近一次画到的顺序（LRU）。 */
     private final LinkedHashMap<String, Integer> cells = new LinkedHashMap<>(16, 0.75f, true);
-    /** 本帧登记的需求：哈希 → 条目 ID 和方块数（不知道时 -1，不会为它去要模板）。 */
+    // 方块数不知道时是 -1，不会为它去要模板
     private final LinkedHashMap<String, Want> wanted = new LinkedHashMap<>();
-    /** 为缩略图要过的模板（成功失败都只要一次）。 */
+    // 成功失败都只要一次
     private final Set<String> fetched = new HashSet<>();
-    /** 正在为缩略图要的模板；同一时间只要一个。 */
     @Nullable
     private volatile String fetching;
 
     private record Want(String entryId, int blocks) {
     }
-    /** 不给生成的（太大、外框、出错），省得每帧都去试。 */
+    // 省得每帧都去试
     private final Set<String> skipped = new HashSet<>();
-    /** 正在烘焙的缩略图网格。 */
     @Nullable
     private PreviewMeshBuilder.Job baking;
     @Nullable
     private String bakingHash;
-    /** 提交烘焙时的缓存键：画质中途改了也按提交时的键去取。 */
+    // 画质中途改了也按提交时的键去取
     @Nullable
     private PreviewCache.Key bakingKey;
 
@@ -71,12 +62,12 @@ public final class ThumbnailAtlas {
         return INSTANCE;
     }
 
-    /** 画成功返回 true；还没有这格时返回 false，调用方自己画占位。不知道方块数时不会为它去要模板。 */
+    // 还没有这格时返回 false，调用方自己画占位；不知道方块数时不会为它去要模板
     public boolean draw(GuiGraphics g, String entryId, String hash, float x, float y, float size) {
         return draw(g, entryId, hash, -1, x, y, size);
     }
 
-    /** 同上；blocks 是条目的方块数，≤ 50k 时模板不在缓存里会去要一份来生成。 */
+    // blocks ≤ 50k 且模板不在缓存里时会去要一份来生成
     public boolean draw(GuiGraphics g, String entryId, String hash, int blocks, float x, float y, float size) {
         if (hash == null || hash.isEmpty()) {
             return false;
@@ -107,14 +98,10 @@ public final class ThumbnailAtlas {
         return true;
     }
 
-    /**
-     * 每帧在 ScreenEvent.Render.Pre 里调一次：从登记的需求里挑一个能生成的，网格已烘好就画进格子，没烘好就排一个低优先级烘焙。
-     */
     void generateOne() {
         if (wanted.isEmpty()) {
             return;
         }
-        // 正在烘的那个烘好了吗
         if (bakingHash != null) {
             PreviewMesh m = bakingKey != null ? PreviewCache.get(bakingKey) : null;
             if (m != null) {
@@ -194,7 +181,6 @@ public final class ThumbnailAtlas {
         }
     }
 
-    /** 把网格画进一个格子：关裁剪 → 绑离屏目标 → 设格子 viewport 和裁剪 → 清 → 画 → 绑回主目标 → 恢复全屏 viewport。 */
     private void renderCell(String hash, PreviewMesh mesh) {
         if (mesh.closed() || mesh.detail() == PreviewMesh.Detail.BOX) {
             skipped.add(hash);
@@ -247,14 +233,13 @@ public final class ThumbnailAtlas {
                 }
             }
         }
-        // 满了：踢掉最久没画到的那个
         var it = cells.entrySet().iterator();
         int freed = it.next().getValue();
         it.remove();
         return freed;
     }
 
-    /** 资源重载（图集重拼后 UV 变了）、登出：清空所有格子。 */
+    // 资源重载后图集重拼、UV 变了，所以要清空所有格子
     void clear() {
         cells.clear();
         wanted.clear();
@@ -266,7 +251,6 @@ public final class ThumbnailAtlas {
         resetBaking();
     }
 
-    /** 有没有这个结构的缩略图（测试、调试用）。 */
     boolean has(String hash) {
         return cells.containsKey(hash);
     }

@@ -10,19 +10,13 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 
-/**
- * 一段文字（可多行，按宽度自动折行）：对话框正文、说明、空状态这类不交互的文字。
- * 可选前置图标（提示块用：信息蓝 / 琥珀 / 红色的淡底 + 描边）。
- */
 public class SwLabel extends SwWidget {
-    /** 带底色的提示块样式。 */
     public enum Tone { PLAIN, INFO, WARNING, DANGER, SUCCESS }
 
     private Component text;
     private TextRole role = TextRole.BODY;
-    /** 固定字色，只在 {@link #textTone} 为空（调过 {@link #color(int)}）时用。 */
     private int color;
-    /** 按语气取字色时记语气，画的时候再取，换主题跟着变；为空时用 color。默认次要字。 */
+    // 画的时候再取，换主题跟着变；为空时用 color
     @Nullable
     private pers.roinflam.structworkshop.client.ui.theme.Tone textTone =
             pers.roinflam.structworkshop.client.ui.theme.Tone.SECONDARY;
@@ -52,14 +46,12 @@ public class SwLabel extends SwWidget {
         return this;
     }
 
-    /** 固定的颜色（数据色这类不跟主题走的）。 */
     public SwLabel color(int argb) {
         this.color = argb;
         this.textTone = null;
         return this;
     }
 
-    /** 某种语气的字色，画的时候向当前主题取。 */
     public SwLabel color(pers.roinflam.structworkshop.client.ui.theme.Tone tone) {
         this.textTone = tone;
         return this;
@@ -69,7 +61,6 @@ public class SwLabel extends SwWidget {
         return textTone != null ? Ui.text(textTone) : color;
     }
 
-    /** 提示块：淡色底 + 描边 + 前置图标（PLAIN 是纯文字）。 */
     public SwLabel tone(Tone tone) {
         this.tone = tone;
         if (icon == null) {
@@ -89,8 +80,6 @@ public class SwLabel extends SwWidget {
         return this;
     }
 
-    /** 最多显示几行，多出的最后一行加省略号。 */
-    /** 每行在控件宽里居中（原版确认框的正文）。 */
     public SwLabel centered(boolean v) {
         this.centered = v;
         return this;
@@ -98,7 +87,6 @@ public class SwLabel extends SwWidget {
 
     private float lineH;
 
-    /** 行距（大于 0 时代替字级自己的行高；进度主题确认框的正文照原型 10）。 */
     public SwLabel lineHeight(float v) {
         this.lineH = v;
         return this;

@@ -2,7 +2,6 @@ package pers.roinflam.structworkshop.terrainfit;
 
 import net.minecraft.world.level.block.state.BlockState;
 
-/** 一列方块的读写。正式运行时是世界生成区域，测试时是内存里的数组。 */
 public interface ColumnAccess {
     BlockState get(int y);
 

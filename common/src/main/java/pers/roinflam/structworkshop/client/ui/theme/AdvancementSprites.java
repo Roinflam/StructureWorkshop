@@ -3,29 +3,19 @@ package pers.roinflam.structworkshop.client.ui.theme;
 import java.util.List;
 import java.util.function.Function;
 
-/**
- * 进度主题用到的贴图小块：从原版进度界面的四张图切出来、拼好、换色，排进一张 512 × 512 的图集
- * （{@link SkinTextures} 在资源重载时做，注册成 structworkshop:skin/advancement）。模组里不带任何原版贴图，
- * 资源包换了原版界面，这里跟着换。
- *
- * <p>全是对 ARGB int[] 的纯函数，专用服的 GameTest 里也能跑。切块坐标、换色表和原型的 make_sprites.py 一一对应，
- * 改一边要改另一边（GameTest 拿原型出的图逐像素对照）。
- */
+// 不带任何原版贴图，资源包换了原版界面这里跟着换；全是 ARGB int[] 的纯函数，专用服的 GameTest 里也能跑。
+// 切块坐标、换色表和 make_sprites.py 一一对应，改一边要改另一边，GameTest 拿它出的图逐像素对照
 public final class AdvancementSprites {
     public static final int ATLAS_W = 512, ATLAS_H = 512;
-    /**
-     * 切块表按 1.20.1 的四张 256 × 256 原图写。1.21.1 只剩 window.png 一张，另外三张由 {@link #PIECES} 的单张精灵拼回原来的位置；
-     * 缺图或尺寸不对（高清资源包）就不派生，皮肤退回代码画法。
-     */
+    // 切块表按 1.20.1 的四张 256 × 256 原图写；1.21.1 只剩 window.png 一张，另外三张由 PIECES 的单张精灵拼回原来的位置。
+    // 缺图或尺寸不对（高清资源包）就不派生，皮肤退回代码画法
     public static final int SOURCE_SIZE = 256;
 
     public enum Source { WIDGETS, TABS, WINDOW, TOASTS }
 
-    /** 图集里的一块：在图集上的位置和大小。 */
     public record Cell(int x, int y, int w, int h) {
     }
 
-    /** 标题条，200 × 20，九宫格切 2。 */
     public enum Bar {
         GOLD, GOLD_HI, GOLD_DOWN, BLUE, BLUE_HI, BLUE_DOWN, DARK, DARK_HI, FOCUS, OFF, BTN, BTN_HI,
         RED, RED_HI, RED_DOWN;
@@ -35,7 +25,6 @@ public final class AdvancementSprites {
         }
     }
 
-    /** 进度图标框 26 × 26（任务方、挑战尖角、目标圆角），不拉伸。 */
     public enum Frame26 {
         TASK_GOLD, TASK_GRAY, TASK_GOLD_HI, TASK_GRAY_HI,
         CHAL_GOLD, CHAL_GRAY, CHAL_GOLD_HI, CHAL_GRAY_HI,
@@ -46,7 +35,6 @@ public final class AdvancementSprites {
         }
     }
 
-    /** 任务框里可见的 24 × 24，九宫格切 2：方框按钮、复选、滑块、滚动条滑块。 */
     public enum Box {
         GOLD, GRAY, GOLD_HI, GRAY_HI, GOLD_DOWN, GRAY_DOWN, OFF;
 
@@ -55,7 +43,6 @@ public final class AdvancementSprites {
         }
     }
 
-    /** 标签：左列是分类，右列是详情页。 */
     public enum Tab {
         L_UN(0, 25), L_SEL(25, 32), R_UN(57, 25), R_SEL(82, 32), L_HI(114, 25), R_HI(139, 25);
 
@@ -73,15 +60,10 @@ public final class AdvancementSprites {
     }
 
     public static final Cell TOAST = new Cell(0, 238, 160, 32);
-    /** 窗口外框：window.png 四角 3 × 3 + 四边各 1 像素，拼成 7 × 7，切 3。 */
     public static final Cell WIN = new Cell(400, 0, 7, 7);
-    /** 窗内凹槽：内框四角 6 × 6 + 四边 1 像素，拼成 13 × 13，切 6，中间透明。 */
     public static final Cell WELL = new Cell(400, 8, 13, 13);
 
-    /**
-     * 一张 1.21.1 的精灵（textures/gui/ 下的 path，w × h）贴回 1.20.1 那张图 sheet 的 (x, y)。
-     * 位置是逐像素对出来的：精灵贴好以后，切块表读到的每块都和 1.20.1 原图相同。
-     */
+    // 位置是逐像素对出来的：精灵贴好以后，切块表读到的每块都和 1.20.1 原图相同
     public record Piece(Source sheet, String path, int w, int h, int x, int y) {
     }
 
@@ -104,10 +86,6 @@ public final class AdvancementSprites {
             new Piece(Source.TOASTS, "sprites/toast/advancement.png", 160, 32, 0, 0),
             new Piece(Source.WINDOW, "advancements/window.png", 256, 256, 0, 0));
 
-    /**
-     * 按 {@link #PIECES} 拼出 sheet 那张 256 × 256；read 按精灵读图，没有或尺寸不对返回 null，
-     * 这张里任何一块读不到就整张返回 null。没贴到的地方全透明，切块表不会读到。
-     */
     public static int[] assemble(Source sheet, Function<Piece, int[]> read) {
         int[] img = null;
         for (Piece p : PIECES) {
@@ -126,19 +104,16 @@ public final class AdvancementSprites {
         return img;
     }
 
-    /** 从原图切一块放到图集：src 上 (sx, sy) 起 w × h，放到图集 (dx, dy)。 */
     public record Copy(Source src, int sx, int sy, int w, int h, int dx, int dy) {
     }
 
-    /** 换色派生：图集上 from 那块按 pairs（源 RGB, 目标 RGB, …）换色后放到 to。 */
     public record Derive(Cell from, Cell to, int... pairs) {
     }
 
     private static final int[] HI = {0x000000, 0xFFFFFF};
 
-    /** 直接从原图切的块（含 win / well 的拼法）。 */
     public static final List<Copy> COPIES = copies();
-    /** 换色出来的块，按顺序做（后面的可以用前面派生出来的块当来源）。 */
+    // 按顺序做，后面的可以用前面派生出来的块当来源
     public static final List<Derive> DERIVES = derives();
 
     private AdvancementSprites() {
@@ -149,7 +124,6 @@ public final class AdvancementSprites {
         l.add(bar(0, 3, Bar.GOLD));
         l.add(bar(0, 29, Bar.BLUE));
         l.add(bar(0, 55, Bar.DARK));
-        // 进度框 x：任务 0、挑战 26、目标 52；已达成 y 128、未达成 y 154
         Frame26[][] f = {{Frame26.TASK_GOLD, Frame26.TASK_GRAY}, {Frame26.CHAL_GOLD, Frame26.CHAL_GRAY},
                 {Frame26.GOAL_GOLD, Frame26.GOAL_GRAY}};
         for (int i = 0; i < 3; i++) {
@@ -217,7 +191,6 @@ public final class AdvancementSprites {
                 0x555555, 0x6B6B6B, 0x000000, 0x373737));
         l.add(new Derive(Tab.L_UN.cell(), Tab.L_HI.cell(), 0x8B8B8B, 0x9D9D9D));
         l.add(new Derive(Tab.R_UN.cell(), Tab.R_HI.cell(), 0x8B8B8B, 0x9D9D9D));
-        // 普通按钮比说明框亮一档；红条照蓝条的明暗关系换色
         l.add(new Derive(Bar.DARK.cell(), Bar.BTN.cell(), 0x212121, 0x2F2F2F, 0x555555, 0x707070));
         l.add(new Derive(Bar.BTN.cell(), Bar.BTN_HI.cell(), HI));
         l.add(new Derive(Bar.BLUE.cell(), Bar.RED.cell(), 0x0489C1, 0xC43A3A, 0x036A96, 0x8F1D1D,
@@ -227,10 +200,8 @@ public final class AdvancementSprites {
         return List.copyOf(l);
     }
 
-    /**
-     * 换色：RGB 和 pairs 里某个源色完全相等、且不是全透明的像素换成对应的目标色，alpha 照留。
-     * 每个像素按原图查表，所以「A ↔ B」写成 A→B、B→A 两对就是对调。返回新数组，不改 argb。
-     */
+    // RGB 和 pairs 里某个源色完全相等、且不是全透明的像素才换，alpha 照留；
+    // 每个像素按原图查表，所以 A ↔ B 写成 A→B、B→A 两对就是对调
     public static int[] recolor(int[] argb, int... pairs) {
         int[] out = argb.clone();
         for (int i = 0; i < out.length; i++) {
@@ -249,7 +220,6 @@ public final class AdvancementSprites {
         return out;
     }
 
-    /** 从 w 宽的图上切 (x, y) 起 cw × ch 一块。 */
     public static int[] crop(int[] img, int w, int x, int y, int cw, int ch) {
         int[] out = new int[cw * ch];
         for (int r = 0; r < ch; r++) {
@@ -258,7 +228,6 @@ public final class AdvancementSprites {
         return out;
     }
 
-    /** 把 cw × ch 的一块贴到 w 宽的图上 (x, y)。 */
     public static void paste(int[] img, int w, int[] cellPx, int x, int y, int cw, int ch) {
         for (int r = 0; r < ch; r++) {
             System.arraycopy(cellPx, r * cw, img, (y + r) * w + x, cw);
@@ -269,17 +238,11 @@ public final class AdvancementSprites {
         return crop(atlas, ATLAS_W, c.x(), c.y(), c.w(), c.h());
     }
 
-    /**
-     * 拼图集的结果。toast 是 toasts.png 读到了没有（提示条单独退回代码画法）；hoverMissed / pressMissed 是资源包把颜色改了、
-     * 换色一个像素都没命中（派生图和原图一样），这时悬停改用代码画 1 像素白框、按下改画蓝条。
-     */
+    // hoverMissed / pressMissed：资源包把颜色改了，换色一个像素都没命中（派生图和原图一样），悬停改用代码画 1 像素白框、按下改画蓝条
     public record Atlas(int[] pixels, boolean toast, boolean hoverMissed, boolean pressMissed) {
     }
 
-    /**
-     * 拼图集。widgets / tabs / window 三张缺一张或尺寸不是 256 × 256 就返回 null（整套退回代码画法）；toasts 不对只空着提示条那块。
-     * 每张图是 256 × 256 的 ARGB，可以是 null。
-     */
+    // widgets / tabs / window 三张缺一张或尺寸不是 256 × 256 就返回 null，整套退回代码画法；toasts 不对只空着提示条那块
     public static Atlas build(int[] widgets, int[] tabs, int[] window, int[] toasts) {
         if (!fits(widgets) || !fits(tabs) || !fits(window)) {
             return null;

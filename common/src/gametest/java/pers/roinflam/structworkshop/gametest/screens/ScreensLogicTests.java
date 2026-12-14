@@ -60,11 +60,7 @@ import pers.roinflam.structworkshop.client.ui.screen.logic.ContainerModel;
 import pers.roinflam.structworkshop.net.s2c.S2CLibraryChanged;
 import pers.roinflam.structworkshop.net.s2c.S2CLibraryList;
 
-/**
- * 结构库界面的纯逻辑：草稿与提交后的基线替换、列表搜索 / 筛选 / 排序 / 分组、稀有度徽标、密度示意、ID 生成、
- * 生成摘要的拼法、各断点下的布局、列表分页与改名、群系覆盖数、按维度推的高度区间，以及界面语言键的中英对齐。
- * 这些类都不碰客户端类，专用服的 GameTest 里能直接跑。
- */
+// 不碰客户端类，专用服的 GameTest 里能直接跑
 public final class ScreensLogicTests {
     private static final String EMPTY = "empty";
     private static final ResourceLocation OVERWORLD = ResourceLocation.tryParse("minecraft:overworld");
@@ -115,9 +111,6 @@ public final class ScreensLogicTests {
                 s.origin());
     }
 
-    // ------------------------------------------------------------------ 草稿
-
-    /** 底栏计数：容器单设表按改了几个容器算（新增、删除、改动），整体模式和默认表各算一处。 */
     @GameTest(template = EMPTY)
     public static void draftCountsContainerOverridesOneByOne(GameTestHelper helper) {
         run(helper, () -> {
@@ -164,7 +157,6 @@ public final class ScreensLogicTests {
             check(d.changes().containsKey("placement.spacing"), "修改里应有 placement.spacing");
             check(d.working().placement().spacing() == 48, "工作副本应是 48");
 
-            // 提交途中又改了一项：服务端接受后，新基线上只剩后改的那项
             d.beginSubmit();
             d.set("placement.chance", new JsonPrimitive(0.5));
             StructureEntry accepted = base.withRevision(4).withPlacement(withSpacing(base.placement(), 48));
@@ -173,7 +165,6 @@ public final class ScreensLogicTests {
             check(d.count() == 1 && d.changes().containsKey("placement.chance"), "rebase 后只剩提交后改的 chance");
             check(d.working().placement().spacing() == 48, "spacing 留在新基线上");
 
-            // 自己的即时操作：本地没应用的修改照样叠在新版本上
             d.rebaseLocal(accepted.withRevision(5).withEnabled(false));
             check(d.baseRevision() == 5 && !d.working().enabled(), "rebaseLocal 换了基线");
             check(Math.abs(d.working().placement().chance() - 0.5f) < 1e-6, "rebaseLocal 保留本地修改");
@@ -193,8 +184,6 @@ public final class ScreensLogicTests {
                 p.priority(), p.weight(), p.minSpawnDistance(), p.maxSpawnDistance(), p.avoid(), p.avoidAll(),
                 p.avoidOwn(), p.fixed(), p.rings(), p.scale());
     }
-
-    // ------------------------------------------------------------------ 列表
 
     @GameTest(template = EMPTY)
     public static void libraryQuerySearchFilterSortGroup(GameTestHelper helper) {
@@ -234,8 +223,6 @@ public final class ScreensLogicTests {
             check(CategoryModel.counts(all).getOrDefault("村落", 0) == 2, "分类计数");
         });
     }
-
-    // ------------------------------------------------------------------ 分类表（设计 15.2「客户端」）
 
     @GameTest(template = EMPTY)
     public static void categoryModelOrderAndCounts(GameTestHelper helper) {
@@ -277,7 +264,6 @@ public final class ScreensLogicTests {
     @GameTest(template = EMPTY)
     public static void categorySelectionAndCleanup(GameTestHelper helper) {
         run(helper, () -> {
-            // 分类栏点一项 / Ctrl 点 / 筛选弹层改的是同一个集合
             Set<String> sel = CategoryModel.click("村落");
             check(sel.equals(Set.of("村落")) && CategoryModel.selected(sel, "村落")
                     && !CategoryModel.selected(sel, CategoryModel.ALL), "点一项只剩它");
@@ -288,7 +274,6 @@ public final class ScreensLogicTests {
             check(CategoryModel.click(CategoryModel.ALL).isEmpty() && CategoryModel.selected(Set.of(), CategoryModel.ALL),
                     "点全部清空，空集合时全部选中");
 
-            // 收到新表后失效的键去掉；改名先换键；列表没到时不清「没有结构在用」的
             List<EntrySummary> all = List.of(summary("a", "A", "村落", true, 8, 32, 1f, 1, 0));
             CategoryModel.Fix fix = CategoryModel.Fix.of(List.of(new CategoryModel.Rename("海边", "海岸")),
                     List.of("海岸", "空分类"), all, true);
@@ -302,7 +287,6 @@ public final class ScreensLogicTests {
                     new CategoryModel.Rename("乙", "")), List.of(), all, true);
             check(chain.applyOne("甲").isEmpty(), "连着改名、并进未分类跟到最后");
 
-            // 客户端状态：收表时登记过的地方跟着换键
             LibraryClientState st = LibraryClientState.offlineForTest();
             Set<String>[] held = new Set[]{Set.of("海边")};
             st.addKeyFixer(f -> held[0] = f.apply(held[0]));
@@ -363,7 +347,6 @@ public final class ScreensLogicTests {
             check(RarityBadge.tier(48, 1f) == 3, "48 → 少见");
             check(RarityBadge.tier(80, 1f) == 4, "80 → 稀有");
             check(RarityBadge.tier(128, 1f) == 5, "128 → 传说");
-            // 概率 25% 时有效间距翻倍：32 → 64，落到少见
             check(RarityBadge.tier(32, 0.25f) == 3, "32 / √0.25 = 64 → 少见");
             check(RarityBadge.tier(32, 0f) == 5, "概率 0 → 传说");
             RarityBadge rings = RarityBadge.of(PlacementMode.RINGS, 32, 1f, 3);
@@ -425,8 +408,6 @@ public final class ScreensLogicTests {
                     .length() == 64, "加序号后不超过 64 字");
         });
     }
-
-    // ------------------------------------------------------------------ 摘要
 
     private static void collectKeys(Component c, Set<String> out) {
         if (c.getContents() instanceof TranslatableContents t) {
@@ -501,8 +482,6 @@ public final class ScreensLogicTests {
         });
     }
 
-    // ------------------------------------------------------------------ 布局
-
     private static void inside(Rect r, Rect outer, String what) {
         if (r.w() <= 0 || r.h() <= 0) {
             return;
@@ -514,7 +493,6 @@ public final class ScreensLogicTests {
     @GameTest(template = EMPTY)
     public static void libraryLayoutBreakpoints(GameTestHelper helper) {
         run(helper, () -> {
-            // 854×480 在倍数 1 下的界面像素
             LibraryLayout lg = WorkshopLayout.compute(1280f, 720f, false, false, false);
             check(lg.bp() == Breakpoint.LG && lg.sideBySide(), "1280×720 是 LG，三栏");
             check(lg.list().w() == 240f, "LG 列表 240 宽");
@@ -530,8 +508,7 @@ public final class ScreensLogicTests {
             LibraryLayout sm = WorkshopLayout.compute(600f, 340f, false, false, false);
             check(sm.bp() == Breakpoint.SM, "600×340 是 SM，实际 " + sm.bp());
             check(sm.list().w() >= 150f && sm.list().w() <= 190f, "SM 列表 150~190");
-            // 854×480 自动倍数 2 时的界面：内宽 403 < 440 是单栏，断点仍是 SM（内边距 8）；
-            // 详情占满整个主体，矮，预览默认折叠成一条，参数区才有地方
+            // 854×480 自动倍数 2 即 427×240：内宽 403 < 440 是单栏，断点仍是 SM（内边距 8）
             LibraryLayout smList = WorkshopLayout.compute(427f, 240f, false, false, false);
             check(smList.singleColumn() && smList.bp() == Breakpoint.SM, "427×240 是单栏 SM，实际 " + smList.bp());
             check(smList.listVisible() && !smList.detailVisible() && smList.list().w() == smList.body().w(),
@@ -562,9 +539,7 @@ public final class ScreensLogicTests {
         });
     }
 
-    // ------------------------------------------------------------------ 换主题
-
-    /** 只有工坊一套真皮肤：拿一套 id 是经典菜单、其余照工坊的假皮肤顶上，测切过去再切回来。 */
+    // 只有工坊一套真皮肤，这里拿一套 id 是经典菜单、其余照工坊的假皮肤顶上，用来测切过去再切回来
     private static UiSkin fakeSkin(UiThemeId id) {
         return (UiSkin) Proxy.newProxyInstance(UiSkin.class.getClassLoader(), new Class<?>[]{UiSkin.class},
                 (proxy, m, args) -> switch (m.getName()) {
@@ -576,10 +551,6 @@ public final class ScreensLogicTests {
                 });
     }
 
-    /**
-     * 换主题前后结构库的状态不丢（规格 6.4 第 4 步）：未应用的修改、摘要、列表都在 LibraryClientState 里，
-     * 换主题只动皮肤；版式换了以后列表按「第一条看得见的 + 几成」滚回同一条。
-     */
     @GameTest(template = EMPTY)
     public static void themeSwitchKeepsLibraryState(GameTestHelper helper) {
         run(helper, () -> {
@@ -610,7 +581,6 @@ public final class ScreensLogicTests {
                         "换回工坊");
                 check(st.draft("a") == d && d.count() == 1, "来回一趟修改还在");
 
-                // 列表行高 24 → 30（换了主题），滚在第 7 行一半：换算后仍在第 7 行一半
                 float[] tops24 = tops(20, 24f), tops30 = tops(20, 30f);
                 float[] h24 = fill(20, 24f), h30 = fill(20, 30f);
                 float scroll = tops24[7] + 12f;
@@ -622,8 +592,6 @@ public final class ScreensLogicTests {
                 check(LayoutMath.scrollFromAnchor(tops30, h30, 20, 40, 0f, 10000f) == tops30[19], "行少了取最后一行");
                 check(LayoutMath.scrollAnchor(tops24, h24, 0, 50f)[0] == -1f
                         && LayoutMath.scrollFromAnchor(tops30, h30, 0, -1, 0f, 50f) == 0f, "空列表");
-                // 列表重建（SwList.restore 的算法）：按 equals 找回锚点那一行，行高变了、前面多了一个组标题也对得上；
-                // 那一行没了照搬像素，夹到新范围
                 List<Object> oldRows = new ArrayList<>();
                 for (int i = 0; i < 20; i++) {
                     oldRows.add("e" + i);
@@ -667,23 +635,18 @@ public final class ScreensLogicTests {
         return t;
     }
 
-    // ------------------------------------------------------------------ 列表状态
-
     @GameTest(template = EMPTY)
     public static void libraryStatePendingUntilFreshList(GameTestHelper helper) {
         run(helper, () -> {
             LibraryClientState st = LibraryClientState.offlineForTest();
             check(st.listPending() && st.listGen() == 0, "没拿到过列表时算还没到");
-            // 保存框取过一次空列表、之后没订阅：摘要是旧的空列表
             st.requestList();
             st.onList(new S2CLibraryList(1, 10, 0, 1, List.of()));
             check(!st.listPending() && st.listGen() == 1 && !st.subscribed(), "收齐一份后不再算没到");
-            // 结构库打开时重新取：手里是空的旧列表、新的还在路上，不能当成「还没有结构」
             st.requestList();
             check(st.listPending(), "空的旧列表 + 新列表在路上应算还没到");
             st.onList(new S2CLibraryList(2, 11, 0, 1, List.of(summary("a", "A", "", true, 8, 32, 1f, 1, 0))));
             check(!st.listPending() && st.listGen() == 2 && st.summaries().size() == 1, "新列表到了");
-            // 手里有内容的旧列表照常显示，不退回骨架
             st.requestList();
             check(!st.listPending(), "有内容的旧列表刷新时照常显示");
         });
@@ -717,8 +680,6 @@ public final class ScreensLogicTests {
         });
     }
 
-    // ------------------------------------------------------------------ 群系、高度区间
-
     @GameTest(template = EMPTY)
     public static void biomeCoverageUnionMinusExclude(GameTestHelper helper) {
         run(helper, () -> {
@@ -748,8 +709,6 @@ public final class ScreensLogicTests {
             check(end[0] == 16 && end[1] == 64, "末地算出空区间时用 [m + 16, m + 64]");
         });
     }
-
-    // ------------------------------------------------------------------ 语言键
 
     private static JsonObject lang(String locale) throws Exception {
         String path = "/assets/" + SwIds.MODID + "/lang/" + locale + ".json";
@@ -795,7 +754,6 @@ public final class ScreensLogicTests {
                     "trash.left", "import.dedicated_hint", "confirm.discard_title")) {
                 check(zh.contains(ns + k), "缺少键 " + k);
             }
-            // 枚举键和代码里的序列化名对得上
             for (SimplePlace p : SimplePlace.values()) {
                 check(zh.contains(ns + "simple.place." + p.getSerializedName()), "缺少 simple.place." + p);
                 check(zh.contains(ns + "overview.summary.place." + p.getSerializedName()),
@@ -806,8 +764,6 @@ public final class ScreensLogicTests {
             }
         });
     }
-
-    // ---------------------------------------------------------------- 容器页（设计 15.3）
 
     private static pers.roinflam.structworkshop.data.ContainerInfo ci(int x, boolean lootable, int stacks, int count,
                                                                       String table) {
@@ -850,7 +806,6 @@ public final class ScreensLogicTests {
                     check(rows.get(0).now().table().equals(def.toString()), "跟随整体用默认表");
                     check(rows.get(4).now().table().equals(t2.toString()), "单设带表用自己的表");
                     var st = ContainerModel.stats(rules, list, 9, 10);
-                    // 用表：0 1 2 4；清空：5；其余 3 6 7 原样；单设 4 个；缺方块 1 个；9 个只列了 8 个
                     check(st.table() == 4 && st.empty() == 1 && st.keep() == 3 && st.custom() == 4
                             && st.missing() == 1 && st.listed() == 8 && st.truncated(), "统计不对：" + st);
                 }
@@ -889,7 +844,6 @@ public final class ScreensLogicTests {
             check(t2.equals(d.overrides().get(0).table()), "切回战利品表还记得原来的表");
             StructureEntry.LootRules e = ContainerModel.choose(d, pos, ContainerModel.Choice.FOLLOW);
             check(e.overrides().isEmpty(), "改回跟随后列表里没有这一项：" + e);
-            // 旧文件里同一坐标两条：改一次只留一条，放在原来第一条的位置，表用生效的那条
             var other = new net.minecraft.core.BlockPos(0, 0, 0);
             StructureEntry.LootRules dup = new StructureEntry.LootRules(base.mode(), def, List.of(
                     new StructureEntry.LootOverride(pos, tableM, def), new StructureEntry.LootOverride(other, tableM, null),
@@ -897,7 +851,6 @@ public final class ScreensLogicTests {
             StructureEntry.LootRules f = ContainerModel.choose(dup, pos, ContainerModel.Choice.KEEP);
             check(f.overrides().size() == 2 && f.overrides().get(0).pos().equals(pos)
                     && t2.equals(f.overrides().get(0).table()), "重复坐标应合成一条：" + f.overrides());
-            // 256 条满了：新坐标加不进去，已有的照样能改、能删
             List<StructureEntry.LootOverride> full = new ArrayList<>();
             for (int i = 0; i < StructureEntry.LootRules.MAX_OVERRIDES; i++) {
                 full.add(new StructureEntry.LootOverride(new net.minecraft.core.BlockPos(i, 9, 0), tableM, null));
@@ -912,8 +865,6 @@ public final class ScreensLogicTests {
                     == StructureEntry.LootRules.MAX_OVERRIDES - 1, "已有的能删");
         });
     }
-
-    // ---------------------------------------------------------------- 缺失方块处理（设计 15.4）
 
     @GameTest(template = EMPTY)
     public static void remapDraftChoicesAndJson(GameTestHelper helper) {
@@ -942,7 +893,6 @@ public final class ScreensLogicTests {
             d.allKeep();
             check(d.stats().kept() == 3 && d.stats().replaced() == 0, "全部保留");
 
-            // 生成的 JSON 带上每一种，保留的是 null
             d.clear(0);
             JsonObject o = JsonParser.parseString(d.rulesJson()).getAsJsonObject();
             check(o.size() == 3 && o.get("somemod:lamp").getAsString().isEmpty() && o.get("othermod:pipe").isJsonNull()
@@ -961,7 +911,6 @@ public final class ScreensLogicTests {
             check(new RemapDraft(List.of(), 0).empty() && !new RemapDraft(List.of(), 1).empty(),
                     "没列出的也算有缺失方块");
 
-            // 离线时发不出去：当场按失败回调，返回 0
             LibraryClientState off = LibraryClientState.offlineForTest();
             LibraryClientState.ProbeReply[] got = new LibraryClientState.ProbeReply[1];
             int req = off.probeRemap(RemapSource.IMPORT_FILES, List.of("a.nbt"), null, r -> got[0] = r);

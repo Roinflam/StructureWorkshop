@@ -26,17 +26,9 @@ import pers.roinflam.structworkshop.client.ui.screen.logic.RarityBadge;
 import pers.roinflam.structworkshop.data.EntrySummary;
 import pers.roinflam.structworkshop.data.PlacementMode;
 
-/**
- * 列表里一行（设计 10.2）：左边缩略图，第一行名称、第二行「12×8×15 · 1.2k 块」，右上稀有度徽标，右下小开关；
- * 紧凑密度时缩略图 16、元信息并到名称后面。停用的名称变暗、缩略图半透明；有问题的缩略图右上挂个标记
- * （缺方块红色小方块，别的问题琥珀圆点）。
- *
- * <p>小开关的位置每帧记下来，列表的点击回调据此判断点的是开关还是行本身。
- */
 final class EntryRowRenderer implements SwList.RowRenderer<String> {
     private final LibraryClientState st = LibraryClientState.get();
     private final SwScreen screen;
-    /** 这一帧画出来的开关位置：id → {x, y, w, h}。 */
     private final Map<String, float[]> toggles = new HashMap<>();
 
     EntryRowRenderer(SwScreen screen) {
@@ -61,7 +53,6 @@ final class EntryRowRenderer implements SwList.RowRenderer<String> {
 
     @Override
     public float rowGap() {
-        // 经典菜单和图册的行一行挨一行（图册步距就是行高 26）
         return Ui.skin().buttonRows() || Ui.skin() instanceof pers.roinflam.structworkshop.client.ui.theme.BookSkin
                 ? 0f : SwList.RowRenderer.super.rowGap();
     }
@@ -71,7 +62,6 @@ final class EntryRowRenderer implements SwList.RowRenderer<String> {
         return Ui.skin() instanceof pers.roinflam.structworkshop.client.ui.theme.AdvancementSkin;
     }
 
-    /** 进度主题：不分组时第一行顶上带分类的「根」进度。 */
     private boolean advRoot(String id) {
         if (!(screen instanceof StructureLibraryScreen l) || l.rowsGrouped()) {
             return false;
@@ -85,17 +75,14 @@ final class EntryRowRenderer implements SwList.RowRenderer<String> {
         return screen instanceof StructureLibraryScreen l ? l.selectedId() : null;
     }
 
-    /** 这一帧画了「根」进度的那一行的顶（只有一行）。 */
     @Nullable
     private String rootId;
     private float rootY;
 
-    /** 点在第一行顶上的「根」进度上：不算点了这个结构。 */
     boolean overRoot(String id, double my) {
         return id.equals(rootId) && AdvancementRows.overRoot(rootY, my);
     }
 
-    /** (mx, my) 落在这一行的小开关上。 */
     boolean overToggle(String id, double mx, double my) {
         float[] r = toggles.get(id);
         return r != null && mx >= r[0] - 2 && mx < r[0] + r[2] + 2 && my >= r[1] - 2 && my < r[1] + r[3] + 2;
@@ -152,9 +139,7 @@ final class EntryRowRenderer implements SwList.RowRenderer<String> {
         Draft d = st.draft(id);
         boolean dirty = d != null && d.dirty();
         try (UiBatch b = UiBatch.begin(g)) {
-            // 缩略图占位、停用遮罩、问题圆点和稀有度徽标还是工坊的画法（只工坊用），原版风三套到加主题那几批再接
             if (!drawn) {
-                // 缩略图还没出来：图纸底上三条色带占位
                 UiDraw.roundRect(b, tx, ty, thumb, thumb, UiTheme.R_SM, UiTheme.BLUEPRINT);
                 float bh = thumb / 5f;
                 b.quad(tx + 3f, ty + bh, tx + thumb - 3f, ty + bh * 1.6f, UiTheme.withAlpha(UiTheme.WOOD, 0.9f));
@@ -166,8 +151,6 @@ final class EntryRowRenderer implements SwList.RowRenderer<String> {
             if (!s.enabled()) {
                 UiDraw.roundRect(b, tx, ty, thumb, thumb, UiTheme.R_SM, 0x80221E1A);
             }
-            // 问题标记挂在缩略图右上角，分两种：缺方块是 5 见方的小方块（圆角 1），别的问题是 5 的圆点；
-            // 两种都有时只画缺方块（更要紧），悬停说明照样列全
             if ((s.flags() & EntrySummary.MISSING_BLOCKS) != 0) {
                 UiDraw.roundRect(b, tx + thumb - 3f, ty - 2f, 5f, 5f, 1f, Ui.palette().issueMissing());
             } else if (LibraryQuery.hasProblem(s)) {
@@ -176,7 +159,6 @@ final class EntryRowRenderer implements SwList.RowRenderer<String> {
             }
             float textX = tx + thumb + UiTheme.S4;
             float right = x + w - UiTheme.S3;
-            // 徽标
             RarityBadge badge = RarityBadge.of(s);
             Component bt = badgeText(badge);
             float bw = UiDecor.badgeWidth(bt);
@@ -214,7 +196,6 @@ final class EntryRowRenderer implements SwList.RowRenderer<String> {
                         x + w - UiTheme.S3 - tgW - UiTheme.S3 - textX), TextRole.CAPTION, Ui.text(Tone.SECONDARY));
             }
             if (dirty) {
-                // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
                 UiDecor.dot(b, textX - 3f, y + (compact ? h / 2f : 8f), 1.5f, UiTheme.AMBER);
             }
         }
@@ -261,7 +242,6 @@ final class EntryRowRenderer implements SwList.RowRenderer<String> {
         return first ? null : out;
     }
 
-    /** severe：模板、文件坏了或缺方块（生成不了或会缺东西），列表里标红；别的标黄。 */
     record Problem(int bit, Component text, boolean severe) {
     }
 

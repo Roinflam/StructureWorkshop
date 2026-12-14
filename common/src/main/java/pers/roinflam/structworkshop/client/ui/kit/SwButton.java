@@ -10,11 +10,6 @@ import javax.annotation.Nullable;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 
-/**
- * 文字按钮（可带图标），五种样式三种尺寸（设计 10.5）。
- * PRIMARY 是铜色竖向渐变 + 顶部一条亮边 + 深铜描边、深棕字；SECONDARY 是 SURFACE_3 + 暖白细描边；GHOST 无底；
- * DANGER 实心红；DANGER_GHOST 红字无底。加载中图标位换成转圈、不响应点击；点击出 UI_BUTTON_CLICK。
- */
 public class SwButton extends SwWidget {
     public enum Style { PRIMARY, SECONDARY, GHOST, DANGER, DANGER_GHOST }
 
@@ -26,7 +21,6 @@ public class SwButton extends SwWidget {
     private UiIcon icon;
     private Size size = Size.MD;
     private boolean loading;
-    /** 画成可点文字时后面带下拉小三角（点开纸条的那几个），前面的图标不画。 */
     private boolean caret;
     private boolean backArrow;
     private boolean selected;
@@ -36,7 +30,6 @@ public class SwButton extends SwWidget {
     private Glyph glyph;
     private float glyphW, glyphGap;
 
-    /** 字前面一格一格画的小图（进度主题「返回列表」的箭头），左上角在 (x, y)。 */
     @FunctionalInterface
     public interface Glyph {
         void paint(UiBatch b, float x, float y);
@@ -63,13 +56,11 @@ public class SwButton extends SwWidget {
         return this;
     }
 
-    /** 可点文字前面画一个 3×5 的向左小三角（图册的「返回列表」）。 */
     public SwButton backArrow(boolean v) {
         this.backArrow = v;
         return this;
     }
 
-    /** 字前面画 w × h 的小图、和字隔 gap，代替图标；null 不画。 */
     public SwButton glyph(@Nullable Glyph g, float w, float gap) {
         this.glyph = g;
         this.glyphW = w;
@@ -77,13 +68,11 @@ public class SwButton extends SwWidget {
         return this;
     }
 
-    /** 选中态（进度主题的筛选钮有条件时换金框）。 */
     public SwButton selected(boolean v) {
         this.selected = v;
         return this;
     }
 
-    /** 右下角照物品堆叠数写的小字（筛选条件数）；null 不画。 */
     public SwButton badge(@Nullable Component v) {
         this.badge = v;
         return this;
@@ -203,7 +192,6 @@ public class SwButton extends SwWidget {
             Tone t = !active ? Tone.DISABLED : hover >= 0.5f || press >= 0.5f || showFocusRing() ? Tone.LINK_HOVER
                     : Tone.PRIMARY;
             if (t == Tone.PRIMARY && style == Style.DANGER_GHOST && Ui.skin().sectionBars()) {
-                // 进度主题的轻危险按钮（清空回收站）：普通态红字，悬停才换成悬停字色
                 t = Tone.DANGER;
             }
             text = Ui.text(t, Surface.BUTTON);
@@ -221,11 +209,9 @@ public class SwButton extends SwWidget {
             if (showFocusRing()) {
                 drawFocus(b, Part.BUTTON, x, y, w, h);
             }
-            // 按下时字和图标往下沉一点（工坊沉 1 物理像素，贴图主题不沉）
             float dy = press > 0.5f ? Ui.metrics().pressSink() * b.px() : 0f;
             Component label = getMessage();
             boolean hasLabel = !label.getString().isEmpty();
-            // 原版按钮上只写字（图册书下那排），图标只留给工坊
             boolean hasIcon = (icon != null && !shadow && !(Ui.skin().plainControls() && hasLabel)) || loading;
             if (glyph != null) {
                 hasIcon = false;
@@ -249,7 +235,6 @@ public class SwButton extends SwWidget {
                 b.icon(icon, cx, iconY, UiTheme.ICON, text);
                 cx += UiTheme.ICON + (hasLabel ? UiTheme.S2 : 0f);
             } else if (glyph != null) {
-                // 小图和字一样占 8 高的字行
                 cx = (float) Math.floor(cx);
                 glyph.paint(b, cx, (float) Math.floor(UiText.centerY(y, h, TextRole.BODY) + dy));
                 cx += glyphW + glyphGap;
@@ -279,10 +264,6 @@ public class SwButton extends SwWidget {
         return (argb & 0xFF000000) | ((argb & 0xFCFCFC) >> 2);
     }
 
-    /**
-     * 可点文字（图册纸上的小按钮）：蓝字（危险的红字），悬停、按下变黑，按下另垫一块底（由主题画），
-     * 字下紧贴 1 像素同色下划线，图标跟着字变色、不画下划线。
-     */
     private void drawLink(GuiGraphics g, float x, float y, float w, float h, boolean hovered, boolean pressed) {
         boolean danger = style == Style.DANGER || style == Style.DANGER_GHOST;
         Tone tone = !active ? Tone.DISABLED : hovered || pressed ? Tone.LINK_HOVER
@@ -320,10 +301,8 @@ public class SwButton extends SwWidget {
         }
     }
 
-    /** 返回三角 3×5 和字隔 3。 */
     public static final float BACK_ARROW_W = 3f, BACK_ARROW_GAP = 3f;
 
-    /** 向左小三角 + 字，字靠左，下划线只在字下面；三角在 8 高的字行里下移 1。 */
     public static void backLink(UiBatch b, Component label, float x, float y, float w, float h, int color) {
         float ax = (float) Math.floor(x);
         float ty = (float) Math.floor(UiText.centerY(y, h, TextRole.BODY));
@@ -340,13 +319,8 @@ public class SwButton extends SwWidget {
         }
     }
 
-    /** 下拉三角 5×3 和字隔 2。 */
     public static final float CARET_W = 5f, CARET_GAP = 2f;
 
-    /**
-     * 带下拉小三角的可点文字：字靠左，下划线只在字下面，三角跟字同色、竖直上和字的中线对齐。
-     * 放不下时先截字，三角总在。
-     */
     public static void caretLink(UiBatch b, Component label, float x, float y, float w, float h, int color) {
         float room = Math.max(0f, w - CARET_GAP - CARET_W);
         float lw = Math.min(UiText.width(label, TextRole.BODY), room);
@@ -358,7 +332,7 @@ public class SwButton extends SwWidget {
             b.quad(cx, uy, cx + lw, uy + 1f, color);
         }
         float ax = (float) Math.ceil(cx + lw + CARET_GAP);
-        // 原型的小三角在 8 高的字行里下移 3，比按字高居中低 1
+        // 小三角在 8 高的字行里下移 3，比按字高居中低 1
         float ay = ty + 3f;
         for (int row = 0; row < 3; row++) {
             b.quad(ax + row, ay + row, ax + CARET_W - row, ay + row + 1f, color);

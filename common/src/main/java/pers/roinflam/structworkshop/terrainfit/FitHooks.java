@@ -7,10 +7,7 @@ import pers.roinflam.structworkshop.core.SwServices;
 import pers.roinflam.structworkshop.data.PieceData;
 import pers.roinflam.structworkshop.data.TerrainFit;
 
-/**
- * 接别的模块的两处：游戏内结构的单设、自存结构的 terrain.fit。
- * 留成可换的字段是给测试用的，换完要换回 REAL_*。
- */
+// 留成可换的字段是给测试用的，换完要换回 REAL_*
 public final class FitHooks {
     public enum Choice {
         DEFAULT, ON, OFF

@@ -11,10 +11,7 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import pers.roinflam.structworkshop.core.SwIds;
 
-/**
- * 一个已经定下的结构 piece 的全部放置参数（设计 5.7）。定下之后不再受配置改动影响，
- * 所以模板哈希、变换和各参数段都存在里面。存盘键见 {@link #save()}。
- */
+// 定下之后不再受配置改动影响，所以模板哈希、变换和各参数段都存在里面。
 public record PieceData(int version, String sid, String hash, Vec3i size, BlockPos origin, Rotation rotation,
                         Mirror mirror, long seed, int groundDelta, StructureEntry.TerrainRules terrain,
                         StructureEntry.BlockRules blocks, StructureEntry.EntityRules entities,
@@ -28,7 +25,6 @@ public record PieceData(int version, String sid, String hash, Vec3i size, BlockP
         return version > 0;
     }
 
-    /** 变换后的尺寸：转 90 / 270 度时 x、z 互换。 */
     public Vec3i rotatedSize() {
         if (rotation == Rotation.CLOCKWISE_90 || rotation == Rotation.COUNTERCLOCKWISE_90) {
             return new Vec3i(size.getZ(), size.getY(), size.getX());
@@ -36,7 +32,6 @@ public record PieceData(int version, String sid, String hash, Vec3i size, BlockP
         return size;
     }
 
-    /** 从 origin（变换后包围盒的最小角）起、rotatedSize 大小的包围盒。 */
     public BoundingBox box() {
         Vec3i s = rotatedSize();
         return new BoundingBox(origin.getX(), origin.getY(), origin.getZ(),

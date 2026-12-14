@@ -5,12 +5,8 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 import pers.roinflam.structworkshop.core.SwConfig;
 import pers.roinflam.structworkshop.data.SubstituteOverlap;
 
-/**
- * 世界生成模块读的配置项，外加测试覆盖值。
- * <p>
- * 测试里不许用 ConfigValue.set 改真配置（服务端配置会自动存盘，文件监视还会把值冲回去），
- * 要换值就设这里的覆盖字段，测完设回 null。配置还没加载（极早期、某些测试环境）时取默认值，不抛异常。
- */
+// 测试里不许用 ConfigValue.set 改真配置（服务端配置会自动存盘，文件监视还会把值冲回去），要换值就设这里的覆盖字段，测完设回 null。
+// 配置还没加载（极早期、某些测试环境）时取默认值，不抛异常
 public final class WgSettings {
     @Nullable
     public static volatile Integer undoPerPlayer;
@@ -85,7 +81,6 @@ public final class WgSettings {
         }
     }
 
-    /** 测试收尾：清掉所有覆盖值。 */
     public static void clearOverrides() {
         undoPerPlayer = null;
         maxUndoVolume = null;

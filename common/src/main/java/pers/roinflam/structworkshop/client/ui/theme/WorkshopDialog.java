@@ -7,17 +7,11 @@ import pers.roinflam.structworkshop.client.ui.kit.Rect;
 import java.util.Arrays;
 import java.util.List;
 
-/**
- * 工坊的弹窗版式（设计 10.5）：居中浮框，标题栏 28 高、右端 16 的关闭钮，底栏里按钮靠右排（每个至少 buttonMinW 宽、隔 S3）。
- * 按钮一排放不下时先把框加宽（不超过界面宽 − 16），还放不下就竖着排满宽、主操作在最上面，底栏跟着变高。
- * 正文高不超过界面高 − 16 减去标题栏、底栏和上下内边距（矮界面下可以缩到 0），超出的在正文里滚动；滚动区比内容宽多 4 给滚动条。
- */
 public final class WorkshopDialog implements DialogStrategy {
     public static final WorkshopDialog INSTANCE = new WorkshopDialog();
 
     private static final float CLOSE = 16f;
     private static final float CLOSE_INSET = 4f;
-    /** 标题右边给关闭钮留的宽。 */
     private static final float TITLE_RESERVE = 28f;
 
     private WorkshopDialog() {

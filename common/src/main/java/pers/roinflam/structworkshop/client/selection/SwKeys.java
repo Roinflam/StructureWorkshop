@@ -10,10 +10,7 @@ import pers.roinflam.structworkshop.core.SwClientServices;
 import pers.roinflam.structworkshop.data.SelOp;
 import pers.roinflam.structworkshop.platform.ClientPlatform;
 
-/**
- * 结构工坊的按键（分类「结构工坊」，只在游戏里生效）：J 打开结构库；扩展 / 收缩 / 平移 / 清除选区默认不绑，
- * 给不喜欢潜行 + 滚轮的人自己绑。方向都取视线方向，和滚轮一致。
- */
+// 扩展 / 收缩 / 平移 / 清除选区默认不绑，给不喜欢潜行 + 滚轮的人自己绑；方向都取视线方向，和滚轮一致
 public final class SwKeys {
     private static final String CATEGORY = "key.categories.structworkshop";
 
@@ -41,7 +38,7 @@ public final class SwKeys {
         platform.registerKeyMapping(CLEAR);
     }
 
-    /** 每 tick 末尾把这一 tick 攒下的按键点击处理掉（界面开着时按键不会记点击，不用另判）。 */
+    // 界面开着时按键不会记点击，不用另判
     static void handleClicks() {
         boolean present = RemoteMod.present();
         while (OPEN_LIBRARY.consumeClick()) {

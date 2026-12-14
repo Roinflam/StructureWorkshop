@@ -7,11 +7,7 @@ import java.util.List;
 import javax.annotation.Nullable;
 import net.minecraft.client.gui.GuiGraphics;
 
-/**
- * 挂在某个控件旁边的弹层（下拉列表、筛选面板等）；同时只开一个，点外面关闭（那次点击不再往下传）。
- * 用 {@link SwScreen#showPopover} 打开。默认摆在锚点控件正下方，下面放不下就翻到上方；内容超高时滚动。
- * 外观：SURFACE_2、R_LG、弹层阴影、暖白描边；打开动画 scale(1, 0.96) + 透明度 120 ms。
- */
+// 同时只开一个；点外面关闭，那次点击不再往下传。
 public abstract class SwPopover {
     private static final float GAP = 2f;
     private static final float PAD = UiTheme.S2;
@@ -37,11 +33,8 @@ public abstract class SwPopover {
         this.width = width;
     }
 
-    /** 往弹层的内容面板里放控件。 */
     protected abstract void buildBody(SwPanel body);
 
-    /** 弹层和锚点之间空多少；默认 2。 */
-    /** 内容放得下时不给滚动条留位（经典菜单的弹层；别的主题由各弹层自己决定）。 */
     protected boolean reserveOnlyWhenScrolling() {
         return Ui.skin().plainControls();
     }
@@ -50,7 +43,6 @@ public abstract class SwPopover {
         return GAP;
     }
 
-    /** 弹层离界面左、右边至少留多少；默认都是 4。 */
     protected float edgeLeft() {
         return 4f;
     }
@@ -59,32 +51,26 @@ public abstract class SwPopover {
         return 4f;
     }
 
-    /** 内容离弹层边的距离；默认 4。 */
     protected float padding() {
         return PAD;
     }
 
-    /** 弹层右边和锚点右边对齐（默认左边对齐）。 */
     protected boolean alignRight() {
         return false;
     }
 
-    /** 内容最高多少（界面像素），超出滚动；默认 240。 */
     protected float maxContentHeight() {
         return 240f;
     }
 
-    /** 弹层自己处理按键（下拉的上下键、回车）；返回 true 表示吃掉。 */
     protected boolean onKey(int key, int scan, int mods) {
         return false;
     }
 
-    /** 弹层自己处理打字（下拉的搜索、按首字跳转）。 */
     protected boolean onChar(char c, int mods) {
         return false;
     }
 
-    /** 关闭弹层；已经被别的弹层顶掉时什么都不做。 */
     public final void close() {
         SwScreen s = screen;
         if (s != null && s.currentPopover() == this) {
@@ -109,12 +95,10 @@ public abstract class SwPopover {
         return body;
     }
 
-    /** 内容所在的滚动视图（下拉要把当前项滚进可视范围）。 */
     protected SwScrollView scrollView() {
         return scroll;
     }
 
-    /** 这一帧弹层是不是翻到了锚点上方。 */
     public boolean openedAbove() {
         return above;
     }
@@ -130,7 +114,6 @@ public abstract class SwPopover {
         onOpened();
     }
 
-    /** 建好内容之后调一次（下拉在这里把当前项滚进来）。 */
     protected void onOpened() {
     }
 
@@ -140,7 +123,6 @@ public abstract class SwPopover {
         onClosed();
     }
 
-    /** 关掉之后调一次。 */
     protected void onClosed() {
     }
 
@@ -160,8 +142,6 @@ public abstract class SwPopover {
     void collectFocusables(List<SwWidget> out) {
         SwScreen.collectFocusables(scroll, out);
     }
-
-    // ================================================================ 排版与绘制
 
     private void layout(float uiW, float uiH) {
         float w = Math.min(width(), uiW - 8f);
@@ -211,8 +191,6 @@ public abstract class SwPopover {
     boolean contains(float mx, float my) {
         return mx >= px && my >= py && mx < px + pw && my < py + ph;
     }
-
-    // ================================================================ 事件
 
     @Nullable
     SwWidget mouseClicked(float mx, float my, int button) {

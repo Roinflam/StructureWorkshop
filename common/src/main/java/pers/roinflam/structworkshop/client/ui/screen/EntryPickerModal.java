@@ -17,12 +17,8 @@ import pers.roinflam.structworkshop.client.ui.theme.Ui;
 import pers.roinflam.structworkshop.data.EntrySummary;
 import pers.roinflam.structworkshop.data.LookupEntry;
 
-/**
- * 从结构库里挑一个条目（整座替换、加进模板池）。来源对得上的条目排最前；整座替换时最长水平边超过上限的
- * 不列出来，弹窗顶上那行小字写了上限。
- */
 final class EntryPickerModal extends LookupPickerModal {
-    /** 和服务端整座替换的校验一致：替换者最长水平边不能超过 248 格。 */
+    // 和服务端整座替换的校验一致，替换者最长水平边不能超过 248 格。
     static final int MAX_WIDTH = 248;
 
     private final String prefer;
@@ -40,13 +36,11 @@ final class EntryPickerModal extends LookupPickerModal {
         }
     }
 
-    /** 整座替换：带宽度上限，从这个结构拿来的排最前。 */
     static void open(StructureLibraryScreen screen, ResourceLocation structure, Consumer<String> onEntry) {
         LookupPickerModal.open(screen, new EntryPickerModal(Names.t("native.content.pick_title"),
                 "structure:" + structure, true, onEntry));
     }
 
-    /** 加进模板池：不限宽度，照 like 那块新加的排最前。 */
     static void openForPool(StructureLibraryScreen screen, ResourceLocation like, Consumer<String> onEntry) {
         LookupPickerModal.open(screen, new EntryPickerModal(Names.t("native.content.pool_add_title"),
                 "template:" + like, false, onEntry));
@@ -59,7 +53,6 @@ final class EntryPickerModal extends LookupPickerModal {
     @Override
     protected void buildBody(SwPanel body) {
         super.buildBody(body);
-        // 只有经典菜单的弹窗画上下文行，别的主题把上限写在列表下面
         if (limitWidth && !Ui.skin().plainControls()) {
             body.add(new SwLabel(Names.t("native.content.pick_limit", MAX_WIDTH)).role(TextRole.CAPTION)
                     .color(Tone.HINT));

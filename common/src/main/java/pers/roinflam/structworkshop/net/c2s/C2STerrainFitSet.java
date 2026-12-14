@@ -4,7 +4,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import pers.roinflam.structworkshop.core.SwServices;
 
-/** 改地形贴合的开关。不带 reqId：没权限或没变化时服务端只给发送者回一个 S2CTerrainFitState。 */
+// 不带 reqId：没权限或没变化时服务端只给发送者回一个 S2CTerrainFitState。
 public record C2STerrainFitSet(byte what, boolean value) {
     public static final byte WHAT_ENABLED = 0;
 

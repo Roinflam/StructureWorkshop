@@ -45,16 +45,13 @@ import pers.roinflam.structworkshop.overrides.OverridesSnapshot.PoolRecord;
 import pers.roinflam.structworkshop.overrides.access.VanillaAccess;
 import pers.roinflam.structworkshop.service.OverridesApi;
 
-/**
- * 模板池：改权重、拿掉一种小块、照同池的一个小块新加一种。池的元素表在生成时无锁地读，运行中不能动，
- * 只在开服时（还没有世界、没有生成线程）按 pools.* 重建；运行中改的记进表里，提示重启后生效。
- */
+// 池的元素表在生成时无锁地读，运行中不能动，只在开服时（还没有世界、没有生成线程）按 pools.* 重建；
+// 运行中改的记进表里，提示重启后生效。
 public final class PoolEditor {
     private static final Logger LOGGER = LogUtils.getLogger();
     public static final String ADDED_PREFIX = "pool/";
     public static final int MIN_WEIGHT = 1, MAX_WEIGHT = 150;
 
-    /** 池里原来的一项：元素的 JSON、权重、用到的模板（列表元素可能有几个）、原来那个元素对象。 */
     public record BaseEntry(JsonObject element, int weight, List<ResourceLocation> templates,
                             @Nullable StructurePoolElement object) {
         public boolean single(ResourceLocation template) {
@@ -82,8 +79,6 @@ public final class PoolEditor {
     public static boolean isAddedTemplate(ResourceLocation id) {
         return id.getNamespace().equals(SwIds.MODID) && id.getPath().startsWith(ADDED_PREFIX);
     }
-
-    // ---- 读池 ----
 
     public static List<BaseEntry> entries(StructureTemplatePool pool, RegistryOps<JsonElement> ops) {
         JsonObject json = TemplateIndex.encode(pool, ops);
@@ -131,7 +126,6 @@ public final class PoolEditor {
         return a;
     }
 
-    /** 清单用：开服时重建过的池给原样，其余直接读现在的。 */
     public static List<BaseEntry> baseline(ResourceLocation poolId, StructureTemplatePool pool,
                                            RegistryOps<JsonElement> ops) {
         List<BaseEntry> b = BASELINE.get(poolId);
@@ -149,7 +143,6 @@ public final class PoolEditor {
         return out;
     }
 
-    /** 每个模板的权重，同一个模板在表里出现几次就加起来（和清单的口径一样）。 */
     public static Map<ResourceLocation, Integer> weightsOf(List<BaseEntry> entries) {
         Map<ResourceLocation, Integer> out = new LinkedHashMap<>();
         for (BaseEntry e : entries) {
@@ -159,8 +152,6 @@ public final class PoolEditor {
         }
         return out;
     }
-
-    // ---- 按记录算出新的元素表 ----
 
     public record Built(List<Pair<StructurePoolElement, Integer>> raw, List<String> warnings) {
     }
@@ -222,7 +213,6 @@ public final class PoolEditor {
         return e.weight();
     }
 
-    /** 按记录重建后每个模板的权重，拿掉的不在里面；新加的小块不算（它们没有原来的权重可比）。 */
     public static Map<ResourceLocation, Integer> targetWeights(List<BaseEntry> base, PoolRecord rec) {
         Map<ResourceLocation, Integer> origSum = weightsOf(base);
         Map<ResourceLocation, Integer> out = new LinkedHashMap<>();
@@ -249,8 +239,6 @@ public final class PoolEditor {
             return null;
         }
     }
-
-    // ---- 开服时套用 ----
 
     /** ServerAboutToStartEvent 里、模板顶替同步之后调：新加的小块那时已经写进存档 generated/。 */
     public static void applyAtStart(MinecraftServer server) {
@@ -318,7 +306,6 @@ public final class PoolEditor {
         return !APPLIED.isEmpty();
     }
 
-    /** 改动表里这个池的记录和开服时套上的不一样：要重启才生效。 */
     public static boolean restartPending(ResourceLocation poolId) {
         PoolRecord now = SwServices.overrides().snapshot().pools().get(poolId);
         PoolRecord was = APPLIED.get(poolId);
@@ -328,7 +315,6 @@ public final class PoolEditor {
         return !now.equals(was);
     }
 
-    /** 详情页（NativeKind.POOL）用：原来的元素表、表里的记录、是否在等重启。 */
     public static @Nullable JsonObject detail(MinecraftServer server, ResourceLocation poolId) {
         StructureTemplatePool pool = server.registryAccess().registryOrThrow(Registries.TEMPLATE_POOL).get(poolId);
         if (pool == null) {
@@ -353,9 +339,6 @@ public final class PoolEditor {
         return out;
     }
 
-    // ---- 校验 ----
-
-    /** 提交前查一遍：设权重、拿掉的模板要在池里，拿掉之后至少剩一项。没问题返回 null。 */
     public static @Nullable Component check(MinecraftServer server, ResourceLocation poolId, PoolRecord rec) {
         StructureTemplatePool pool = server.registryAccess().registryOrThrow(Registries.TEMPLATE_POOL).get(poolId);
         if (pool == null) {
@@ -389,7 +372,6 @@ public final class PoolEditor {
         return r == null ? PoolRecord.EMPTY : r;
     }
 
-    /** 把整份记录写回改动表（POOL 记录上的扁平路径，remove / add 整列替换，空了写 null）。 */
     static ContentResult submit(MinecraftServer server, ResourceLocation poolId, PoolRecord before, PoolRecord after,
                                 Component okLine) {
         OverridesApi api = SwServices.overrides();
@@ -445,8 +427,6 @@ public final class PoolEditor {
         }
         return ContentResult.ok("", List.of(okLine, ContentResult.tr("restart_needed")));
     }
-
-    // ---- 权重、拿掉、放回（命令和改动表共用） ----
 
     public static ContentResult setWeight(MinecraftServer server, ResourceLocation poolId, ResourceLocation template,
                                           @Nullable Integer weight) {
@@ -507,9 +487,6 @@ public final class PoolEditor {
                 ContentResult.tr("pool_restored", template.toString(), poolId.toString()));
     }
 
-    // ---- 照它新加一种、加进池里 ----
-
-    /** ADOPT_TEMPLATE 带 pool：照 like 这个小块做一个新的库条目，拼图方块原样，之后改完再加进池里。 */
     public static CompletableFuture<ContentResult> copyForPool(Library lib, MinecraftServer server,
                                                                ResourceLocation poolId, ResourceLocation like,
                                                                @Nullable String wantedId, String by) {
@@ -532,10 +509,8 @@ public final class PoolEditor {
         }, lib.main());
     }
 
-    /**
-     * APPLY_TEMPLATE 带 pool：把库条目写成新模板 structworkshop:pool/&lt;条目ID&gt; 加进池里，处理器和投影照 like。
-     * 尺寸可以和 like 不同；尺寸相同时拼图方块逐个比位置，不同时只比每个拼图方块的设置（不看位置）。
-     */
+    // 新模板叫 structworkshop:pool/ 接条目 ID，处理器和投影照 like。
+    // 尺寸相同时拼图方块逐个比位置，不同时只比每个拼图方块的设置，不看位置。
     public static CompletableFuture<ContentResult> addToPool(Library lib, MinecraftServer server,
                                                              ResourceLocation poolId, ResourceLocation like,
                                                              String entryId, int weight) {
@@ -588,7 +563,6 @@ public final class PoolEditor {
         });
     }
 
-    /** 没给权重时照 like 那一项的。 */
     static int likeWeight(MinecraftServer server, ResourceLocation poolId, ResourceLocation like) {
         StructureTemplatePool pool = server.registryAccess().registryOrThrow(Registries.TEMPLATE_POOL).get(poolId);
         if (pool == null) {
@@ -603,7 +577,6 @@ public final class PoolEditor {
         return MIN_WEIGHT;
     }
 
-    /** 尺寸不同时：两边拼图方块按设置（朝向、name、target、pool、joint）配对，不看位置。 */
     static List<TemplateSubstitution.JigsawProblem> jigsawSettingsDiffer(CompoundTag orig, CompoundTag cand) {
         Map<String, List<TemplateReader.Jigsaw>> a = new HashMap<>();
         for (TemplateReader.Jigsaw j : TemplateReader.summarize(orig).jigsaws()) {
@@ -630,7 +603,6 @@ public final class PoolEditor {
         return j.orientation() + "|" + j.name() + "|" + j.target() + "|" + j.pool() + "|" + j.joint();
     }
 
-    /** 撤销一个新加的小块：从各个池的 add 里去掉，再撤掉它在存档里的模板文件。 */
     public static CompletableFuture<ContentResult> revertAdded(Library lib, MinecraftServer server,
                                                                ResourceLocation tpl) {
         List<Component> lines = new ArrayList<>();
@@ -661,7 +633,6 @@ public final class PoolEditor {
         });
     }
 
-    /** 测试用：开服时实际套上的记录。 */
     public static Optional<PoolRecord> appliedForTest(ResourceLocation poolId) {
         return Optional.ofNullable(APPLIED.get(poolId));
     }

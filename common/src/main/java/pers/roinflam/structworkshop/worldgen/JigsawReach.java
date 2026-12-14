@@ -23,13 +23,9 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemp
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 import pers.roinflam.structworkshop.overrides.access.mixin.JigsawStructureAccessor;
 
-/**
- * 拼图结构的 piece 水平方向最远铺到哪，相对起点区块西北角。只看起始池和深度、离中心距离这几项，不跑噪声：
- * 起始块在西北角上按四个朝向（有起始拼图名时再按拼图块挪）摆，子件照 JigsawPlacement 只能落在起始块中心
- * ± maxDistanceFromCenter 的框里。拿不准的一律返回 null，调用方照旧整套推算。
- */
+// 只看起始池和深度、离中心距离这几项，不跑噪声：起始块在西北角上按四个朝向（有起始拼图名时再按拼图块挪）摆，子件照 JigsawPlacement 只能落在起始块中心 ± maxDistanceFromCenter 的框里。
+// 拿不准的一律返回 null，调用方照旧整套推算
 public final class JigsawReach {
-    /** 相对起点区块西北角（含两端）。 */
     public record Reach(int minX, int maxX, int minZ, int maxZ) {
         static final Reach NONE = new Reach(1, 0, 1, 0);
 
@@ -117,7 +113,6 @@ public final class JigsawReach {
         return new Reach(b.minX(), b.maxX(), b.minZ(), b.maxZ());
     }
 
-    /** 这个拼图块能不能接出子件：池或后备池里有一个不是空元素就算能。 */
     private static boolean canAttach(StructureTemplate.StructureBlockInfo j, Registry<StructureTemplatePool> pools) {
         if (j.nbt() == null) {
             return true;

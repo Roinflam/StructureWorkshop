@@ -10,11 +10,8 @@ import pers.roinflam.structworkshop.data.RemapSource;
 import pers.roinflam.structworkshop.data.Wire;
 import pers.roinflam.structworkshop.net.NetIo;
 
-/**
- * 回 {@link pers.roinflam.structworkshop.net.c2s.C2SRemapProbe}（设计 15.5 第 42 号）。items 和请求里去重后的
- * names 一一对应、顺序相同；kinds 是合并后的缺失方块表，按格数从多到少，最多 {@link #MAX_KINDS} 种，
- * moreKinds 是没列出的种数（处理时保留原样）。
- */
+// items 和请求里去重后的 names 一一对应、顺序相同；kinds 按格数从多到少，最多 MAX_KINDS 种，
+// moreKinds 是没列出的种数（处理时保留原样）。
 public record S2CRemapProbe(int reqId, RemapSource source, List<ProbeItem> items, List<MissingKind> kinds,
                             int moreKinds) {
     public static final int MAX_ITEMS = 32, MAX_KINDS = 512;
@@ -40,7 +37,6 @@ public record S2CRemapProbe(int reqId, RemapSource source, List<ProbeItem> items
         return new S2CRemapProbe(reqId, source, items, kinds, buf.readVarInt());
     }
 
-    /** 客户端收到：先交给登记了回调的发起方，没人认领才交给接收接口。 */
     public void handle() {
         if (!ClientRequests.dispatch(reqId, this)) {
             SwClientServices.library().onRemapProbe(this);

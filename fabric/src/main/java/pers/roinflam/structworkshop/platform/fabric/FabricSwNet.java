@@ -22,10 +22,8 @@ import pers.roinflam.structworkshop.net.s2c.S2CHello;
 import pers.roinflam.structworkshop.platform.PacketDef;
 import pers.roinflam.structworkshop.platform.SwNet;
 
-/**
- * 两个载荷 structworkshop:c2s / structworkshop:s2c，载荷体是「序号字节 + 包体」，和 NeoForge 1.21.1 逐字节相同。
- * Fabric 没有握手期的版本检查，协议号由客户端收到 S2CHello 时比对（{@link FabricSwNetClient}）。
- */
+// 载荷体是「序号字节 + 包体」，和 NeoForge 1.21.1 逐字节相同。
+// Fabric 没有握手期的版本检查，协议号在收到 S2CHello 时由 FabricSwNetClient 比对
 public final class FabricSwNet implements SwNet {
     public static final CustomPacketPayload.Type<Envelope> C2S = new CustomPacketPayload.Type<>(SwIds.id("c2s"));
     public static final CustomPacketPayload.Type<Envelope> S2C = new CustomPacketPayload.Type<>(SwIds.id("s2c"));
@@ -37,10 +35,8 @@ public final class FabricSwNet implements SwNet {
     private static final Map<Class<?>, PacketDef<?>> BY_TYPE = new IdentityHashMap<>();
     private static int registered;
 
-    /**
-     * 线上的包对象；单人内存连接不编解码，处理体直接拿到这个对象。def 为 null 是不认识的序号（记过警告、整包丢掉），
-     * badProtocol 不为 null 是协议号不一致的 S2CHello（只读了协议号）。
-     */
+    // 单人内存连接不编解码，处理体直接拿到这个对象。def 为 null 是不认识的序号（记过警告、整包丢掉），
+    // badProtocol 不为 null 是协议号不一致的 S2CHello（只读了协议号）
     public record Envelope(Type<Envelope> type, @Nullable PacketDef<?> def, @Nullable Object msg,
                            @Nullable String badProtocol) implements CustomPacketPayload {
     }
@@ -174,7 +170,6 @@ public final class FabricSwNet implements SwNet {
         return FabricEnvironment.isClient() && FabricSwNetClient.serverPresent();
     }
 
-    /** 客户端的频道登记里有没有我们收包的载荷。 */
     public static boolean announces(List<ResourceLocation> channels) {
         return channels.contains(S2C.id());
     }

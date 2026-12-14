@@ -10,10 +10,8 @@ import pers.roinflam.structworkshop.client.ui.kit.UiKitModule;
 import static net.fabricmc.fabric.api.client.command.v2.ClientCommandManager.argument;
 import static net.fabricmc.fabric.api.client.command.v2.ClientCommandManager.literal;
 
-/**
- * /swclient 的两棵命令树，和 UiKitModule、PreviewModule 里 Forge 版的结构一一对应（命令源类型不同，只能各写一份）。
- * 两棵都挂在 swclient 下，Brigadier 会合并。
- */
+// 和 UiKitModule、PreviewModule 里 Forge 版的结构一一对应（命令源类型不同，只能各写一份）。
+// 两棵都挂在 swclient 下，Brigadier 会合并
 final class FabricClientCommands {
     private FabricClientCommands() {
     }

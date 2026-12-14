@@ -8,10 +8,6 @@ import net.minecraft.network.chat.Component;
 import pers.roinflam.structworkshop.client.ui.kit.SwScreen;
 import pers.roinflam.structworkshop.client.ui.kit.UiTheme;
 
-/**
- * 预览工具条上的「全屏」：一个铺满窗口的预览，Esc 回到原来的界面。
- * 同一个结构的网格在缓存里，打开不用重烘。
- */
 final class PreviewFullScreen extends SwScreen {
     @Nullable
     private final Screen parent;

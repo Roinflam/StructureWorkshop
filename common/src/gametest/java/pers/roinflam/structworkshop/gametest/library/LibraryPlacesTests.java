@@ -23,7 +23,6 @@ import pers.roinflam.structworkshop.data.SimplePlace;
 import pers.roinflam.structworkshop.data.StructureEntry;
 import pers.roinflam.structworkshop.library.EditService;
 
-/** 「放在」多选和补丁 / 合并 / 校验的配合。 */
 public final class LibraryPlacesTests {
     private static final String EMPTY = "empty";
 
@@ -48,7 +47,6 @@ public final class LibraryPlacesTests {
         return sb.toString();
     }
 
-    /** 第 3 种放法本来就有错，删掉前面好的第 2 种：错误只是换了下标，不该当成新错误把删除挡掉。 */
     @GameTest(template = EMPTY)
     public static void deletingEarlierPlaceKeepsOldError(GameTestHelper helper) {
         LbKit.run(helper, () -> {
@@ -75,7 +73,6 @@ public final class LibraryPlacesTests {
         });
     }
 
-    /** 同上，删的是主放法：第 2 种（有错）顶成主放法，错误路径从 morePlaces.k 变成 position.*。 */
     @GameTest(template = EMPTY)
     public static void deletingPrimaryKeepsOldError(GameTestHelper helper) {
         LbKit.run(helper, () -> {
@@ -89,7 +86,6 @@ public final class LibraryPlacesTests {
                 StructureEntry cur = env.lib().store().entry("hut");
                 StructureEntry.PlaceOption water = SimpleMappings.withPlace(cur.onlyPlace(0),
                         SimplePlace.WATER_SURFACE).primaryPlace();
-                // 去掉主放法（地表），加一种水面：有错的空中这种还在，只是挪到了第 1 位
                 StructureEntry next = cur.withPlaces(List.of(cur.places().get(1), water));
                 EditService.Outcome o = env.lib().edits().patch("hut", cur.revision(), EntryPaths.diff(cur, next),
                         false, "Steve");
@@ -101,10 +97,6 @@ public final class LibraryPlacesTests {
         });
     }
 
-    /**
-     * A 改了主放法的 maxSlope，B 在同一个 base 上删掉主放法：B 的补丁里没有 position.maxSlope（新旧主放法这项相同），
-     * 合并后 A 给地表设的坡度落到了顶上来的水面那种上。
-     */
     @GameTest(template = EMPTY)
     public static void mergeAfterPrimaryRemoved(GameTestHelper helper) {
         LbKit.run(helper, () -> {
@@ -136,7 +128,6 @@ public final class LibraryPlacesTests {
         });
     }
 
-    /** 旧客户端只认主放法的路径：改 position.* 不碰 morePlaces；morePlaces 项里写错键名照样被挡。 */
     @GameTest(template = EMPTY)
     public static void oldClientPatchAndTypo(GameTestHelper helper) {
         LbKit.run(helper, () -> {

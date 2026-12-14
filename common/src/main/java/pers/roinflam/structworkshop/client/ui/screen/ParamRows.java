@@ -28,10 +28,7 @@ import pers.roinflam.structworkshop.data.EntryPaths;
 import pers.roinflam.structworkshop.data.FieldError;
 import pers.roinflam.structworkshop.data.Severity;
 
-/**
- * 专业页一行一个字段的绑定：按路径从草稿读值、改了按路径写回、同步错误 / 警告、「↺ 恢复默认」和「?」说明。
- * 控件建一次，之后每次草稿变了调 {@link #sync()} 把值推回控件（正在输入的框不动，免得光标乱跳）。
- */
+// 控件建一次，每次草稿变了调 sync() 把值推回控件；正在输入的框不动，免得光标乱跳
 final class ParamRows {
     private final EditHost host;
     private final List<Runnable> syncs = new ArrayList<>();
@@ -52,8 +49,6 @@ final class ParamRows {
     void onSync(Runnable r) {
         syncs.add(r);
     }
-
-    // ================================================================ 取值
 
     @Nullable
     JsonElement value(String path) {
@@ -101,9 +96,6 @@ final class ParamRows {
         host.set(path, a);
     }
 
-    // ================================================================ 行
-
-    /** 包一行：字段名、「?」说明（末尾带默认值和字段路径）、恢复默认、错误和警告。 */
     FieldRow row(String path, SwWidget control) {
         FieldRow fr = new FieldRow(Names.param(path), control).showResetSlot(true).stackWhenPlain(true)
                 .proColumns(adv());
@@ -130,7 +122,6 @@ final class ParamRows {
         return fr;
     }
 
-    /** 第一条指定严重程度的问题，转成文字（参数里是字段路径的换成字段名）。 */
     @Nullable
     static Component errorText(List<FieldError> errs, Severity sev) {
         for (FieldError fe : errs) {
@@ -167,8 +158,6 @@ final class ParamRows {
         return s.length() > 40 ? s.substring(0, 39) + "…" : s;
     }
 
-    // ================================================================ 各类控件
-
     FieldRow intNumber(String path, int min, int max, @Nullable Component unit) {
         SwNumberField nf = new SwNumberField(min, max, 1, true, unit, v -> host.set(path, new JsonPrimitive((int)
                 Math.round(v))));
@@ -188,7 +177,6 @@ final class ParamRows {
         return Ui.skin() instanceof pers.roinflam.structworkshop.client.ui.theme.BookSkin;
     }
 
-    /** 图册：刻度尺 + 数字横线 + 单位（尺子框、横线框都离行顶 1）。 */
     private FieldRow ruler(String path, double min, double max, boolean log, boolean integer, @Nullable Component unit,
             java.util.function.DoubleConsumer commit, java.util.function.DoubleSupplier value) {
         BookRuler r = new BookRuler(min, max, log, integer, unit, 1f, 1f, commit);
@@ -209,7 +197,6 @@ final class ParamRows {
         return row(path, sl);
     }
 
-    /** 0..1 的小数按百分比显示，步长 step（百分比单位）。 */
     FieldRow percentSlider(String path, double step, double[] snapsPct) {
         if (book()) {
             return ruler(path, 0, 100, false, step >= 1, Component.literal("%"),
@@ -286,7 +273,7 @@ final class ParamRows {
         return null;
     }
 
-    /** 枚举集合（允许的朝向、镜像）：一排可切换的标签，至少留一个由校验器管。 */
+    // 至少留一个由校验器管
     <E extends Enum<E>> FieldRow enumSet(String path, E[] values) {
         if (book()) {
             List<Component> labels = new ArrayList<>();
@@ -339,7 +326,7 @@ final class ParamRows {
         return row(path, chips);
     }
 
-    /** 字符串列表（ID 或 #标签）：可删的标签 + 「添加」。onAdd 负责弹选择器或输入框，最后自己调 setStrings。 */
+    // onAdd 负责弹选择器或输入框，选完自己调 setStrings
     FieldRow stringChips(String path, @Nullable Runnable onAdd, Function<String, Component> label) {
         SwChipGroup<String> chips = new SwChipGroup<String>(v -> {
         }, null, v -> {
@@ -361,7 +348,6 @@ final class ParamRows {
         return row(path, chips);
     }
 
-    /** 一行文本（方块 ID、战利品表 ID）：输入时实时写进草稿。 */
     FieldRow text(String path, int maxLen, Consumer<String> onChange) {
         SwTextField tf = new SwTextField(Component.empty(), maxLen, onChange);
         // 图册纸上的输入只有一条横线，字和线左端对齐

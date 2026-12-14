@@ -21,10 +21,6 @@ import pers.roinflam.structworkshop.client.ui.theme.Ui;
 import pers.roinflam.structworkshop.data.PlacementMode;
 import pers.roinflam.structworkshop.data.StructureEntry;
 
-/**
- * 简易页稀有度右边那张 64×64 的密度示意图：代表 2048×2048 格，图纸蓝底，按 spacing × 16 画网格，
- * 每格点一个铜色点（按出现概率去掉一部分），中间画玩家标记。参数没变就不重算。
- */
 final class DensityMap extends SwWidget {
     public static final float SIZE = 64f;
 
@@ -42,14 +38,12 @@ final class DensityMap extends SwWidget {
         tooltip(new SwTooltip(Names.t("simple.map.title"), Names.t("simple.map.body"), null));
     }
 
-    /** 图册：上面一行「密度示意」，51×51 褪色墨框 + 8 格淡方格，红点画在框内 49×49 里，下面一行「2048 格」。 */
     static final float BOOK_SIZE = 51f;
 
     private static boolean book() {
         return Ui.skin() instanceof BookSkin;
     }
 
-    /** 经典菜单：66 见方黑底灰边，内 64 格一像素代表 32 格，区域线暗灰，点是 2×2 黄点；标题和说明由外面写在右边。 */
     static final float CLASSIC_SIZE = 66f;
 
     private static boolean classic() {
@@ -73,7 +67,6 @@ final class DensityMap extends SwWidget {
         return book() ? BOOK_SIZE : classic() ? CLASSIC_SIZE : SIZE;
     }
 
-    /** 草地 n 见方（两种深浅的绿按固定伪随机撒，同原型），外面 1 圈黑；区块网格暗绿线，每个点 2×2 橙、右下压一圈暗影。 */
     void paintAdvancement(GuiGraphics g, float fx, float fy, int n) {
         StructureEntry e = entry.get();
         int x = (int) Math.floor(fx);
@@ -181,7 +174,7 @@ final class DensityMap extends SwWidget {
                 return;
             }
             DensityModel.Result m = model(e);
-            // 原型：区域边长 512 格以上的点画 2×2，更密的画 1×1
+            // 区域边长 512 格以上的点画 2×2，更密的画 1×1
             float dot = e.placement().spacing() * 16 >= 512 ? 2f : 1f;
             float ix = x + 1f;
             float iy = y + 11f;
@@ -226,7 +219,6 @@ final class DensityMap extends SwWidget {
         float x = fx() + (fw() - SIZE) / 2f;
         float y = fy();
         try (UiBatch b = UiBatch.begin(g)) {
-            // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
             UiDraw.roundRect(b, x, y, SIZE, SIZE, UiTheme.R_SM, UiTheme.BLUEPRINT);
             UiDraw.roundRectStroke(b, x, y, SIZE, SIZE, UiTheme.R_SM, 1f, UiTheme.BLUEPRINT_BORDER);
             if (e != null && e.placement().mode() == PlacementMode.GRID) {
@@ -235,7 +227,6 @@ final class DensityMap extends SwWidget {
                 if (cell >= 3f) {
                     for (float gx = m.originFrac() * SIZE; gx < SIZE; gx += cell) {
                         if (gx > 0.5f) {
-                            // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
                             b.quad(x + gx, y + 1f, x + gx + b.px(), y + SIZE - 1f, UiTheme.BLUEPRINT_GRID_MINOR);
                             b.quad(x + 1f, y + gx, x + SIZE - 1f, y + gx + b.px(), UiTheme.BLUEPRINT_GRID_MINOR);
                         }
@@ -247,8 +238,6 @@ final class DensityMap extends SwWidget {
                             y + pnt[1] * SIZE + r, UiTheme.AMBER);
                 }
             }
-            // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
-            // 玩家标记：中心一个小三角
             float cx = x + SIZE / 2f;
             float cy = y + SIZE / 2f;
             b.tri(cx, cy - 3f, UiTheme.TEXT_PRIMARY, cx - 2.5f, cy + 2.5f, UiTheme.TEXT_PRIMARY, cx + 2.5f, cy + 2.5f,

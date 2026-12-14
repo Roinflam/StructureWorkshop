@@ -27,16 +27,9 @@ import org.slf4j.Logger;
 import pers.roinflam.structworkshop.data.RemapAction;
 import pers.roinflam.structworkshop.data.RemapRule;
 
-/**
- * 记住的缺失方块处理规则（设计 15.4「映射存不存回结构」），存在 {@code config/structworkshop/import-rules.json}：
- * 只记「换成」和「清空」，下次遇到同一种缺失方块时自动填好。几个管理员共用一套，整合包也能带着走。
- *
- * <p>内存里的表只在服务端主线程上改；每改一次就排到 IO 线程上先写临时文件再原子改名。读文件在开服时
- * （当场等它读完）和 {@code /sw reload} 时（排在 IO 线程上，在之前排队的写入之后读）。读不出来时改名成
- * {@code .broken}、按空表继续；读盘出错时不改名，这次运行也不写，免得把一份好文件盖掉。
- *
- * <p>目标方块现在不存在（模组卸了）或是剥离开着时的命令方块，这一条当没有（{@link #effective}），留在文件里不删。
- */
+// 只记「换成」和「清空」，下次遇到同一种缺失方块时自动填好；几个管理员共用一套。
+// 内存里的表只在服务端主线程上改，每改一次排到 IO 线程上先写临时文件再原子改名；读不出来时改名成 .broken、按空表继续，读盘出错时不改名、这次运行也不写，免得盖掉好文件。
+// 目标方块现在不存在（模组卸了）或是剥离开着时的命令方块，这一条当没有（effective），留在文件里不删。
 public final class ImportRules {
     private static final Logger LOGGER = LogUtils.getLogger();
     public static final int FORMAT = 1;
@@ -50,7 +43,6 @@ public final class ImportRules {
         }
     }
 
-    /** 一条规则的目标不合规：name 是缺失方块 ID，key 是不带前缀的语言键，target 是目标方块 ID。 */
     public record Bad(String name, String key, String target) {
     }
 
@@ -70,12 +62,8 @@ public final class ImportRules {
         this.main = main;
     }
 
-    // ---- 读文件（IO 线程或开服时的当前线程） ----
-
-    /**
-     * 读 import-rules.json。没有文件 = 空表。顶层不是对象、{@code rules} 不是对象时改名成 {@code .broken}（已有就覆盖），
-     * 按空表。单条的键为空或太长、值不是字符串、目标不是合法的方块 ID 时丢掉这一条并记日志；超过 {@link #MAX} 条时留最后的。
-     */
+    // 顶层不是对象、rules 不是对象时改名成 .broken（已有就覆盖），按空表。
+    // 单条的键为空或太长、值不是字符串、目标不是合法的方块 ID 时丢掉这一条并记日志；超过 MAX 条时留最后的。
     public static Loaded read(Path file) {
         byte[] bytes;
         try {
@@ -170,9 +158,6 @@ public final class ImportRules {
         }
     }
 
-    // ---- 换上读到的内容（主线程） ----
-
-    /** 开服：换上读到的表。 */
     void load(Loaded l) {
         rules.clear();
         rules.putAll(l.rules());
@@ -186,13 +171,8 @@ public final class ImportRules {
         mods++;
     }
 
-    /**
-     * {@code /sw reload}：换上重读的内容。读文件期间表被改过就不换（那次改动排在读之后写进了文件）。
-     * 文件坏了（同 {@code categories.json}）保留内存里的表，坏文件已改名留底的按内存重写一份好文件；读盘出错的这次运行不写。
-     * 内容和顺序都没变就不重写文件。
-     *
-     * @return 读到的内容换上了（或者本来就一样）
-     */
+    // 读文件期间表被改过就不换（那次改动排在读之后写进了文件）。文件坏了（同 categories.json）保留内存里的表，
+    // 坏文件已改名留底的按内存重写一份好文件；读盘出错的这次运行不写。内容和顺序都没变就不重写文件。
     boolean reloaded(Loaded l, int modsAtRead) {
         if (mods != modsAtRead) {
             LOGGER.info("structworkshop: remembered rules changed while reloading import-rules.json; kept the "
@@ -215,8 +195,6 @@ public final class ImportRules {
         return true;
     }
 
-    // ---- 查询（主线程） ----
-
     public Map<String, RemapRule> all() {
         return Collections.unmodifiableMap(new LinkedHashMap<>(rules));
     }
@@ -233,7 +211,6 @@ public final class ImportRules {
         return mods;
     }
 
-    /** 现在能用的规则：目标方块不存在、或剥离开着时是命令方块的那几条当没有（文件里照留）。 */
     public Map<String, RemapRule> effective(boolean stripCommandBlocks) {
         Map<String, RemapRule> out = new LinkedHashMap<>();
         rules.forEach((k, r) -> {
@@ -244,10 +221,7 @@ public final class ImportRules {
         return out;
     }
 
-    /**
-     * 目标方块的规矩（设计 15.4）：必须是服务端注册表里有的方块；剥离开着时不能是命令方块三种（不然能借导入绕过剥离）。
-     * 合规返回 null。
-     */
+    // 必须是服务端注册表里有的方块；剥离开着时不能是命令方块三种，不然能借导入绕过剥离
     public static @Nullable Bad check(String name, RemapRule r, boolean stripCommandBlocks) {
         if (r.action() != RemapAction.REPLACE) {
             return null;
@@ -263,7 +237,6 @@ public final class ImportRules {
         return null;
     }
 
-    /** 整张表逐条查目标，返回第一条不合规的；都合规返回 null。 */
     public static @Nullable Bad checkAll(Map<String, RemapRule> rules, boolean stripCommandBlocks) {
         for (Map.Entry<String, RemapRule> e : rules.entrySet()) {
             Bad b = check(e.getKey(), e.getValue(), stripCommandBlocks);
@@ -274,13 +247,8 @@ public final class ImportRules {
         return null;
     }
 
-    // ---- 改表（主线程） ----
-
-    /**
-     * 界面确认一次之后合并（设计 15.4）：shown 是界面上列出的每一种。选了换成 / 清空的写进去，已有的更新并挪到最后；
-     * 选了保留的从表里删掉。超过上限删最早的。由处理请求在全部做完之后调一次；命令导入、
-     * {@code /sw missing <id> apply} 用的就是这张表，不调。
-     */
+    // shown 是界面上列出的每一种：选了换成 / 清空的写进去，已有的更新并挪到最后；选了保留的删掉，超过上限删最早的。
+    // 由处理请求在全部做完之后调一次；命令导入、/sw missing <id> apply 用的就是这张表，不调。
     public void remember(Map<String, RemapRule> shown) {
         boolean changed = false;
         for (Map.Entry<String, RemapRule> e : shown.entrySet()) {
@@ -301,7 +269,6 @@ public final class ImportRules {
         }
     }
 
-    /** {@code /sw importrule set}：记一条（只收换成和清空），已有的更新并挪到最后。 */
     public void set(String name, RemapRule r) {
         if (r.action() == RemapAction.KEEP) {
             remove(name);
@@ -313,7 +280,6 @@ public final class ImportRules {
         changed();
     }
 
-    /** {@code /sw importrule remove}：忘掉一条；本来就没有返回 false。 */
     public boolean remove(String name) {
         if (rules.remove(name) == null) {
             return false;
@@ -338,7 +304,7 @@ public final class ImportRules {
         save();
     }
 
-    /** 排到 IO 线程上写文件；内容和上次写的一样就不写。写失败时清掉「上次写的内容」，下一次改动照样重写。 */
+    // 写失败时清掉「上次写的内容」，下一次改动照样重写
     private void save() {
         if (writeBlocked) {
             return;
@@ -374,7 +340,6 @@ public final class ImportRules {
         return (GSON.toJson(o) + "\n").getBytes(StandardCharsets.UTF_8);
     }
 
-    /** 关服：清空内存。 */
     void clear() {
         rules.clear();
         extra = new JsonObject();

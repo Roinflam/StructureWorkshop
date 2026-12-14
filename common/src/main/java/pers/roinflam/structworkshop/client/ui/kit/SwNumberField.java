@@ -12,12 +12,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
-/**
- * 数字输入框（设计 10.5）：{@code [− |  1234 单位 | +]}，深井底，两侧 −/+ 是 SURFACE_3 的小块。
- * 中间只收数字、「-」、「.」；+/− 按住 400 ms 后连发，间隔 80 → 30 ms；字段的标签可以横向拖动改值
- * （{@link #dragHandle}，每 4 界面像素一步，Shift ×10、Ctrl ×0.1）。输入中超范围描边变红并在下方提示「范围 a–b」，
- * 失焦或回车时夹进范围再提交，空值失焦恢复原值。提交时才回调 onCommit。
- */
 public class SwNumberField extends SwWidget {
     private static final float BTN_W = 14f;
     static final float PLAIN_W = 44f;
@@ -37,12 +31,10 @@ public class SwNumberField extends SwWidget {
     private final TextEditModel model = new TextEditModel(24, false);
     private boolean editing;
     private float scrollX;
-    /** 按住的是哪个按钮：−1 / +1，0 = 没按。 */
     private int held;
     private long heldSinceNs;
     private long lastRepeatNs;
     private boolean heldChanged;
-    // 标签拖动
     private double dragStartValue;
     private double dragStartX;
     private boolean dragChanged;
@@ -75,7 +67,6 @@ public class SwNumberField extends SwWidget {
         }
     }
 
-    /** 改范围后把当前值也夹进新范围（不回调）。 */
     public void setRange(double min, double max) {
         this.min = min;
         this.max = max;
@@ -92,19 +83,16 @@ public class SwNumberField extends SwWidget {
 
     private boolean plainBox;
 
-    /** 不管主题，画成 44 宽的纯数字框（没有加减钮和单位，单位由外面写）。 */
     public SwNumberField plainBox(boolean v) {
         this.plainBox = v;
         return this;
     }
 
-    /** 只画一条横线和数字（没有两端的 −/+，数字靠左写在线上），单位由外面自己写。 */
     public SwNumberField bare(boolean v) {
         this.bare = v;
         return this;
     }
 
-    /** 让这个标签可以横向拖动改值。 */
     public SwNumberField dragHandle(SwWidget label) {
         if (this.dragHandle != null) {
             this.dragHandle.dragTarget = null;
@@ -116,9 +104,6 @@ public class SwNumberField extends SwWidget {
         return this;
     }
 
-    // ================================================================ 文字
-
-    /** 只放行数字、「-」、「.」。 */
     static boolean looksNumeric(String s) {
         for (int i = 0; i < s.length(); i++) {
             char c = s.charAt(i);
@@ -138,14 +123,12 @@ public class SwNumberField extends SwWidget {
         return unit;
     }
 
-    /** 只画横线时的宽：两个边界值里字最宽的 + 4，最窄 24。 */
     public float bareWidth() {
         float a = UiText.width(Component.literal(format(min)), TextRole.BODY);
         float b = UiText.width(Component.literal(format(max)), TextRole.BODY);
         return (float) Math.ceil(Math.max(20f, Math.max(a, b))) + 4f;
     }
 
-    /** 显示用的数字：整数不带小数点；小数按步长的位数，去掉末尾的 0。 */
     String format(double v) {
         if (integer) {
             return Long.toString(Math.round(v));
@@ -178,7 +161,6 @@ public class SwNumberField extends SwWidget {
         }
     }
 
-    /** 正在输入的值超出范围了吗。 */
     private boolean outOfRange() {
         if (!editing) {
             return false;
@@ -191,7 +173,6 @@ public class SwNumberField extends SwWidget {
         return Component.translatable("structworkshop.ui.number.range", format(min), format(max));
     }
 
-    /** 结束输入：夹进范围再提交；空值或不像数字就恢复原值。 */
     private void finishEditing() {
         if (!editing) {
             return;
@@ -226,13 +207,10 @@ public class SwNumberField extends SwWidget {
         }
     }
 
-    /** 陈列页用：定格成「正在输入 text」的样子（超范围提示要靠它摆出来）。 */
     void demoEditing(String text) {
         editing = true;
         model.set(text);
     }
-
-    // ================================================================ 标签拖动（由 SwWidget 转过来）
 
     void beginLabelDrag(double mx) {
         finishEditing();
@@ -262,8 +240,6 @@ public class SwNumberField extends SwWidget {
         dragChanged = false;
     }
 
-    // ================================================================ 状态与几何
-
     @Override
     public boolean focusable() {
         return visible && active;
@@ -292,12 +268,11 @@ public class SwNumberField extends SwWidget {
         return 64f + 2f * BTN_W;
     }
 
-    // 经典菜单照原版：44 宽的纯数字框，没有加减钮和单位，字离左 4
     private boolean plain() {
         return !bare && (plainBox || Ui.skin().plainControls());
     }
 
-    // 原版框字离左 4；进度主题的暗条框照原型离左 6，和单行输入框一样
+    // 原版框字离左 4；暗条框离左 6，和单行输入框一致
     private static float plainInset() {
         return Ui.skin().plainControls() ? 4f : 6f;
     }
@@ -332,8 +307,6 @@ public class SwNumberField extends SwWidget {
         }
         return zoneAt(mx) == 0 ? Cursor.IBEAM : Cursor.HAND;
     }
-
-    // ================================================================ 鼠标
 
     @Override
     protected boolean onMouseDown(double mx, double my, int button) {
@@ -400,8 +373,6 @@ public class SwNumberField extends SwWidget {
         return true;
     }
 
-    // ================================================================ 键盘
-
     @Override
     public boolean keyPressed(int key, int scan, int mods) {
         if (!isFocused() || !active) {
@@ -446,11 +417,8 @@ public class SwNumberField extends SwWidget {
         super.tickSw();
     }
 
-    // ================================================================ 绘制
-
     @Override
     protected void draw(GuiGraphics g, float mx, float my, float pt) {
-        // 按住 +/− 连发
         if (held != 0 && isHovered) {
             long now = System.nanoTime();
             int interval = LayoutMath.repeatIntervalMs((now - heldSinceNs) / 1_000_000L);
@@ -470,7 +438,6 @@ public class SwNumberField extends SwWidget {
         PartState st = partState(hover, 0f).withFocused(focus).withError(bad);
         try (UiBatch b = UiBatch.begin(g)) {
             Ui.paint(b, Part.INPUT, st, x, y, w, h);
-            // 两端的 −/+：减在左、加在右，外侧圆角
             for (int side = -1; side <= 1 && !bare && !plain(); side += 2) {
                 float bx = side < 0 ? x : x + w - BTN_W;
                 PartState ss = PartState.of(zone == side, held == side, zone == side ? 1f : 0f,
@@ -500,7 +467,6 @@ public class SwNumberField extends SwWidget {
         }
         try (UiBatch b = UiBatch.begin(g)) {
             if (!(editing && focus)) {
-                // 平时数字靠右，紧挨着单位
                 b.textEllipsized(Component.literal(format(value)), bare || plain ? tl : Math.max(tl, tr
                         - UiText.width(format(value), TextRole.BODY)), UiText.centerY(y, h, TextRole.BODY), tr - tl, TextRole.BODY,
                         Ui.text(bad ? Tone.DANGER_SOFT : plain ? Tone.VALUE : Tone.PRIMARY));
@@ -510,7 +476,6 @@ public class SwNumberField extends SwWidget {
                         Ui.text(Tone.HINT));
             }
             if (outOfRange()) {
-                // 下方浮一行红字「范围 a–b」
                 Component t = rangeText();
                 float ty = y + h + UiTheme.S1;
                 b.icon(UiIcon.ERROR, x, ty, UiTheme.ICON_SMALL, Ui.text(Tone.DANGER));

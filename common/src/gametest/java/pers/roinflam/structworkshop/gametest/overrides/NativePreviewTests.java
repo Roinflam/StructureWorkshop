@@ -16,7 +16,6 @@ import pers.roinflam.structworkshop.overrides.content.NativePreview.Result;
 import pers.roinflam.structworkshop.overrides.content.NativePreview.Status;
 import pers.roinflam.structworkshop.overrides.content.NativePreviewService;
 
-/** 设计 17.19：游戏内结构现算预览。 */
 public final class NativePreviewTests {
     private static final String EMPTY = "empty";
 
@@ -135,7 +134,6 @@ public final class NativePreviewTests {
                     0);
             check(first != null && first == same, "同一份预览应只算一次");
             first.get(30, TimeUnit.SECONDS);
-            // 命中缓存不扣次数：桶里还剩 5 次
             for (int i = 0; i < 5; i++) {
                 check(NativePreviewService.admit(player), "第 " + (i + 2) + " 次新算应放行");
             }

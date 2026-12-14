@@ -32,18 +32,11 @@ import pers.roinflam.structworkshop.net.s2c.S2CTransferAbort;
 import pers.roinflam.structworkshop.net.s2c.S2CTransferBegin;
 import pers.roinflam.structworkshop.net.s2c.S2CTransferPart;
 
-/**
- * 服务端 ↔ 客户端的大块数据（设计 7.2 的 25~27 号包、7.1 的 16~17 号包）。
- *
- * <p>发：每人同时一个传输，其余排队；每 tick 先看连接可不可写，不可写这一 tick 就不发——网络慢时数据堆在服务端的
- * Netty 缓冲里，排在后面的 keepalive 15 秒内到不了客户端就会被踢「连接超时」。可写时按 network.previewBytesPerTick 发。
- *
- * <p>收：大补丁超出单包上限时客户端分片上传，序号必须连续、总量不超过声明，传完核 SHA-1，之后 C2SEntryEdit 用 uploadId 取。
- */
+// 每人同时一个传输，其余排队；每 tick 先看连接可不可写，不可写这一 tick 就不发：网络慢时数据堆在服务端的 Netty 缓冲里，排在后面的 keepalive 15 秒内到不了客户端就会被踢「连接超时」。可写时按 network.previewBytesPerTick 发。
+// 收：大补丁超出单包上限时客户端分片上传，序号必须连续、总量不超过声明，传完核 SHA-1，之后 C2SEntryEdit 用 uploadId 取。
 public final class Transfers {
-    /** 每人同时进行中的上传上限。 */
     public static final int MAX_UPLOADS = 4;
-    /** 每人排队（含正在发的）的传输上限；还没发出去的字节另外不许超过 network.maxPreviewBytes 的两倍。 */
+    // 还没发出去的字节另外不许超过 network.maxPreviewBytes 的两倍
     public static final int MAX_QUEUED = 4;
 
     private static final class Outgoing {
@@ -102,7 +95,6 @@ public final class Transfers {
         this.lib = lib;
     }
 
-    /** 测试里换掉「连接可不可写」的判断。 */
     public void setWritable(Predicate<ServerPlayer> p) {
         this.writable = p;
     }
@@ -116,12 +108,7 @@ public final class Transfers {
         return c != null && c.isWritable();
     }
 
-    // ---- 发 ----
-
-    /**
-     * 这个人的队列还能不能再排 extra 字节：空队列总能排一个（大的导出文件也要发得出去）；
-     * 否则条数和还没发出去的字节都有上限，免得连发请求把整份模板一份份堆在服务端内存里。
-     */
+    // 空队列总能排一个（大的导出文件也要发得出去）；否则条数和还没发出去的字节都有上限，免得连发请求把整份模板一份份堆在服务端内存里
     private boolean accepts(UUID player, long extra) {
         Deque<Outgoing> q = queues.get(player);
         if (q == null || q.isEmpty()) {
@@ -137,15 +124,11 @@ public final class Transfers {
         return pending <= 2L * SwConfig.NETWORK_MAX_PREVIEW_BYTES.get();
     }
 
-    /** 读盘之前先问一句：这个人的队列已经满了就直接回忙。 */
     public boolean full(UUID player) {
         return !accepts(player, 0);
     }
 
-    /**
-     * 排一个传输。模板压缩后超过 network.maxPreviewBytes 的只发轮廓（OUTLINE_ONLY，parts = 0），客户端画个框。
-     * 队列满了不排，返回 false，调用方回「忙」。
-     */
+    // 模板压缩后超过 network.maxPreviewBytes 的只发轮廓（OUTLINE_ONLY，parts = 0），客户端画个框
     public boolean enqueue(ServerPlayer player, int reqId, String hash, TransferKind kind, String fileName, byte[] bytes,
                         Vec3i size) {
         int budget = SwConfig.NETWORK_PREVIEW_BYTES_PER_TICK.get();
@@ -166,7 +149,6 @@ public final class Transfers {
         return true;
     }
 
-    /** 每 tick：每人只推进队首那个传输。 */
     void tick() {
         if (queues.isEmpty()) {
             return;
@@ -188,7 +170,6 @@ public final class Transfers {
         }
     }
 
-    /** 给一个人推一 tick 的量；连接不可写时什么都不发。 */
     private void pump(ServerPlayer p, Deque<Outgoing> q, int budget) {
         if (!writable.test(p)) {
             return;
@@ -216,7 +197,6 @@ public final class Transfers {
         }
     }
 
-    /** 测试用：推一个人的队列。 */
     public void pump(ServerPlayer p) {
         Deque<Outgoing> q = queues.get(p.getUUID());
         if (q != null) {
@@ -232,7 +212,6 @@ public final class Transfers {
         return q == null ? 0 : q.size();
     }
 
-    /** 取消某个请求对应的传输（C2SCancel）；已经开始发的补一个中止包。返回有没有取消到。 */
     public boolean cancel(ServerPlayer player, int reqId) {
         Deque<Outgoing> q = queues.get(player.getUUID());
         if (q == null) {
@@ -253,7 +232,6 @@ public final class Transfers {
         return hit;
     }
 
-    /** 退出、失去权限：丢掉这个人的全部传输和上传。 */
     public void forget(UUID player) {
         queues.remove(player);
         uploads.remove(player);
@@ -266,13 +244,10 @@ public final class Transfers {
         finished.clear();
     }
 
-    // ---- 收 ----
-
-    /** 开始一次上传。失败时已经回过 S2CRequestFailed，返回 false。 */
     public boolean begin(ServerPlayer player, C2SUploadBegin msg) {
         int max = SwConfig.NETWORK_UPLOAD_MAX_BYTES.get();
         if (msg.kind() == UploadKind.TEMPLATE_FILE) {
-            // 从本机上传模板是以后的功能（P2），现在一律回绝
+            // 从本机上传模板暂不支持，一律回绝
             fail(player, msg.reqId(), ReqError.DENIED, "msg.not_available");
             return false;
         }
@@ -290,7 +265,6 @@ public final class Transfers {
         return true;
     }
 
-    /** 收一片；序号不连续、超出声明、校验不对都丢掉整次上传并回失败。 */
     public void part(ServerPlayer player, C2SUploadPart msg) {
         Map<Integer, Upload> mine = uploads.get(player.getUUID());
         Upload u = mine == null ? null : mine.get(msg.uploadId());
@@ -319,7 +293,6 @@ public final class Transfers {
         }
     }
 
-    /** 取走一个已传完的上传（补丁 JSON）；没有返回 null。 */
     public @Nullable String takeText(UUID player, int uploadId) {
         Map<Integer, byte[]> done = finished.get(player);
         byte[] b = done == null ? null : done.remove(uploadId);
@@ -338,7 +311,6 @@ public final class Transfers {
         }
     }
 
-    /** 测试用：当前有哪些人有排着的传输。 */
     public Set<UUID> pending() {
         return new HashSet<>(queues.keySet());
     }

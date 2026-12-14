@@ -4,7 +4,7 @@ import java.util.List;
 import javax.annotation.Nullable;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
-/** 一列的目标高度：只用几何量和噪声，不碰世界，所以相邻区块各自算的结果能接上。 */
+// 只用几何量和噪声、不碰世界，相邻区块各自算的结果才能接上
 public final class ColumnPlan {
     private ColumnPlan() {
     }
@@ -84,11 +84,8 @@ public final class ColumnPlan {
         return new ColumnTarget(t, fill, skirt, floor, 1, Math.min(hi, cap), cap);
     }
 
-    /**
-     * 削高最低能削到哪：从 piece 的地面层起，每往外 2 格升 1 格（不取整）。几个 piece 都够得着时取最高的，
-     * 只削大家都嫌高的地方。在任何 piece 的占地里（keep）不削。fill 是这一列补的目标，不削到它以下。
-     * 这只是下限，真正削到哪还要看四周削不动的地面（CutField）。
-     */
+    // 几个 piece 都够得着时取最高的，只削大家都嫌高的地方。
+    // 这只是下限，真正削到哪还要看四周削不动的地面（CutField）
     @Nullable
     public static CutTarget cut(int x, int z, List<Fit> fits, List<BoundingBox> keep, @Nullable ColumnTarget fill) {
         for (BoundingBox b : keep) {
@@ -132,7 +129,7 @@ public final class ColumnPlan {
         return new CutTarget(t, base);
     }
 
-    /** 离占地 e 格（到占地的距离减一）的列比地面层低多少。 */
+    // e 是到占地的距离减一
     static double drop(int x, int z, double e, long seed) {
         return FitParams.RATE * e
                 + FitParams.JIT * FitNoise.noise(seed, x, z, FitParams.JIT_CELL, FitParams.JIT_SALT) * Math.min(1, e / 2);

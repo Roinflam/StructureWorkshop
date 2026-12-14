@@ -31,12 +31,8 @@ import pers.roinflam.structworkshop.core.Replies;
 import pers.roinflam.structworkshop.core.SwIds;
 import pers.roinflam.structworkshop.core.SwPermissions;
 
-/**
- * FML 读不了配置文件时（服务器开着时文件监视线程也会读），会把整份文件改回默认值（个别值不合规格时只改这几个值），改之前只留一份
- * {@code <文件名>-1.toml.bak}，日志里一行，/sw reload 也看不出来（读到的已经是改过的文件）。这里盯着本模组的这份备份：
- * 开服、/sw reload 和每隔几秒各看一次，比上次看到的新，就拿备份和现在的文件逐项比，有值被改掉的记 WARN、告诉在线的管理员；
- * 没人在线时留着，管理员进服再说。
- */
+// FML 读不了配置文件时（服务器开着时文件监视线程也会读）会把整份文件改回默认值，只留一份 -1.toml.bak，/sw reload 也看不出来。
+// 盯着这份备份：比上次新就和现在的文件逐项比，有值被改掉的记 WARN 并告诉在线管理员，没人在线时留着等管理员进服
 public final class NeoForgeConfigBackups {
     private static final Logger LOGGER = LogUtils.getLogger();
     // ConfigTracker.backUpConfig 的命名：-1 最新，再备份时依次挪到 -2 … -5
@@ -171,7 +167,6 @@ public final class NeoForgeConfigBackups {
         return Component.translatable("structworkshop.config.reset_values", file, lost.size(), keys, shown);
     }
 
-    /** 每个键的值，键是「节.键」；读不了返回 null。 */
     @Nullable
     private static Map<String, Object> read(Path toml) {
         try (Reader r = Files.newBufferedReader(toml, StandardCharsets.UTF_8)) {

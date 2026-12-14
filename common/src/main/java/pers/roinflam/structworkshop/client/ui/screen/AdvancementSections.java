@@ -12,17 +12,12 @@ import pers.roinflam.structworkshop.client.ui.theme.Ui;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * 进度主题的详情页：每一节是蓝色标题条压在暗说明框上沿 10，框里内容左右空 6、底下空 6；
- * 第一节前面没有标题的那几项也放进一个框。页内容面板左右留 6，条和框比内容各宽出 6。
- */
 final class AdvancementSections {
     static final float SIDE = 6f, OVERLAP = 10f, BOTTOM = 6f;
 
     private AdvancementSections() {
     }
 
-    /** 第一项是节标题时顶上不留空（条贴着页顶），否则留 6 给框的上沿。 */
     static float topPadding(SwPanel panel) {
         for (SwWidget c : panel.children()) {
             if (c.visible) {

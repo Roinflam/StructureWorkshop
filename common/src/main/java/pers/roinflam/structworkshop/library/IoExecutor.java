@@ -20,10 +20,8 @@ import java.util.function.Supplier;
 import javax.annotation.Nullable;
 import org.slf4j.Logger;
 
-/**
- * 所有写文件都排在这一个单线程执行器上（设计 4.1、5.8），写入顺序就是提交顺序，不会两个线程同时改同一对文件。
- * 测试里用 {@link #direct()}：提交的任务当场在调用线程上跑完，流程变成同步的，好断言。
- */
+// 写入顺序就是提交顺序，不会两个线程同时改同一对文件。
+// 测试里用 direct()：任务当场在调用线程上跑完，流程变成同步的，好断言。
 public final class IoExecutor {
     private static final Logger LOGGER = LogUtils.getLogger();
     private final @Nullable ExecutorService pool;
@@ -32,7 +30,7 @@ public final class IoExecutor {
         this.pool = pool;
     }
 
-    /** 开服时建一个，关服时 {@link #shutdown} 等写完。线程是守护线程，进程退出不被它拖住。 */
+    // 线程是守护线程，进程退出不被它拖住
     public static IoExecutor create() {
         return new IoExecutor(Executors.newSingleThreadExecutor(r -> {
             Thread t = new Thread(r, "structworkshop-io");
@@ -82,7 +80,6 @@ public final class IoExecutor {
         }
     }
 
-    /** 关服：不再接新任务，最多等 30 秒把排着的写完。 */
     public void shutdown() {
         if (pool == null) {
             return;
@@ -102,9 +99,6 @@ public final class IoExecutor {
         T get() throws Exception;
     }
 
-    // ---- 文件小工具（都在 IO 线程上调） ----
-
-    /** 先写同目录的 .tmp，再原子移动过去；文件系统不支持原子移动时退回普通替换。 */
     public static void writeAtomic(Path target, byte[] bytes) throws IOException {
         Files.createDirectories(target.getParent());
         Path tmp = target.resolveSibling(target.getFileName() + ".tmp");
@@ -121,7 +115,6 @@ public final class IoExecutor {
         }
     }
 
-    /** 递归删除目录（彻底删除回收站、清测试目录用）；不存在不算错。 */
     public static void deleteTree(Path dir) throws IOException {
         if (!Files.exists(dir)) {
             return;
@@ -156,7 +149,6 @@ public final class IoExecutor {
         }
     }
 
-    /** 把 Supplier 包成在 IO 线程上跑、结果回到调用方的 future（不抛受检异常的版本）。 */
     public <T> CompletableFuture<T> supply(Supplier<T> task) {
         return submit(task::get);
     }

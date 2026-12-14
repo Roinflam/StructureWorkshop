@@ -17,14 +17,13 @@ import pers.roinflam.structworkshop.library.EntryOps;
 import pers.roinflam.structworkshop.library.SaveService;
 import pers.roinflam.structworkshop.template.SwTemplate;
 
-/** 保存失败时分得清是哪一步、带着原因，失败后不留读不回的残片。 */
 public final class LibrarySaveFailTests {
     private static final String EMPTY = "empty";
 
     private LibrarySaveFailTests() {
     }
 
-    /** 能写出去、读回时超过原版 512 层嵌套上限的模板（层数深的方块实体数据就会这样）。 */
+    // 能写出去、读回时超过原版 512 层 NBT 嵌套上限的模板，层数深的方块实体数据就会这样。
     private static SwTemplate tooDeep() {
         SwTemplate.Builder b = SwTemplate.builder(new Vec3i(1, 1, 1));
         b.set(0, 0, 0, Blocks.CHEST.defaultBlockState());
@@ -60,14 +59,12 @@ public final class LibrarySaveFailTests {
                 }
                 check(!Files.exists(swt), "新建失败不该留下读不回的 .swt");
 
-                // 覆盖保存读不回：原来的模板放回原处，结构照常可读
                 Path hut = root.resolve("structures/hut.swt");
                 byte[] before = Files.readAllBytes(hut);
                 try {
                     env.lib().ops().writePair("hut", tooDeep(), true, w -> null);
                     check(false, "覆盖时读不回也应该报错");
                 } catch (EntryOps.ReadbackException expected) {
-                    // 下面核文件
                 }
                 check(java.util.Arrays.equals(before, Files.readAllBytes(hut)), "覆盖失败后应换回原来的模板");
                 check(env.lib().store().probe(hut).ok(), "换回的模板应能读");
@@ -101,7 +98,7 @@ public final class LibrarySaveFailTests {
                         && t.getKey().equals(key) && t.getFallback() != null
                         && t.getArgs().length == 2 && "hut".equals(t.getArgs()[0])
                         && "IOException: disk full".equals(t.getArgs()[1]), c[0] + " 的提示不对：" + line);
-                // 包里状态仍是 IO_ERROR，步骤和原因走 errors，老客户端解得开
+                // 包里状态仍是 IO_ERROR，步骤和原因走 errors，老版本也解得开。
                 java.util.List<FieldError> wire = o.wireErrors();
                 check(wire.size() == 1 && wire.get(0).langKey().equals(key)
                         && wire.get(0).args().equals(java.util.List.of("hut", "IOException: disk full")),

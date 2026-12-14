@@ -5,15 +5,9 @@ import pers.roinflam.structworkshop.client.ui.kit.TextRole;
 import pers.roinflam.structworkshop.client.ui.kit.UiBatch;
 import pers.roinflam.structworkshop.client.ui.kit.UiTheme;
 
-/**
- * 工坊主题：代码自绘的暖色界面，取值全部来自 {@link UiTheme} 的常量（强调色那六个随 ui.accent 变）。
- *
- * <p>各部件的画法在 {@link WorkshopPaint}（从各控件原来的 draw() 里原样搬过来）。
- */
 public final class WorkshopSkin implements UiSkin {
     public static final WorkshopSkin INSTANCE = new WorkshopSkin();
 
-    /** 实心危险按钮上的近白字（SwButton 画危险实心按钮时用的同一个值）。 */
     static final int ON_DANGER_TEXT = 0xFFFFEDE8;
 
     /** 小字和禁用字：UiTheme 的 TEXT_TERTIARY / TEXT_DISABLED 在 SURFACE_3 上只有 2.9:1 / 1.6:1，这两档提亮到 3.5:1 / 2.1:1 以上。 */
@@ -112,10 +106,6 @@ public final class WorkshopSkin implements UiSkin {
         return Decor.FULL;
     }
 
-    /**
-     * 工坊的字都不带阴影，底不影响颜色。DANGER 是实色红（出错说明、危险描边按钮的字），DANGER_SOFT 是浅红
-     * UiTheme.DANGER_TEXT（危险菜单项、排除项、出错提示），ON_DANGER 是实心危险按钮上的近白字。
-     */
     @Override
     public TextStyle text(Tone tone, Surface on) {
         int c = switch (tone) {

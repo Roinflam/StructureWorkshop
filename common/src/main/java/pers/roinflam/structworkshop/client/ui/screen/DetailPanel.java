@@ -75,10 +75,6 @@ import pers.roinflam.structworkshop.net.c2s.C2SUploadPart;
 import pers.roinflam.structworkshop.net.s2c.S2CEditResult;
 import pers.roinflam.structworkshop.net.s2c.S2CRequestFailed;
 
-/**
- * 结构库右边的详情：详情头（名称、ID、在世界中生成、「…」菜单）、3D 预览、标签页、生成摘要和应用条。
- * 也是标签页读写草稿的 {@link EditHost}：所有改动都进 {@link LibraryClientState} 里的草稿，点「应用」才发服务端。
- */
 final class DetailPanel extends Box implements EditHost {
     static final int TAB_OVERVIEW = ContainerPage.SIMPLE_OVERVIEW, TAB_SIMPLE_GEN = ContainerPage.SIMPLE_GEN,
             TAB_SIMPLE_CONTAINERS = ContainerPage.SIMPLE_CONTAINERS;
@@ -89,12 +85,11 @@ final class DetailPanel extends Box implements EditHost {
     private final StructureLibraryScreen screen;
     private final LibraryClientState st = LibraryClientState.get();
     private LibraryLayout layout;
-    /** 界面给的版式；图册纸窄时 {@link #layout} 是按当前页签改过的一份。 */
+    // 图册纸窄时 layout 是按当前页签改过的一份，这个是界面原给的
     private LibraryLayout baseLayout;
     @Nullable
     private String id;
 
-    // 详情头
     private final Paint header;
     private final SwTextField renameField;
     private boolean renaming;
@@ -103,7 +98,6 @@ final class DetailPanel extends Box implements EditHost {
     private final SwToggle generate;
     private final pers.roinflam.structworkshop.client.ui.kit.SwCheckbox enableBox;
     private final SwIconButton menu;
-    // 预览
     private final StructurePreview preview;
     private final Paint previewBar;
     private final SwIconButton collapse;
@@ -111,12 +105,10 @@ final class DetailPanel extends Box implements EditHost {
     private final AdvancementPreviewBar advTools;
     private final BookPreviewBar bookTools;
     private final Paint bookInfo;
-    /** 图册纸窄时名称、ID 下面那几行：稀有度 + 尺寸 + 块数，概览页再加摘要；行尾「预览」纸条。 */
     private final Paint bookHead;
     private final pers.roinflam.structworkshop.client.ui.kit.SwButton previewLink;
     @Nullable
     private String previewHash;
-    // 标签页
     private final SwTabs tabs;
     private final SwPanel content;
     private final SwScrollView scroll;
@@ -127,7 +119,7 @@ final class DetailPanel extends Box implements EditHost {
     private boolean builtPro;
     @Nullable
     private String builtFor;
-    /** 重建控件（换主题、改窗口大小）时从旧面板带过来的页内滚动位置：同一个结构、同一页第一次建出来时用上。 */
+    // 换主题、改窗口大小会重建控件，页内滚动位置从旧面板带过来
     @Nullable
     private String carriedFor;
     private int carriedTab = -1;
@@ -139,7 +131,6 @@ final class DetailPanel extends Box implements EditHost {
     @Nullable
     private net.minecraft.core.BlockPos pendingContainer;
 
-    // 缓存与校验
     @Nullable
     private StructureEntry treeFor;
     private JsonObject tree = new JsonObject();
@@ -211,8 +202,6 @@ final class DetailPanel extends Box implements EditHost {
         placeholder = add(Paint.fixed(10f, this::paintPlaceholder));
     }
 
-    // ================================================================ 状态
-
     @Nullable
     String id() {
         return id;
@@ -223,7 +212,6 @@ final class DetailPanel extends Box implements EditHost {
         this.layout = narrowLayout();
     }
 
-    /** 画书页上的双线和图版框用的版式（图册纸窄时随页签变）。 */
     LibraryLayout layoutInUse() {
         return layout;
     }
@@ -246,7 +234,6 @@ final class DetailPanel extends Box implements EditHost {
         return e == null ? 0 : UiText.wrap(SummaryText.sentence(e), w, TextRole.BODY).size();
     }
 
-    /** 换到另一个结构（null = 没选中）。 */
     void show(@Nullable String newId) {
         if (java.util.Objects.equals(id, newId)) {
             // 重建界面时新面板的控件都还是默认可见，没选中也要按状态收一遍
@@ -296,11 +283,9 @@ final class DetailPanel extends Box implements EditHost {
         return screen.pro() ? screen.proTab() : screen.simpleTab();
     }
 
-    /** 状态变了（详情到了、草稿改了、模式切了、权限变了）：重算校验，必要时重建标签页，再同步控件。 */
     void refresh() {
         LibraryLayout nl = narrowLayout();
         if (!nl.equals(layout)) {
-            // 图册纸窄：换页签、摘要行数变了，图版和详情头跟着变
             layout = nl;
             layout();
         }
@@ -309,18 +294,14 @@ final class DetailPanel extends Box implements EditHost {
         for (SwWidget c : List.of(header, copyId, generate, menu, tabs, scroll, applyBar)) {
             c.visible = id != null;
         }
-        // 图册的正文从页内容的左上角写起，块与块之间只隔 4（原型里各块自带上边距）
-        // 经典菜单的页内容照原型贴着页区域左边，块与块隔 6（表单行距）
         boolean classic = Ui.skin().plainControls();
         if (classic) {
             content.padding(0f, tab != null ? tab.classicTopInset() : 0f);
         } else {
             content.padding(book() ? 0f : UiTheme.S4);
         }
-        // 进度主题照原型：节框里行与行隔 4，节框底到下一条也是 4（条上的 6 由节标题自己留）
         content.gap(book() ? BOOK_CONTENT_GAP : classic ? 6f : Ui.skin().sectionBars() ? 4f : UiTheme.S4);
         syncSectionPadding(content);
-        // 图册右上角是「启用」方框，复制 ID 的小钮也不要
         enableBox.visible = id != null && book();
         if (book()) {
             generate.visible = false;
@@ -397,7 +378,6 @@ final class DetailPanel extends Box implements EditHost {
             tab.sync();
         }
         updateErrorDots(labels.size());
-        // 专业页「位置」「放置」正在看第 k 种放法时，地面线跟着那种的嵌入深度 / 偏移走
         int idx = currentTabIndex();
         boolean placeTab = screen.pro() && (idx == TAB_PRO_POSITION || idx == TAB_PRO_PLACING);
         preview.setGroundLayer(placeTab ? PlaceView.viewOf(w, placeView()).groundDelta() : w.groundDelta());
@@ -411,7 +391,6 @@ final class DetailPanel extends Box implements EditHost {
         preview.setTintBiome(tint);
     }
 
-    /** 界面重建时调：记下旧面板当前页的滚动位置，新面板建同一页时滚回去（夹到新范围）。 */
     public void carryScrollFrom(DetailPanel old) {
         preview.carryViewFrom(old.preview);
         pendingContainer = old.pendingContainer;
@@ -429,7 +408,6 @@ final class DetailPanel extends Box implements EditHost {
         }
     }
 
-    /** 面板没有大小（单栏列表页上详情不显示）。 */
     private boolean hidden() {
         return fw() <= 0f || fh() <= 0f;
     }
@@ -491,7 +469,6 @@ final class DetailPanel extends Box implements EditHost {
         content.clear();
     }
 
-    /** 强制下一次 refresh 整页重建（模式切换、权限变化）。 */
     void rebuildTab() {
         closeTab();
         refresh();
@@ -505,7 +482,6 @@ final class DetailPanel extends Box implements EditHost {
         }
     }
 
-    /** 预览下面那排工具按钮由经典菜单另画（版式给了位置、主题画按钮排），预览自带的工具条就不画。 */
     private boolean classicToolbar() {
         return !layout.previewTools().isEmpty() && Ui.skin().buttonRows();
     }
@@ -514,7 +490,6 @@ final class DetailPanel extends Box implements EditHost {
         return Ui.skin() instanceof pers.roinflam.structworkshop.client.ui.theme.BookSkin;
     }
 
-    /** 图册的详情头：「启用」方框贴右上，「…」跟在名字（和铅笔）后面，名称行高 10。 */
     private void placeBookHeader() {
         if (!book()) {
             menu.text(null);
@@ -545,7 +520,6 @@ final class DetailPanel extends Box implements EditHost {
         }
     }
 
-    /** 稀有度那行（火漆印、档名、尺寸、块数，后两样褪色墨，各隔一个空格），概览页再隔 4 写摘要。 */
     private void paintBookHead(GuiGraphics g, float x, float y, float w, float h, float mx, float my, boolean hov) {
         EntrySummary s = summary();
         if (s == null) {
@@ -605,7 +579,6 @@ final class DetailPanel extends Box implements EditHost {
         screen.showPopover(pop);
     }
 
-    /** 原型：名字后隔 4 是 7×7 的笔尖（比字顶低 2），再隔 4 是「…」。 */
     private static final float BOOK_CONTENT_GAP = 4f;
     private static final float BOOK_LINE = 10f, BOOK_PEN_GAP = 4f, BOOK_PEN = 7f, BOOK_PEN_Y = 2f, BOOK_MENU_GAP = 4f;
 
@@ -616,7 +589,6 @@ final class DetailPanel extends Box implements EditHost {
         return name == null ? "" : name;
     }
 
-    /** 预览块压在页内容顶上（经典菜单的单栏详情）：只有概览页显示，页内容往下让。 */
     private boolean previewInPage() {
         LibraryLayout l = layout;
         Rect p = l.preview(), pr = l.params();
@@ -645,8 +617,6 @@ final class DetailPanel extends Box implements EditHost {
     void close() {
         closeTab();
     }
-
-    // ================================================================ 校验
 
     private void revalidate() {
         StructureEntry w = working();
@@ -704,8 +674,6 @@ final class DetailPanel extends Box implements EditHost {
         return false;
     }
 
-    // ================================================================ EditHost
-
     @Override
     @Nullable
     public StructureEntry working() {
@@ -746,7 +714,6 @@ final class DetailPanel extends Box implements EditHost {
         return defaultTree;
     }
 
-    /** 按 w 的主放法推出的默认值（多选时 PlaceView 拿第 k 种单独算）。 */
     static JsonObject defaultTreeOf(StructureEntry w) {
         ResourceLocation dim = w.where().dimensions().isEmpty() ? Level.OVERWORLD.location()
                 : w.where().dimensions().get(0);
@@ -761,13 +728,10 @@ final class DetailPanel extends Box implements EditHost {
         return EntryCodecs.toTree(d);
     }
 
-    // ================================================================ 「放在」多选：专业页正在看第几种（设计 3.3a）
-
     private int placeView;
     @Nullable
     private String placeViewFor;
 
-    /** 专业页「位置」「放置」正在编辑第几种放法（0 = 主放法）；换了结构回到 0。 */
     int placeView() {
         StructureEntry w = working();
         if (w == null || id == null || !id.equals(placeViewFor)) {
@@ -782,7 +746,6 @@ final class DetailPanel extends Box implements EditHost {
         refresh();
     }
 
-    /** 按第 k 种放法单独看的那份条目上按路径改值；解析错误记在 morePlaces.k.路径 上。 */
     void setInPlace(int k, String path, JsonElement value) {
         if (k == 0) {
             set(path, value);
@@ -819,7 +782,6 @@ final class DetailPanel extends Box implements EditHost {
                 p.avoidOwn(), p.fixed(), p.rings(), p.scale());
     }
 
-    /** 图版下工具条下面隔 4 两行（原型 rightPage 宽纸：火漆印 + 稀有度名、右边尺寸；「N 块 · N 个容器」）。 */
     private static final float BOOK_INFO_GAP = 4f, BOOK_INFO_H = 20f;
 
     private void paintBookInfo(GuiGraphics g, float x, float y, float w, float h, float mx, float my, boolean hov) {
@@ -946,8 +908,6 @@ final class DetailPanel extends Box implements EditHost {
         return preview;
     }
 
-    // ================================================================ 应用 / 放弃
-
     void discard() {
         Draft d = draft();
         if (d != null) {
@@ -958,7 +918,6 @@ final class DetailPanel extends Box implements EditHost {
         }
     }
 
-    /** 应用草稿；成功后跑 after（「应用后继续」用）。force 是冲突时「用我的覆盖」。 */
     void apply(@Nullable Runnable after, boolean force) {
         Draft d = draft();
         if (d == null || !d.dirty() || applying || id == null) {
@@ -993,7 +952,6 @@ final class DetailPanel extends Box implements EditHost {
         }
     }
 
-    /** 补丁超过单包上限：先分片上传，再让修改包按 uploadId 取。 */
     private static int uploadLarge(String json) {
         byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
         int uploadId = ClientSession.nextReqId();
@@ -1116,8 +1074,6 @@ final class DetailPanel extends Box implements EditHost {
                 });
     }
 
-    // ================================================================ 详情头
-
     private void copyId() {
         if (id != null) {
             Minecraft.getInstance().keyboardHandler.setClipboard(id);
@@ -1160,7 +1116,6 @@ final class DetailPanel extends Box implements EditHost {
         List<MenuPopover.Item> items = new ArrayList<>();
         boolean modeItem = advBarHead();
         if (modeItem) {
-            // 单栏的详情工具条里没有简易 / 专业，收在菜单最上面
             boolean pro = screen.pro();
             items.add(MenuPopover.Item.of(pro ? Names.t("library.mode.to_simple") : Names.t("library.mode.to_pro"),
                     UiIcon.SLIDERS, () -> screen.setPro(!pro, -1)));
@@ -1197,7 +1152,6 @@ final class DetailPanel extends Box implements EditHost {
         screen.showPopover(new MenuPopover(menu, 200f, items));
     }
 
-    /** 预览里点了一个容器：切到容器页，滚到它那一组并在预览里标出来（设计 15.3）。 */
     private void onBlockPicked(@Nullable net.minecraft.core.BlockPos pos) {
         StructureEntry w = working();
         if (pos == null || w == null || !w.template().containers().contains(pos)) {
@@ -1226,7 +1180,6 @@ final class DetailPanel extends Box implements EditHost {
         return preview.located();
     }
 
-    /** 在预览里标出一格；预览收着时先展开，不然看不到。 */
     void locate(@Nullable net.minecraft.core.BlockPos pos) {
         if (pos != null && layout.previewCollapsed()) {
             // 展开会重建整个界面，本面板和它的预览随即作废：记成待定位带给新面板，由容器页滚到那一组再标
@@ -1237,12 +1190,9 @@ final class DetailPanel extends Box implements EditHost {
         preview.locate(pos);
     }
 
-    /** 参数区滚到让 w 的上边贴着可视区顶（留 S2）。 */
     void scrollParamsTo(SwWidget w) {
         scroll.scrollTo(w.fy() - content.fy() - UiTheme.S2, true);
     }
-
-    // ================================================================ 排版与绘制
 
     @Override
     protected void layout() {
@@ -1250,13 +1200,11 @@ final class DetailPanel extends Box implements EditHost {
         Rect h = l.header();
         float right = h.right();
         float bh = Ui.metrics().buttonH();
-        // 「…」故意做成和旁边「生成」按钮一样高的方块（工坊 18），不是顶栏图标钮的 iconButton（16）：
-        // 它和按钮排在一行，等高才齐。原版风主题按钮高不同，到时这里跟着按钮高变
+        // 「…」做成和旁边「生成」按钮一样高的方块（工坊 18），不用顶栏的 iconButton（16）：和按钮排一行，等高才齐
         menu.bounds(right - bh, h.y() + (h.h() - bh) / 2f, bh, bh);
         right -= bh + UiTheme.S4;
         float gw = generate.preferredWidth();
         if (Ui.skin().plainControls()) {
-            // 经典菜单：复选框带字，字尾离「…」4
             right += UiTheme.S4 - 4f;
             generate.setMessage(Names.t("detail.generate"));
             gw = generate.preferredWidth();
@@ -1275,7 +1223,6 @@ final class DetailPanel extends Box implements EditHost {
         copyId.bounds(h.x() + idW + UiTheme.S2, h.y() + nameH + 1f, 12f, 12f);
         generate.square(0f);
         if (advHead()) {
-            // 标题条 (0, 3) 起 20 高：「…」14 见方离条尾 3，复选 14 在它左边 2，字到复选左 6 为止
             float by = h.y() + 6f;
             float mx = h.right() - 3f - 14f;
             menu.bounds(mx, by, 14f, 14f);
@@ -1285,7 +1232,6 @@ final class DetailPanel extends Box implements EditHost {
             header.bounds(h.x(), h.y(), Math.max(0f, mx - 2f - 14f - 6f - h.x()), h.h());
             renameField.bounds(h.x() + 28f, h.y() + 3f, Math.max(0f, header.fw() - 28f), 20f);
         } else if (advBarHead()) {
-            // 并进工具条的一行：复选、「…」都是 20 见方，彼此和名称、ID 之间隔 4（同工具条）
             float by = h.y() + (float) Math.floor((h.h() - 20f) / 2f);
             menu.bounds(h.right() - 20f, by, 20f, 20f);
             generate.setMessage(Component.empty());
@@ -1297,13 +1243,14 @@ final class DetailPanel extends Box implements EditHost {
         placeBookHeader();
         Rect p = l.preview();
         if (book() || Ui.skin().plainControls()) {
-            // 图版的框和方格由底下画，模型画在框里面
             preview.bounds(p.x() + 1f, p.y() + 1f, Math.max(0f, p.w() - 2f), Math.max(0f, p.h() - 2f));
         } else {
             preview.bounds(p.x(), p.y(), p.w(), p.h());
         }
         previewBar.bounds(p.x(), p.y(), p.w(), p.h());
-        collapse.bounds(p.right() - 18f, p.bottom() - 18f, 14f, 14f);
+        // 月夜像素的预览四角有臂长 10 的角括号，收起按钮挪到右下括号左边
+        float collapseX = pers.roinflam.structworkshop.client.ui.theme.MoonlitKit.on() ? p.right() - 32f : p.right() - 18f;
+        collapse.bounds(collapseX, p.bottom() - 18f, 14f, 14f);
         Rect pr = l.params();
         tabs.bounds(pr.x(), pr.y(), pr.w(), 20f);
         // 应用条收起时那一条空着，参数区往下伸进去；应用条滑出时盖在参数区上面，滑完再缩回来
@@ -1316,7 +1263,6 @@ final class DetailPanel extends Box implements EditHost {
         scroll.bounds(pr.x(), pr.y() + 22f, pr.w(), Math.max(0f, pr.h() - 22f + spare));
         Rect tr = l.tabs();
         if (!tr.isEmpty()) {
-            // 版式单给了页签那一排（经典菜单在页内容上面、窄窗口在标题下）：params 整块都是页内容
             tabs.bounds(tr.x(), tr.y(), tr.w(), tr.h());
             scroll.bounds(pr.x(), pr.y(), pr.w(), Math.max(0f, pr.h() + spare));
             if (previewInPage() && classicPreviewShown()) {
@@ -1326,7 +1272,6 @@ final class DetailPanel extends Box implements EditHost {
         }
         Rect pt = l.previewTools();
         previewTools.bounds(pt.x(), pt.y(), pt.w(), pt.h());
-        // 进度主题的工具条排在预览框里右边那一列
         advTools.place(p);
         bookTools.bounds(pt.x(), pt.y(), pt.w(), pt.h());
         bookInfo.bounds(pt.x(), pt.bottom() + BOOK_INFO_GAP, pt.w(), BOOK_INFO_H);
@@ -1347,14 +1292,15 @@ final class DetailPanel extends Box implements EditHost {
         }
         LibraryLayout l = layout;
         Rect pr = l.params();
+        if (pers.roinflam.structworkshop.client.ui.theme.MoonlitKit.on()) {
+            return;
+        }
         try (UiBatch b = UiBatch.begin(g)) {
-            // 参数栏：面板底，连着下面的应用条
             float top = pr.y() - 2f;
             Ui.paint(b, Part.PANEL, PartState.NORMAL, pr.x() - 2f, top, pr.w() + 4f, l.applyBar().bottom() - top);
         }
     }
 
-    /** 版式把详情头并进了工具条（进度主题的单栏详情）时，名称和 ID 写在窗口框上，取窗口框上的字色。 */
     private pers.roinflam.structworkshop.client.ui.theme.Surface headerSurface() {
         LibraryLayout l = layout;
         Rect hr = l.header();
@@ -1365,26 +1311,22 @@ final class DetailPanel extends Box implements EditHost {
                 : pers.roinflam.structworkshop.client.ui.theme.Surface.BASE;
     }
 
-    /** 节画成标题条 + 说明框的主题：内容左右留 6，顶上看第一项是不是节标题。 */
     private static void syncSectionPadding(SwPanel p) {
         if (Ui.skin().sectionBars()) {
             p.padding(AdvancementSections.SIDE, AdvancementSections.topPadding(p));
         }
     }
 
-    /** 进度主题的详情头单独一行（不是并进工具条的单栏详情）：画成进度标题条。 */
     private boolean advHead() {
         return Ui.skin() instanceof pers.roinflam.structworkshop.client.ui.theme.AdvancementSkin
                 && !layout.header().isEmpty() && headerSurface() == pers.roinflam.structworkshop.client.ui.theme.Surface.BASE;
     }
 
-    /** 进度主题单栏的详情：详情头并进工具条，照原型一行写名称（左）和 ID（靠右），不带铅笔和复制钮。 */
     private boolean advBarHead() {
         return Ui.skin() instanceof pers.roinflam.structworkshop.client.ui.theme.AdvancementSkin
                 && !layout.header().isEmpty() && headerSurface() == pers.roinflam.structworkshop.client.ui.theme.Surface.CHROME;
     }
 
-    /** 经典菜单单栏的详情：窗口标题写结构名，头里只写 ID（原型窄窗口）。 */
     private boolean classicNarrowHead() {
         return Ui.skin().plainControls() && layout.singleColumn() && !book();
     }
@@ -1409,7 +1351,6 @@ final class DetailPanel extends Box implements EditHost {
                 int col = Ui.text(Tone.TITLE, pers.roinflam.structworkshop.client.ui.theme.Surface.CHROME);
                 float ty = UiText.centerY((float) Math.floor(y), h, TextRole.BODY);
                 Component idc = Component.literal(id == null ? "" : id);
-                // ID 最宽 96，长了截短
                 float iw = Math.min(UiText.width(idc, TextRole.BODY), 96f);
                 float ix = (float) Math.floor(x + w - iw);
                 b.textEllipsized(idc, ix, ty, iw, TextRole.BODY, col);
@@ -1428,7 +1369,6 @@ final class DetailPanel extends Box implements EditHost {
             if (renaming) {
                 return;
             }
-            // 经典菜单单栏：结构名写在窗口标题上，头里只剩灰字 ID，竖直居中（字形高 8）
             try (UiBatch b = UiBatch.begin(g)) {
                 b.textEllipsized(Component.literal(id == null ? "" : id), (float) Math.floor(x),
                         (float) Math.floor(y + (h - 8f) / 2f), w, TextRole.BODY, Ui.text(Tone.SECONDARY, headerSurface()));
@@ -1440,7 +1380,6 @@ final class DetailPanel extends Box implements EditHost {
             if (!renaming) {
                 Component n = Component.literal(name == null ? "" : name);
                 nameW = Math.min(w - 40f, UiText.width(n, TextRole.TITLE));
-                // 图册的名字比行顶低 1，和原型的字顶对齐
                 b.textEllipsized(n, x, book() ? y + 1f : y, w - 40f, TextRole.TITLE, Ui.text(Tone.TITLE, headerSurface()));
                 if (nameDirty) {
                     UiDecor.dot(b, x + nameW + 4f, y + 3f, 2f, Ui.palette().issueWarn());
@@ -1479,7 +1418,6 @@ final class DetailPanel extends Box implements EditHost {
         }
     }
 
-    /** 名称旁铅笔的点击（详情头是 Paint，点击在这里判位置）。 */
     boolean clickHeader(double mx, double my) {
         if (id == null || renaming || !canEdit()) {
             return false;
@@ -1489,7 +1427,6 @@ final class DetailPanel extends Box implements EditHost {
             return false;
         }
         if (advHead() || advBarHead()) {
-            // 进度标题条没有铅笔，双击名称改名
             float off = advBarHead() ? 0f : AdvancementRows.HEAD_NAME_X;
             float top = advBarHead() ? 0f : 3f;
             float nx = header.fx() + off;
@@ -1506,7 +1443,6 @@ final class DetailPanel extends Box implements EditHost {
             return dbl;
         }
         if (classicNarrowHead()) {
-            // 头里没有名字和铅笔，改名走「…」菜单
             return false;
         }
         float nameW = Math.min(header.fw() - 40f, UiText.width(Component.literal(wk.meta().name()), TextRole.TITLE));
@@ -1522,7 +1458,6 @@ final class DetailPanel extends Box implements EditHost {
             beginRename();
             return true;
         }
-        // 双击名称也能改名
         long now = System.currentTimeMillis();
         boolean dbl = mx >= x && mx < x + nameW && now - lastNameClick < 400L;
         lastNameClick = now;
@@ -1536,7 +1471,6 @@ final class DetailPanel extends Box implements EditHost {
     private void paintPreviewBar(GuiGraphics g, float x, float y, float w, float h, float mx, float my, boolean hov) {
         try (UiBatch b = UiBatch.begin(g)) {
             UiDecor.blueprint(b, x, y, w, h, UiTheme.R_MD);
-            // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
             b.icon(UiIcon.CHEVRON_DOWN, x + UiTheme.S4, y + (h - UiTheme.ICON) / 2f, UiTheme.ICON,
                     hov ? UiTheme.accentHover() : UiTheme.BLUEPRINT_INK);
             EntrySummary s = summary();
@@ -1547,7 +1481,6 @@ final class DetailPanel extends Box implements EditHost {
         }
     }
 
-    /** 经典菜单：预览下两行四个数，两列各占一半，灰字标签后空 4 写白字数值，行距 10。 */
     private static void paintClassicStats(GuiGraphics g, float x0, float y0, float w, StructureEntry.TemplateInfo t) {
         Component[] labels = {Names.t("overview.stat.size"), Names.t("overview.stat.blocks"),
                 Names.t("overview.stat.block_entities"), Names.t("overview.stat.entities")};
@@ -1577,9 +1510,10 @@ final class DetailPanel extends Box implements EditHost {
             return;
         }
         try (UiBatch b = UiBatch.begin(g)) {
-            Ui.paint(b, Part.PANEL, PartState.NORMAL, x, y, w, h);
+            Ui.paint(b, Part.PANEL, pers.roinflam.structworkshop.client.ui.theme.MoonlitKit.on()
+                    ? pers.roinflam.structworkshop.client.ui.theme.Variant.SECONDARY
+                    : pers.roinflam.structworkshop.client.ui.theme.Variant.DEFAULT, PartState.NORMAL, x, y, w, h);
             float capY = y + UiTheme.S4 - 1f;
-            // 方块按小字字形高居中，同 OverviewTab.paintSummary
             float mark = UiDecor.SECTION_MARK;
             UiDecor.sectionMark(b, x + UiTheme.S5, capY + (UiText.glyphHeight(TextRole.CAPTION) - mark) / 2f, mark);
             b.text(Names.t("overview.summary.title"), x + UiTheme.S5 + UiDecor.sectionMarkAdvance(), capY, TextRole.CAPTION,
@@ -1592,7 +1526,6 @@ final class DetailPanel extends Box implements EditHost {
         }
     }
 
-    /** 工坊没选结构时：16 的图标、次字色的一句、下面一行小字指向顶栏的新建和导入，三样作为一块整体上下居中。 */
     private static void paintPickHint(UiBatch b, Component t, float x, float y, float w, float h) {
         Component more = Names.t("detail.pick_more");
         float icon = 16f;
@@ -1613,7 +1546,7 @@ final class DetailPanel extends Box implements EditHost {
         try (UiBatch b = UiBatch.begin(g)) {
             if (id == null) {
                 Component t = Names.t("detail.pick");
-                if (Ui.skin().id() == pers.roinflam.structworkshop.client.ui.theme.UiThemeId.WORKSHOP) {
+                if (Ui.skin().id().codeDrawn()) {
                     paintPickHint(b, t, x, y, w, h);
                     return;
                 }
@@ -1625,7 +1558,6 @@ final class DetailPanel extends Box implements EditHost {
             Rect pr = layout.params();
             if (d == null) {
                 Component t = Names.t("detail.loading");
-                // 只工坊主题用：颜色直接取 UiTheme，原版风主题落地时改问主题
                 b.text(t, pr.x() + (pr.w() - UiText.width(t, TextRole.BODY)) / 2f, pr.y() + 60f, TextRole.BODY,
                         UiTheme.TEXT_TERTIARY);
             } else if (d.entry() == null || d.parseError() != null) {
@@ -1648,7 +1580,6 @@ final class DetailPanel extends Box implements EditHost {
         return super.mouseClicked(mx, my, button);
     }
 
-    /** 给 GameTest 外的调用方用：当前用的工具提示。 */
     static SwTooltip tip(Component c) {
         return SwTooltip.of(c);
     }

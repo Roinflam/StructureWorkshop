@@ -12,7 +12,6 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import org.slf4j.Logger;
 
-/** 开服以来的计数，给 /sw terrain status、here 和 logStats 用。只在内存里。 */
 public final class TerrainFitStats {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final int RECENT_MAX = 4096;
@@ -28,7 +27,6 @@ public final class TerrainFitStats {
     record ChunkKey(ResourceKey<Level> dim, long chunk) {
     }
 
-    /** 一个区块补了几列、削了几列。 */
     public record Recent(int filled, int cut) {
     }
 
@@ -89,7 +87,6 @@ public final class TerrainFitStats {
         SAMPLES.add(n);
     }
 
-    /** 最近处理过的区块补了、削了多少列；记不得时为 null。 */
     @Nullable
     public static Recent recent(ResourceKey<Level> dim, ChunkPos cp) {
         synchronized (RECENT) {

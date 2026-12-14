@@ -14,10 +14,7 @@ import pers.roinflam.structworkshop.client.ui.theme.SpriteRef;
 import pers.roinflam.structworkshop.client.ui.theme.Tone;
 import pers.roinflam.structworkshop.client.ui.theme.Ui;
 
-/**
- * 图册右页底的页脚：原版书的翻页箭头（上一页在左、下一页在右，到头的那个不画）和「第 N 页 / 共 M 页」。
- * 一个结构一页，翻页就是选中列表里的上一个 / 下一个。
- */
+// 一个结构一页，翻页就是选中列表里的上一个 / 下一个。
 final class BookPageFooter extends SwWidget {
     static final int ARROW_W = 23, ARROW_H = 13;
     // 1.21.1 的 book.png 里翻页箭头那块已经透明，箭头各是一张 23×13 的图
@@ -28,7 +25,6 @@ final class BookPageFooter extends SwWidget {
     private final IntSupplier pages;
     private final Runnable onPrev;
     private final Runnable onNext;
-    /** 按下时在哪个箭头上：-1 上一页、1 下一页、0 不在。 */
     private int pressArrow;
 
     BookPageFooter(IntSupplier page, IntSupplier pages, Runnable onPrev, Runnable onNext) {
@@ -53,7 +49,6 @@ final class BookPageFooter extends SwWidget {
         return p >= 0 && p < pages.getAsInt() - 1;
     }
 
-    /** 鼠标在哪个箭头上：-1 / 1 / 0。箭头贴在页脚左右两端，竖直居中。 */
     private int arrowAt(double mx, double my) {
         float ay = arrowY();
         if (my < ay || my >= ay + ARROW_H) {
@@ -121,7 +116,6 @@ final class BookPageFooter extends SwWidget {
             float ay = arrowY();
             float x0 = (float) Math.floor(fx());
             float x1 = (float) Math.floor(fx() + fw());
-            // 按下往下沉 1
             if (hasPrev()) {
                 float dy = pressed && pressArrow < 0 && hov < 0 ? 1f : 0f;
                 b.sprite(hov < 0 ? PREV_H : PREV, x0, ay + dy, ARROW_W, ARROW_H, 0xFFFFFFFF);

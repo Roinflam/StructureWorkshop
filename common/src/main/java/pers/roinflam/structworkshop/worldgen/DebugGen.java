@@ -30,24 +30,12 @@ import pers.roinflam.structworkshop.data.StructureEntry;
 import pers.roinflam.structworkshop.service.CancelToken;
 import pers.roinflam.structworkshop.template.SwTemplate;
 
-/**
- * 管理员排查（设计 6.5）：
- * <ul>
- *   <li>{@code /sw debug chunk}：脚下区块落在哪些结构的网格上、选中了谁、其余的为什么被拒——回答「为什么没生成」；</li>
- *   <li>{@code /sw debug generate <id> [个数]}：找最近 N 个预测点，加票让它们生成到 FULL，再核实每个点有没有 start、
- *       抽查方块和模板对不对（完整度 &lt; 1 时只比方块实体和受保护的方块），输出通过 / 失败清单。验收用。</li>
- * </ul>
- */
 final class DebugGen {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final int MAX_LINES = 64;
 
     private DebugGen() {
     }
-
-    // ------------------------------------------------------------------
-    // debug chunk
-    // ------------------------------------------------------------------
 
     static List<CheckLine> debugChunk(ServerLevel level, ChunkPos chunk) {
         List<CheckLine> out = new ArrayList<>();
@@ -119,10 +107,6 @@ final class DebugGen {
     private static CheckLine line(RejectReason r, boolean ok, String key, Object... args) {
         return new CheckLine(r, ok, Component.translatable(key, args));
     }
-
-    // ------------------------------------------------------------------
-    // debug generate
-    // ------------------------------------------------------------------
 
     static CompletableFuture<List<Component>> generate(ServerLevel level, StructureEntry entry, BlockPos from,
                                                        int count) {
@@ -207,7 +191,6 @@ final class DebugGen {
         });
     }
 
-    /** 核实一个点；通过返回 null，否则返回一行原因。 */
     private static Component check(ServerLevel level, StructureEntry entry, Structure[] carriers, Locator.Found f) {
         String at = (f.cx() * 16 + 8) + ", " + (f.cz() * 16 + 8);
         LevelChunk chunk = level.getChunkSource().getChunkNow(f.cx(), f.cz());
@@ -235,11 +218,8 @@ final class DebugGen {
         return null;
     }
 
-    /**
-     * 按 5.6 的变换比对模板和世界里的方块（只比方块种类，不比属性：连接状态、含水会变）。
-     * 跳过空位、空气（之后可能积雪）、放置时跳过的方块、受老化 / 替换影响的方块；完整度 &lt; 1 时只比方块实体和受保护的方块；
-     * soft 覆盖不比（本来就可能没写进去）。返回 {比了多少, 不一样的}。
-     */
+    // 只比方块种类，不比属性：连接状态、含水会变。
+    // 跳过空位、空气（之后可能积雪）、放置时跳过的方块、受老化 / 替换影响的方块；soft 覆盖不比（本来就可能没写进去）
     static int[] compare(ServerLevel level, SwTemplate t, PieceData d) {
         StructureEntry.BlockRules rules = d.blocks();
         if (rules.overwrite() == OverwriteMode.SOFT) {
