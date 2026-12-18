@@ -843,6 +843,7 @@
   "structworkshop.test.no_undo_confirm": "Colocar de todos modos",
   "structworkshop.test.no_undo_title": "Esta colocación no se puede deshacer",
   "structworkshop.test.none_within": "No se encontró ninguna en un radio de %s bloques",
+  "structworkshop.test.wrong_dim": "No se genera en esta dimensión",
   "structworkshop.test.place": "Colocar delante de mí",
   "structworkshop.test.progress": "Colocando… %s%%",
   "structworkshop.test.range": "Área (%s, %s, %s) a (%s, %s, %s)",

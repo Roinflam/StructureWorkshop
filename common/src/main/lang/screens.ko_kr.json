@@ -843,6 +843,7 @@
   "structworkshop.test.no_undo_confirm": "그래도 배치",
   "structworkshop.test.no_undo_title": "이 배치는 실행 취소할 수 없습니다",
   "structworkshop.test.none_within": "반경 %s블록 이내에 없음",
+  "structworkshop.test.wrong_dim": "현재 차원에서 생성되지 않음",
   "structworkshop.test.place": "내 앞에 배치",
   "structworkshop.test.progress": "배치 중… %s%%",
   "structworkshop.test.range": "면적 (%s, %s, %s)에서 (%s, %s, %s)",

@@ -14,10 +14,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
 import javax.annotation.Nullable;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.ResourceLocationArgument;
 import net.minecraft.commands.arguments.ResourceOrTagKeyArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -65,7 +67,7 @@ public final class VanillaLocateBridge {
     private VanillaLocateBridge() {
     }
 
-    static void install(CommandDispatcher<CommandSourceStack> d) {
+    public static void install(CommandDispatcher<CommandSourceStack> d, Supplier<Library> libs) {
         CommandNode<CommandSourceStack> locate = d.getRoot().getChild("locate");
         CommandNode<CommandSourceStack> structure = locate == null ? null : locate.getChild("structure");
         CommandNode<CommandSourceStack> arg = structure == null ? null : structure.getChild("structure");
@@ -76,7 +78,16 @@ public final class VanillaLocateBridge {
         Command<CommandSourceStack> original = arg.getCommand();
         d.register(Commands.literal("locate").then(Commands.literal("structure")
                 .then(Commands.argument("structure", ResourceOrTagKeyArgument.resourceOrTagKey(Registries.STRUCTURE))
-                        .executes(c -> run(c, original)))));
+                        .executes(c -> run(c, original, libs.get())))
+                // 只用来往补全里添存档结构的名字：补全不看 requires，解析和发给客户端的命令树会跳过它。
+                // 合并同名节点时补全不会被换掉，所以没法直接改原版那个参数
+                .then(Commands.argument("structworkshop_saved", ResourceLocationArgument.id())
+                        .requires(s -> false)
+                        .suggests((c, b) -> {
+                            Library lib = libs.get();
+                            return lib == null ? b.buildFuture()
+                                    : SavedNames.suggest(lib, c.getSource().getServer(), b);
+                        }))));
     }
 
     // ServerStoppingEvent 和 ServerStoppedEvent 各调一次，tick 里崩了的服务端只发后者。
@@ -132,30 +143,36 @@ public final class VanillaLocateBridge {
         return best;
     }
 
-    private static int run(CommandContext<CommandSourceStack> c, Command<CommandSourceStack> original)
-            throws CommandSyntaxException {
+    private static int run(CommandContext<CommandSourceStack> c, Command<CommandSourceStack> original,
+                           @Nullable Library lib) throws CommandSyntaxException {
         ResourceOrTagKeyArgument.Result<?> r = c.getArgument("structure", ResourceOrTagKeyArgument.Result.class);
         ResourceLocation asked = r.unwrap().left().map(k -> k.location()).orElse(null);
         Map.Entry<ResourceLocation, SubRule> sub = asked == null ? null : substituteFor(asked);
         if (sub != null) {
             return locateSubstituted(c, r.asPrintable(), sub.getKey(), sub.getValue());
         }
+        StructureEntry named = asked == null || lib == null ? null
+                : SavedNames.find(lib, c.getSource().getServer(), asked);
         WorkshopStage stage = asked == null ? null : stageOf(asked);
-        if (stage == null) {
+        if (stage == null && named == null) {
             return locateVanilla(c, original);
         }
         String printable = r.asPrintable();
-        Library lib = LibraryModule.current();
         if (lib == null || SwServices.worldgen() == WorldgenService.NOOP) {
             throw NOT_FOUND.create(printable);
         }
-        List<StructureEntry> entries = entriesFor(lib, stage);
+        List<StructureEntry> entries = named != null ? List.of(named) : entriesFor(lib, stage);
         if (entries.isEmpty()) {
             throw NOT_FOUND.create(printable);
         }
         CommandSourceStack src = c.getSource();
         ServerLevel level = src.getLevel();
         MinecraftServer server = level.getServer();
+        Component wrongDim = entries.size() == 1 ? SavedNames.wrongDimension(level, entries.get(0)) : null;
+        if (wrongDim != null) {
+            Replies.fail(src, wrongDim);
+            return 0;
+        }
         if (busyOn == server) {
             src.sendFailure(Component.translatable("structworkshop.cmd.vanilla_locate_busy"));
             return 0;

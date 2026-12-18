@@ -73,6 +73,7 @@
   "structworkshop.cmd.vanilla_locate_name": "%s（%s）",
   "structworkshop.cmd.vanilla_locate_name_predicted": "%s（%s，預測）",
   "structworkshop.cmd.vanilla_locate_busy": "上一次 /locate 查詢結構工坊結構尚未完成，請稍後再試",
+  "structworkshop.cmd.locate_wrong_dim": "「%1$s」不在目前維度（%2$s）生成，只在以下維度生成：%3$s",
   "structworkshop.cmd.list_header": "共 %s 個結構（第 %s / %s 頁），點選名稱檢視詳情",
   "structworkshop.cmd.next_page": "下一頁",
   "structworkshop.cmd.info_title": "「%s」 %s，修訂 %s",

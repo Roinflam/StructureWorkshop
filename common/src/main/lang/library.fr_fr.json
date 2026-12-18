@@ -73,6 +73,7 @@
   "structworkshop.cmd.vanilla_locate_name": "%s (%s)",
   "structworkshop.cmd.vanilla_locate_name_predicted": "%s (%s, prévision)",
   "structworkshop.cmd.vanilla_locate_busy": "La précédente /locate pour une structure de Structure Workshop est encore en cours de recherche ; réessayez une fois qu'elle est signalée",
+  "structworkshop.cmd.locate_wrong_dim": "%1$s ne se génère pas dans cette dimension (%2$s), mais uniquement dans : %3$s",
   "structworkshop.cmd.list_header": "Structures – %s (page %s / %s). Cliquez sur un nom pour voir les détails.",
   "structworkshop.cmd.next_page": "Page suivante",
   "structworkshop.cmd.info_title": "« %s » %s, révision %s",

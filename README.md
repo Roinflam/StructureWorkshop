@@ -55,8 +55,8 @@ Use `--no-build-cache` when building release jars.
 
 | Task | Output |
 | --- | --- |
-| `:neoforge:build` | `neoforge/build/libs/StructureWorkshop-neoforge-1.21.1-1.0.9.jar` |
-| `:fabric:build` | `fabric/build/libs/StructureWorkshop-fabric-1.21.1-1.0.9.jar` |
+| `:neoforge:build` | `neoforge/build/libs/StructureWorkshop-neoforge-1.21.1-1.1.0.jar` |
+| `:fabric:build` | `fabric/build/libs/StructureWorkshop-fabric-1.21.1-1.1.0.jar` |
 
 ## Tests
 

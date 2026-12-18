@@ -843,6 +843,7 @@
   "structworkshop.test.no_undo_confirm": "Всё равно разместить",
   "structworkshop.test.no_undo_title": "Это размещение нельзя отменить",
   "structworkshop.test.none_within": "В радиусе %s блоков ничего нет",
+  "structworkshop.test.wrong_dim": "Не создаётся в этом измерении",
   "structworkshop.test.place": "Разместить передо мной",
   "structworkshop.test.progress": "Размещение… %s%%",
   "structworkshop.test.range": "Площадь (%s, %s, %s) до (%s, %s, %s)",

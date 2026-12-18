@@ -73,6 +73,7 @@
   "structworkshop.cmd.vanilla_locate_name": "%s (%s)",
   "structworkshop.cmd.vanilla_locate_name_predicted": "%s（%s、予測）",
   "structworkshop.cmd.vanilla_locate_busy": "前の投稿 /locate for a Structure Workshop 構造は依然として検索されています。レポートをもう一度お試しください",
+  "structworkshop.cmd.locate_wrong_dim": "「%1$s」はこのディメンション（%2$s）では生成されません。生成されるディメンション：%3$s",
   "structworkshop.cmd.list_header": "構造物 %s 件（%s / %s ページ）。名前をクリックすると詳細を表示します。",
   "structworkshop.cmd.next_page": "次のページ",
   "structworkshop.cmd.info_title": "「%s」%s、リビジョン %s",

@@ -843,6 +843,7 @@
   "structworkshop.test.no_undo_confirm": "Placer quand même",
   "structworkshop.test.no_undo_title": "Ce placement ne pourra pas être annulé",
   "structworkshop.test.none_within": "Aucun résultat dans un rayon de %s blocs",
+  "structworkshop.test.wrong_dim": "Ne se génère pas dans cette dimension",
   "structworkshop.test.place": "Placer devant moi",
   "structworkshop.test.progress": "Placement… %s%%",
   "structworkshop.test.range": "Superficie (%s, %s, %s) à (%s, %s, %s)",

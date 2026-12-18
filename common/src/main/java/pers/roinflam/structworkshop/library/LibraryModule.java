@@ -67,6 +67,7 @@ public final class LibraryModule {
         VanillaLocateBridge.stop(server);
         Library lib = current;
         current = null;
+        ExplorersCompassCompat.clear();
         if (lib != null) {
             lib.stopped();
         }
@@ -107,13 +108,14 @@ public final class LibraryModule {
     public static void onRegisterCommands(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext context) {
         SwCommands.register(dispatcher, context);
         // 原版命令在这个时机之前已经注册完（Commands 构造函数最后才发事件），可以接手 /locate structure
-        VanillaLocateBridge.install(dispatcher);
+        VanillaLocateBridge.install(dispatcher, LibraryModule::current);
     }
 
     public static void onServerTickEnd(MinecraftServer server) {
         Library lib = current;
         if (lib != null) {
             lib.tick();
+            ExplorersCompassCompat.tick(lib, server);
         }
     }
 

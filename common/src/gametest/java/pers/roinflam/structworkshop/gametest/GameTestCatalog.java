@@ -16,6 +16,7 @@ import pers.roinflam.structworkshop.gametest.library.LibraryGuardTests;
 import pers.roinflam.structworkshop.gametest.library.LibraryImportTests;
 import pers.roinflam.structworkshop.gametest.library.LibraryMergeTests;
 import pers.roinflam.structworkshop.gametest.library.LibraryNetTests;
+import pers.roinflam.structworkshop.gametest.library.SavedNamesTests;
 import pers.roinflam.structworkshop.gametest.library.LibraryPlacesTests;
 import pers.roinflam.structworkshop.gametest.library.LibraryRemapTests;
 import pers.roinflam.structworkshop.gametest.library.LibrarySaveFailTests;
@@ -81,6 +82,7 @@ public final class GameTestCatalog {
             LibraryImportTests.class,
             LibraryMergeTests.class,
             LibraryNetTests.class,
+            SavedNamesTests.class,
             LibraryPlacesTests.class,
             LibraryRemapTests.class,
             LibrarySaveFailTests.class,
