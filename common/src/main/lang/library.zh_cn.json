@@ -73,6 +73,7 @@
   "structworkshop.cmd.vanilla_locate_name": "%s（%s）",
   "structworkshop.cmd.vanilla_locate_name_predicted": "%s（%s，预测）",
   "structworkshop.cmd.vanilla_locate_busy": "上一次 /locate 查找结构工坊结构尚未完成，请稍后再试",
+  "structworkshop.cmd.locate_wrong_dim": "「%1$s」不在当前维度（%2$s）生成，只在以下维度生成：%3$s",
   "structworkshop.cmd.list_header": "共 %s 个结构（第 %s / %s 页），点击名称查看详情",
   "structworkshop.cmd.next_page": "下一页",
   "structworkshop.cmd.info_title": "「%s」 %s，修订 %s",

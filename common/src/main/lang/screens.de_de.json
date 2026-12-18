@@ -841,6 +841,7 @@
   "structworkshop.test.no_undo_confirm": "Trotzdem platzieren",
   "structworkshop.test.no_undo_title": "Diese Platzierung kann nicht rückgängig gemacht werden",
   "structworkshop.test.none_within": "Im Umkreis von %s Blöcken nichts gefunden",
+  "structworkshop.test.wrong_dim": "Wird in dieser Dimension nicht generiert",
   "structworkshop.test.place": "Vor mir platzieren",
   "structworkshop.test.progress": "Platzierung… %s%%",
   "structworkshop.test.range": "Gebiet (%s, %s, %s) bis (%s, %s, %s)",

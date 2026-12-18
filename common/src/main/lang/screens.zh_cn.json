@@ -841,6 +841,7 @@
   "structworkshop.test.no_undo_confirm": "照样放",
   "structworkshop.test.no_undo_title": "这次放置不能撤销",
   "structworkshop.test.none_within": "%s 格内没找到",
+  "structworkshop.test.wrong_dim": "不在当前维度生成",
   "structworkshop.test.place": "在面前放一个",
   "structworkshop.test.progress": "正在放置 %s%%",
   "structworkshop.test.range": "范围 (%s, %s, %s) ~ (%s, %s, %s)",

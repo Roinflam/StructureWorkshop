@@ -1159,6 +1159,11 @@ public final class SwCommands {
         if (!worldgenReady(src)) {
             return 0;
         }
+        Component wrongDim = SavedNames.wrongDimension(src.getLevel(), e);
+        if (wrongDim != null) {
+            fail(src, wrongDim);
+            return 0;
+        }
         BlockPos from = BlockPos.containing(src.getPosition());
         MinecraftServer server = src.getServer();
         // 关服时 Library 取消它（带 verify 时要读盘，退出世界后不该接着搜）

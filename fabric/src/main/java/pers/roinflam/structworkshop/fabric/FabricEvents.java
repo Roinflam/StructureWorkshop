@@ -15,6 +15,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerWorldEvents;
 import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.fabricmc.fabric.api.networking.v1.S2CPlayChannelEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
@@ -22,6 +23,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.level.levelgen.GenerationStep;
 import org.slf4j.Logger;
 import pers.roinflam.structworkshop.SwEntry;
@@ -131,6 +133,10 @@ final class FabricEvents {
             return r == InteractionResult.PASS ? InteractionResult.FAIL : r;
         });
 
+        UseItemCallback.EVENT.register((player, level, hand) -> {
+            SwEntry.useItem(player, hand);
+            return InteractionResultHolder.pass(player.getItemInHand(hand));
+        });
         FabricHooks.spawnerSpawned = SwEntry::spawnerSpawned;
     }
 }

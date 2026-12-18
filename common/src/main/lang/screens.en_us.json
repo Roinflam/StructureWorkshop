@@ -841,6 +841,7 @@
   "structworkshop.test.no_undo_confirm": "Place anyway",
   "structworkshop.test.no_undo_title": "This placement can't be undone",
   "structworkshop.test.none_within": "None within %s blocks",
+  "structworkshop.test.wrong_dim": "Does not generate in this dimension",
   "structworkshop.test.place": "Place in front of me",
   "structworkshop.test.progress": "Placing %s%%",
   "structworkshop.test.range": "Area (%s, %s, %s) to (%s, %s, %s)",

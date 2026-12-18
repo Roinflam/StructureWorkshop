@@ -73,6 +73,7 @@
   "structworkshop.cmd.vanilla_locate_name": "%s (%s)",
   "structworkshop.cmd.vanilla_locate_name_predicted": "%s(%s, 예측)",
   "structworkshop.cmd.vanilla_locate_busy": "이전 다음 /locate for a Structure Workshop 구조는 여전히 검색; 한번 시도하면 보고서",
+  "structworkshop.cmd.locate_wrong_dim": "%1$s 구조물은 현재 차원(%2$s)에서 생성되지 않습니다. 생성되는 차원: %3$s",
   "structworkshop.cmd.list_header": "구조물 %s개(%s / %s 페이지). 이름을 클릭하면 자세한 정보가 표시됩니다.",
   "structworkshop.cmd.next_page": "다음 페이지",
   "structworkshop.cmd.info_title": "“%s” %s, 리비전 %s",

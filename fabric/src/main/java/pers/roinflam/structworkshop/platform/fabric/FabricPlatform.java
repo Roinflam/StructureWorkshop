@@ -8,6 +8,10 @@ import net.fabricmc.fabric.api.tag.convention.v1.ConventionalBlockTags;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.Connection;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundCustomPayloadPacket;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
@@ -138,5 +142,12 @@ public final class FabricPlatform implements Platform {
         return b instanceof BushBlock || b instanceof CactusBlock || b instanceof SugarCaneBlock
                 || b instanceof BambooStalkBlock || b instanceof CropBlock || b instanceof StemGrownBlock
                 || b instanceof FarmBlock;
+    }
+
+    // Fabric 版的 SyncPacket 本身就是缓冲
+    @Override
+    public Packet<?> explorersCompassPacket(Object message) throws ReflectiveOperationException {
+        return new ClientboundCustomPayloadPacket(
+                (ResourceLocation) message.getClass().getField("ID").get(null), (FriendlyByteBuf) message);
     }
 }

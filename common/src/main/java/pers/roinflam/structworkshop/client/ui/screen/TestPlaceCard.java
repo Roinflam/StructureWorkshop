@@ -50,6 +50,7 @@ import pers.roinflam.structworkshop.net.s2c.S2CLocateResult;
 import pers.roinflam.structworkshop.net.s2c.S2CPlaceResult;
 import pers.roinflam.structworkshop.net.s2c.S2CProgress;
 import pers.roinflam.structworkshop.net.s2c.S2CRequestFailed;
+import pers.roinflam.structworkshop.worldgen.GenSnapshotBuilder;
 
 final class TestPlaceCard extends Card {
     private static final int LOCATE_RADIUS = 6400;
@@ -335,7 +336,9 @@ final class TestPlaceCard extends Card {
                 locateText = Names.t(locateHit.verified() ? "test.nearest_verified" : "test.nearest",
                         locateHit.pos().getX(), locateHit.pos().getZ(), locateHit.distance());
             } else if (r.status() == LocateStatus.NONE) {
-                locateText = Names.t("test.none_within", LOCATE_RADIUS);
+                StructureEntry w = host.working();
+                locateText = w != null && locateDim != null && !GenSnapshotBuilder.allowedIn(w, locateDim)
+                        ? Names.t("test.wrong_dim") : Names.t("test.none_within", LOCATE_RADIUS);
             } else {
                 locateText = Names.t("test.locate." + r.status().getSerializedName());
             }

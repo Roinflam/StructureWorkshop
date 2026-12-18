@@ -73,6 +73,7 @@
   "structworkshop.cmd.vanilla_locate_name": "%s (%s)",
   "structworkshop.cmd.vanilla_locate_name_predicted": "%s (%s, vorhergesagt)",
   "structworkshop.cmd.vanilla_locate_busy": "Das vorherige /locate für ein Bauwerk im Structure Workshop sucht noch; versuchen Sie es erneut, sobald es meldet",
+  "structworkshop.cmd.locate_wrong_dim": "%1$s wird in dieser Dimension (%2$s) nicht generiert, sondern nur in: %3$s",
   "structworkshop.cmd.list_header": "Bauwerke – %s (Seite %s / %s). Für Details auf einen Namen klicken.",
   "structworkshop.cmd.next_page": "Nächste Seite",
   "structworkshop.cmd.info_title": "„%s“ %s, Revision %s",

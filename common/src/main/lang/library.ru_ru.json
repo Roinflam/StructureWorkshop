@@ -73,6 +73,7 @@
   "structworkshop.cmd.vanilla_locate_name": "%s (%s)",
   "structworkshop.cmd.vanilla_locate_name_predicted": "%s (%s, прогноз)",
   "structworkshop.cmd.vanilla_locate_busy": "Предыдущий /locate для структуры Structure Workshop всё ещё ищет; попробуйте снова, когда он сообщит",
+  "structworkshop.cmd.locate_wrong_dim": "%1$s не создаётся в этом измерении (%2$s). Доступные измерения: %3$s",
   "structworkshop.cmd.list_header": "Структур — %s (страница %s / %s). Нажмите на название, чтобы узнать подробности.",
   "structworkshop.cmd.next_page": "Следующая страница",
   "structworkshop.cmd.info_title": "«%s» %s, редакция %s",

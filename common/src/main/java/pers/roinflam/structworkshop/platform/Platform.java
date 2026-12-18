@@ -7,6 +7,7 @@ import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.Packet;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
@@ -72,4 +73,7 @@ public interface Platform {
 
     /** 植物类方块：地形贴合补土时可以埋掉。 */
     boolean isPlantable(BlockState state);
+
+    /** 把探险家指南针自己的清单包变成能直接发的包；两个加载器版编码不同。 */
+    Packet<?> explorersCompassPacket(Object message) throws ReflectiveOperationException;
 }

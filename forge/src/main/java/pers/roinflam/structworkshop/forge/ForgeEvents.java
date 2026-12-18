@@ -107,6 +107,8 @@ final class ForgeEvents {
                 e.setCanceled(true);
             }
         });
+        bus.addListener(EventPriority.LOWEST, false, PlayerInteractEvent.RightClickItem.class,
+                e -> SwEntry.useItem(e.getEntity(), e.getHand()));
         bus.addListener(EventPriority.NORMAL, false, PlayerInteractEvent.RightClickBlock.class, e -> {
             InteractionResult result = SwEntry.rightClickBlock(e.getEntity(), e.getHand(), e.getPos());
             if (result != null) {

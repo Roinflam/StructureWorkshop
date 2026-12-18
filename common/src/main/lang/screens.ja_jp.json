@@ -841,6 +841,7 @@
   "structworkshop.test.no_undo_confirm": "それでも配置",
   "structworkshop.test.no_undo_title": "この配置は元に戻せません",
   "structworkshop.test.none_within": "半径 %s ブロック以内にはありません",
+  "structworkshop.test.wrong_dim": "このディメンションでは生成されません",
   "structworkshop.test.place": "目の前に配置",
   "structworkshop.test.progress": "配置中… %s%%",
   "structworkshop.test.range": "範囲（%s, %s, %s）～（%s, %s, %s）",

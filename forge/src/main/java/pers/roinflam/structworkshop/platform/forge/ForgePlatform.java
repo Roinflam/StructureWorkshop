@@ -7,12 +7,15 @@ import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.Packet;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.network.NetworkDirection;
+import net.minecraftforge.network.simple.SimpleChannel;
 import pers.roinflam.structworkshop.platform.ItemView;
 import pers.roinflam.structworkshop.platform.Platform;
 
@@ -125,5 +128,12 @@ public final class ForgePlatform implements Platform {
     @Override
     public boolean isPlantable(BlockState state) {
         return ForgeBlockTraits.isPlantable(state);
+    }
+
+    @Override
+    public Packet<?> explorersCompassPacket(Object message) throws ReflectiveOperationException {
+        SimpleChannel channel = (SimpleChannel) Class.forName("com.chaosthedude.explorerscompass.ExplorersCompass")
+                .getField("network").get(null);
+        return channel.toVanillaPacket(message, NetworkDirection.PLAY_TO_CLIENT);
     }
 }

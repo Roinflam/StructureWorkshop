@@ -20,6 +20,7 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 import pers.roinflam.structworkshop.core.Replies;
 import pers.roinflam.structworkshop.core.SwServer;
 import pers.roinflam.structworkshop.item.Wands;
+import pers.roinflam.structworkshop.library.ExplorersCompassCompat;
 import pers.roinflam.structworkshop.library.LibraryModule;
 import pers.roinflam.structworkshop.net.SwPeers;
 import pers.roinflam.structworkshop.overrides.OverridesModule;
@@ -231,6 +232,10 @@ public final class SwEntry {
     @Nullable
     public static InteractionResult rightClickBlock(Player player, InteractionHand hand, BlockPos pos) {
         return Wands.onRightClick(player, hand, pos);
+    }
+
+    public static void useItem(Player player, InteractionHand hand) {
+        ExplorersCompassCompat.onUseItem(player, player.getItemInHand(hand));
     }
 
     // 在生物加入世界之前调；拿不到刷怪笼位置时 spawnerPos 为 null

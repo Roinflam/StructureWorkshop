@@ -841,6 +841,7 @@
   "structworkshop.test.no_undo_confirm": "Posicionar mesmo assim",
   "structworkshop.test.no_undo_title": "Não é possível desfazer este posicionamento",
   "structworkshop.test.none_within": "Nada encontrado em um raio de %s blocos",
+  "structworkshop.test.wrong_dim": "Não é gerada nesta dimensão",
   "structworkshop.test.place": "Posicionar à minha frente",
   "structworkshop.test.progress": "Posicionando… %s%%",
   "structworkshop.test.range": "Área de (%s, %s, %s) até (%s, %s, %s)",
