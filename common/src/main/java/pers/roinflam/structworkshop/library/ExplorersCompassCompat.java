@@ -6,16 +6,15 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import javax.annotation.Nullable;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
@@ -43,7 +42,6 @@ public final class ExplorersCompassCompat {
     private static final ResourceLocation GROUP = SwIds.id("workshop");
     private static final int POLL_TICKS = 4;
 
-    private static final Set<UUID> OPENED = new HashSet<>();
     private static final Map<UUID, CancelToken> RUNNING = new HashMap<>();
     private static final Map<String, Method> METHODS = new HashMap<>();
     private static boolean broken;
@@ -51,44 +49,51 @@ public final class ExplorersCompassCompat {
     private ExplorersCompassCompat() {
     }
 
+    // 指南针自己那份清单在 use() 里发，这里排到这个右键包处理完之后补发，所以总在它后面。
+    // 不能等 tick 末：它的界面算暂停界面，单人时内置服务端在界面关掉前一直不 tick
     public static void onUseItem(Player player, ItemStack stack) {
-        if (player instanceof ServerPlayer p && !p.isShiftKeyDown() && isCompass(stack)
+        if (player instanceof ServerPlayer p && !broken && !p.isShiftKeyDown() && isCompass(stack)
                 && !Platform.get().isFakePlayer(p)) {
-            OPENED.add(p.getUUID());
+            p.server.tell(new TickTask(p.server.getTickCount(), () -> sendList(p)));
+        }
+    }
+
+    private static void sendList(ServerPlayer p) {
+        Library lib = LibraryModule.current();
+        if (broken || lib == null || p.hasDisconnected()) {
+            return;
+        }
+        try {
+            List<StructureEntry> mine = visible(lib, p.server);
+            if (!mine.isEmpty()) {
+                p.connection.send(CompassPackets.toVanilla(syncPacket(p, mine)));
+            }
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
+            disable(e);
         }
     }
 
     static void clear() {
-        OPENED.clear();
         RUNNING.clear();
     }
 
-    // 补发放在 tick 末，保证晚于指南针自己那份
+    private static void disable(Throwable e) {
+        broken = true;
+        clear();
+        LOGGER.warn("structworkshop: Explorer's Compass support disabled, this version is not recognized", e);
+    }
+
     public static void tick(Library lib, MinecraftServer server) {
-        if (broken || compass() == null) {
+        if (broken || compass() == null || server.getTickCount() % POLL_TICKS != 0) {
             return;
         }
         try {
-            if (!OPENED.isEmpty()) {
-                for (UUID id : OPENED) {
-                    ServerPlayer p = lib.player(id);
-                    List<StructureEntry> mine = p == null ? List.of() : visible(lib, server);
-                    if (!mine.isEmpty()) {
-                        p.connection.send(CompassPackets.toVanilla(syncPacket(p, mine)));
-                    }
-                }
-                OPENED.clear();
-            }
-            if (server.getTickCount() % POLL_TICKS == 0) {
-                for (ServerPlayer p : lib.onlinePlayers()) {
-                    poll(lib, p, p.getMainHandItem());
-                    poll(lib, p, p.getOffhandItem());
-                }
+            for (ServerPlayer p : lib.onlinePlayers()) {
+                poll(lib, p, p.getMainHandItem());
+                poll(lib, p, p.getOffhandItem());
             }
         } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
-            broken = true;
-            clear();
-            LOGGER.warn("structworkshop: Explorer's Compass support disabled, this version is not recognized", e);
+            disable(e);
         }
     }
 
@@ -247,8 +252,7 @@ public final class ExplorersCompassCompat {
                 }
             }
         } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
-            broken = true;
-            LOGGER.warn("structworkshop: Explorer's Compass support disabled, this version is not recognized", e);
+            disable(e);
         }
     }
 
