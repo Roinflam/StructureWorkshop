@@ -1,5 +1,7 @@
 package pers.roinflam.structworkshop.gametest.overrides;
 
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.JsonOps;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashSet;
@@ -10,6 +12,8 @@ import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.core.HolderSet;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
@@ -18,13 +22,17 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.GenerationStep;
 import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructureType;
+import net.minecraft.world.level.levelgen.structure.TerrainAdjustment;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import pers.roinflam.structworkshop.data.ContentClass;
@@ -160,6 +168,46 @@ public final class ContentTests {
                     .get(new ResourceLocation("minecraft", "village_plains"));
             check(new ResourceLocation("minecraft", "village/plains/town_centers")
                     .equals(ContentClassifier.startPool(village, server.registryAccess())), "村庄的起始池应取定义里的");
+        });
+    }
+
+    // NeoForge 把 Structure.settings 改成私有，Mo' Structures 1.6.0 的编解码器直接读它，一编码就抛 IllegalAccessError。
+    private static final class UnencodableStructure extends Structure {
+        private static final Codec<UnencodableStructure> CODEC = Codec.INT.fieldOf("x").xmap(
+                i -> new UnencodableStructure(), s -> {
+                    throw new IllegalAccessError("settings");
+                }).codec();
+
+        UnencodableStructure() {
+            super(new StructureSettings(HolderSet.direct(), Map.of(), GenerationStep.Decoration.SURFACE_STRUCTURES,
+                    TerrainAdjustment.NONE));
+        }
+
+        @Override
+        public Optional<GenerationStub> findGenerationPoint(GenerationContext context) {
+            return Optional.empty();
+        }
+
+        @Override
+        public StructureType<?> type() {
+            return (StructureType<UnencodableStructure>) () -> CODEC;
+        }
+    }
+
+    @GameTest(template = EMPTY)
+    public static void unencodableStructureIsCode(GameTestHelper helper) {
+        run(helper, () -> {
+            RegistryAccess access = helper.getLevel().registryAccess();
+            Structure broken = new UnencodableStructure();
+            boolean thrown = false;
+            try {
+                Structure.DIRECT_CODEC.encodeStart(RegistryOps.create(JsonOps.INSTANCE, access), broken);
+            } catch (IllegalAccessError e) {
+                thrown = true;
+            }
+            check(thrown, "这个结构编码时应抛 IllegalAccessError");
+            check(ContentClassifier.classify(broken, access) == ContentClass.CODE, "编不出来的结构应按代码生成处理");
+            check(ContentClassifier.startPool(broken, access) == null, "编不出来的结构没有起始池");
         });
     }
 

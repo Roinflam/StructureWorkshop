@@ -142,7 +142,7 @@ public final class OverridesModule {
         VanillaAccess va = VanillaAccess.get();
         try {
             rt.baseline = Baseline.build(server.registryAccess(), va);
-        } catch (RuntimeException ex) {
+        } catch (RuntimeException | LinkageError ex) {
             LOGGER.error("structworkshop: cannot record the defaults of native structures, overrides disabled", ex);
             rt.available = false;
             rt.store.setAvailable(false);

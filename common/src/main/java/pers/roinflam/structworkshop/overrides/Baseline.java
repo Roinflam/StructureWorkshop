@@ -166,7 +166,7 @@ public final class Baseline {
             if (r.isPresent() && r.get().isJsonObject()) {
                 return r.get().getAsJsonObject();
             }
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | LinkageError e) {
             LOGGER.warn("structworkshop: cannot encode placement of {}", forLog, e);
         }
         JsonObject o = new JsonObject();

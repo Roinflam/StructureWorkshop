@@ -38,7 +38,8 @@ public final class ContentClassifier {
         Optional<JsonElement> json;
         try {
             json = Structure.DIRECT_CODEC.encodeStart(RegistryOps.create(JsonOps.INSTANCE, access), s).result();
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | LinkageError e) {
+            // Mo' Structures 的编解码器读了 NeoForge 改成私有的字段，抛的是 IllegalAccessError
             return ContentClass.CODE;
         }
         if (json.isEmpty()) {
@@ -64,7 +65,7 @@ public final class ContentClassifier {
                     return ResourceLocation.tryParse(p.getAsString());
                 }
             }
-        } catch (RuntimeException ignored) {
+        } catch (RuntimeException | LinkageError ignored) {
             // 编不出 JSON 的按代码生成处理，下面照样猜
         }
         return guessStartPool(s, access);
