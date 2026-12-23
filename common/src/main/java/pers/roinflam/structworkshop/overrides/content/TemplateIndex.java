@@ -344,7 +344,7 @@ public final class TemplateIndex {
         try {
             Optional<JsonElement> j = StructureTemplatePool.DIRECT_CODEC.encodeStart(ops, pool).result();
             return j.isPresent() && j.get().isJsonObject() ? j.get().getAsJsonObject() : null;
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | LinkageError e) {
             // 带运行时模板对象的元素编不出来，这种池跳过
             return null;
         }
