@@ -305,11 +305,8 @@ final class DetailPanel extends Box implements EditHost {
         enableBox.visible = id != null && book();
         if (book()) {
             generate.visible = false;
-            copyId.visible = false;
         }
-        if (advHead() || advBarHead() || classicNarrowHead()) {
-            copyId.visible = false;
-        }
+        syncCopyIdVisibility();
         placeholder.visible = id == null || !has;
         tabs.visible = has;
         scroll.visible = has;
@@ -1081,6 +1078,10 @@ final class DetailPanel extends Box implements EditHost {
         }
     }
 
+    private void syncCopyIdVisibility() {
+        copyId.visible = id != null && !renaming && !book() && !advHead() && !advBarHead() && !classicNarrowHead();
+    }
+
     void beginRename() {
         StructureEntry w = working();
         if (w == null || !canEdit()) {
@@ -1088,6 +1089,8 @@ final class DetailPanel extends Box implements EditHost {
         }
         renaming = true;
         renameField.visible = true;
+        syncCopyIdVisibility();
+        placeBookHeader();
         renameField.setValue(w.meta().name());
         renameField.focus();
     }
@@ -1098,6 +1101,11 @@ final class DetailPanel extends Box implements EditHost {
         }
         renaming = false;
         renameField.visible = false;
+        if (screen.focusedWidget() == renameField) {
+            screen.setSwFocus(null);
+        }
+        syncCopyIdVisibility();
+        placeBookHeader();
         String v = renameField.value().trim();
         StructureEntry w = working();
         if (commit && w != null && !v.isEmpty() && !v.equals(w.meta().name())) {
@@ -1375,26 +1383,26 @@ final class DetailPanel extends Box implements EditHost {
             }
             return;
         }
+        if (renaming) {
+            return;
+        }
         try (UiBatch b = UiBatch.begin(g)) {
-            float nameW = 0f;
-            if (!renaming) {
-                Component n = Component.literal(name == null ? "" : name);
-                nameW = Math.min(w - 40f, UiText.width(n, TextRole.TITLE));
-                b.textEllipsized(n, x, book() ? y + 1f : y, w - 40f, TextRole.TITLE, Ui.text(Tone.TITLE, headerSurface()));
-                if (nameDirty) {
-                    UiDecor.dot(b, x + nameW + 4f, y + 3f, 2f, Ui.palette().issueWarn());
-                }
-                if (canEdit() && book()) {
-                    float px = (float) Math.ceil(x + nameW) + BOOK_PEN_GAP;
-                    boolean overPen = hov && mx >= px && mx < px + BOOK_PEN && my < y + BOOK_LINE;
-                    pers.roinflam.structworkshop.client.ui.theme.BookSkin.pen(b, px, y + BOOK_PEN_Y,
-                            Ui.text(overPen ? Tone.LINK_HOVER : Tone.LINK));
-                } else if (canEdit()) {
-                    boolean overPen = hov && mx >= x + nameW + 8f && mx < x + nameW + 20f
-                            && my < y + UiText.lineHeight(TextRole.TITLE);
-                    b.icon(UiIcon.EDIT, x + nameW + 8f, y + (UiText.glyphHeight(TextRole.TITLE) - UiTheme.ICON) / 2f,
-                            UiTheme.ICON, Ui.text(overPen ? Tone.LINK_HOVER : Tone.HINT));
-                }
+            Component n = Component.literal(name == null ? "" : name);
+            float nameW = Math.min(w - 40f, UiText.width(n, TextRole.TITLE));
+            b.textEllipsized(n, x, book() ? y + 1f : y, w - 40f, TextRole.TITLE, Ui.text(Tone.TITLE, headerSurface()));
+            if (nameDirty) {
+                UiDecor.dot(b, x + nameW + 4f, y + 3f, 2f, Ui.palette().issueWarn());
+            }
+            if (canEdit() && book()) {
+                float px = (float) Math.ceil(x + nameW) + BOOK_PEN_GAP;
+                boolean overPen = hov && mx >= px && mx < px + BOOK_PEN && my < y + BOOK_LINE;
+                pers.roinflam.structworkshop.client.ui.theme.BookSkin.pen(b, px, y + BOOK_PEN_Y,
+                        Ui.text(overPen ? Tone.LINK_HOVER : Tone.LINK));
+            } else if (canEdit()) {
+                boolean overPen = hov && mx >= x + nameW + 8f && mx < x + nameW + 20f
+                        && my < y + UiText.lineHeight(TextRole.TITLE);
+                b.icon(UiIcon.EDIT, x + nameW + 8f, y + (UiText.glyphHeight(TextRole.TITLE) - UiTheme.ICON) / 2f,
+                        UiTheme.ICON, Ui.text(overPen ? Tone.LINK_HOVER : Tone.HINT));
             }
             float idY = y + UiText.lineHeight(TextRole.TITLE) + (Ui.skin().plainControls() ? 2f : 1f);
             if (book()) {
