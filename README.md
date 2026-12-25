@@ -55,8 +55,8 @@ Use `--no-build-cache` when building release jars.
 
 | Task | Output |
 | --- | --- |
-| `:forge:build` | `forge/build/libs/StructureWorkshop-1.1.2.jar` |
-| `:fabric:build` | `fabric/build/libs/StructureWorkshop-fabric-1.20.1-1.1.2.jar` |
+| `:forge:build` | `forge/build/libs/StructureWorkshop-1.1.3.jar` |
+| `:fabric:build` | `fabric/build/libs/StructureWorkshop-fabric-1.20.1-1.1.3.jar` |
 
 ## Tests
 

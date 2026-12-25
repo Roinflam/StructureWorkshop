@@ -43,6 +43,7 @@ public abstract class SwScreen extends Screen {
     @Nullable
     private SwWidget focused;
     private boolean keyboardFocus;
+    private boolean focusAssigned;
 
     @Nullable
     private Object captured;
@@ -298,6 +299,7 @@ public abstract class SwScreen extends Screen {
     }
 
     public void setSwFocus(@Nullable SwWidget w) {
+        focusAssigned = true;
         if (focused == w) {
             return;
         }
@@ -497,6 +499,7 @@ public abstract class SwScreen extends Screen {
             return true;
         }
         SwModal before = modals.peek();
+        focusAssigned = false;
         if (popover != null) {
             if (popover.contains(mx, my)) {
                 captured = popover;
@@ -528,7 +531,7 @@ public abstract class SwScreen extends Screen {
 
     // 这次点击打开了新的模态框时不动：焦点已经交给模态框里的输入框了。
     private void focusAfterClick(@Nullable SwWidget hit, @Nullable SwModal modalBefore) {
-        if (modals.peek() != modalBefore) {
+        if (modals.peek() != modalBefore || (focusAssigned && focused != null)) {
             return;
         }
         SwWidget best = null;

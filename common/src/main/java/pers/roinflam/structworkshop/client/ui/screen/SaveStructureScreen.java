@@ -856,19 +856,21 @@ public final class SaveStructureScreen extends SwScreen {
         });
         idField.filter(s -> s.chars().allMatch(c -> c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '_'
                 || c == '.' || c == '-'));
+        idField.setValue(id);
     }
 
     private void toggleIdEdit() {
         idEditing = !idEditing;
         if (idEditing) {
             id = effectiveId();
-            idField.setValue(id);
             idManual = true;
-            idField.focus();
         } else if (id.isBlank()) {
             idManual = false;
         }
         rebuildWidgets();
+        if (idEditing && idField != null) {
+            idField.focus();
+        }
     }
 
     private static final float ADV_W = 420f, ADV_H = 340f, ADV_TOP_H = 92f, ADV_ROW = 24f, ADV_CTRL_H = 20f,
